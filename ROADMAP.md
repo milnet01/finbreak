@@ -1638,7 +1638,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0495] **Harden what the build-smoke container and the bundle can see.**
+- ✅ [FIBR-0495] **Harden what the build-smoke container and the bundle can see.**
   Review type: Codebase
   - scripts/build-smoke.sh:87 — the container is given the whole
     working tree, gitignored files included (HIGH) — give it an
@@ -1648,6 +1648,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     AppImage — bundle from the tracked tree only.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-14).
+  Shipped 2026-11-28 (69155c8): build-smoke.sh mounts a copy of the
+  tracked files (scripts/_export-tracked-tree.sh) at /src, so neither
+  finding's ignored files reach the container or the bundle. Proved by
+  a full build-smoke PASS and two new bundling tests.
   **Layman:** The clean-room build test should only be handed the files it needs, and the packaged app should only contain committed files.
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
