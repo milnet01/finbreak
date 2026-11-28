@@ -2099,10 +2099,10 @@ class MainWindow(QMainWindow):
             Path(path).unlink(missing_ok=True)
 
     def _install_failure_text(self, exc: UpdateError) -> str:
-        """Why the swap failed, in translated words chosen by the OS error under
-        the installer's ``UpdateError``. Its own message is English — formatting
-        it into a ``tr()`` sentence left half the dialog untranslated
-        (FIBR-0394). The raw message goes to the log instead."""
+        """Why the swap or the download's save failed, in translated words
+        chosen by the OS error under the ``UpdateError``. Its own message is
+        English — formatting it into a ``tr()`` sentence left half the dialog
+        untranslated (FIBR-0394). The raw message goes to the log instead."""
         cause = exc.__cause__
         code = cause.errno if isinstance(cause, OSError) else None
         if code == errno.ENOSPC:
@@ -2147,6 +2147,8 @@ class MainWindow(QMainWindow):
                 "This is usually a dropped or slow connection; try again later. "
                 "You are still on the current version."
             )
+        elif isinstance(exc, UpdateError):
+            text = self._install_failure_text(exc)  # names a full disk (FIBR-0500)
         else:
             text = self.tr(
                 "The update could not be installed. You are still on the "

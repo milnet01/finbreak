@@ -56,7 +56,7 @@ def install_log_file(directory: Path) -> Path | None:
     for handler in logger.handlers:
         if (
             isinstance(handler, RotatingFileHandler)
-            and Path(handler.baseFilename) == path.resolve()
+            and Path(handler.baseFilename).resolve() == path.resolve()
         ):
             return path
     try:

@@ -1116,6 +1116,25 @@ def test_FIBR0392_windows_a_raising_wipe_after_the_spawn_still_exits(
     assert record["order"] == ["relaunch", "wipe", "exit"]
 
 
+def test_FIBR0500_windows_a_full_disk_relaunch_log_still_spawns_wipes_and_exits(
+    monkeypatch, tmp_path
+):
+    # full-review 2026-11-28 lane 04: the Windows log line before the spawn was
+    # unguarded, so a full disk raised a raw OSError past the shell's
+    # `except UpdateError` and left the busy prompt stuck. The log is
+    # best-effort, as on Linux; the update goes ahead.
+    exe = tmp_path / "finbreak.exe"
+    exe.write_bytes(b"OLD-EXE")
+    new_file = tmp_path / "finbreak-update-xyz.exe"
+    new_file.write_bytes(b"NEW-EXE")
+    record = _capture_relaunch(monkeypatch)
+    monkeypatch.setattr(update_installer, "_relaunch_log_handle", _FullDiskLog)
+
+    WindowsInstaller(exe).apply(new_file, lambda: record["order"].append("wipe"))
+
+    assert record["order"] == ["relaunch", "wipe", "exit"]
+
+
 def test_FIBR0131_windows_download_stages_exe_extension_temp(monkeypatch, tmp_path):
     # download_and_verify stages its temp with the installer-derived extension
     # (.exe on Windows), so a Windows download isn't a misleadingly-named *.AppImage.
@@ -1246,6 +1265,39 @@ def test_FIBR0392_a_trickling_release_check_hits_a_deadline(monkeypatch):
         update_fetch.urllib.request, "urlopen", lambda *a, **k: _TrickleResponse(b"")
     )
     _fast_clock(monkeypatch)
+    with pytest.raises(ValueError, match="longer than"):
+        update_fetch.fetch_latest_release("o", "r", timeout=5, max_bytes=10**9)
+
+
+def _slow_connect(monkeypatch, payload: bytes) -> None:
+    """A server whose connect and headers take longer than every total-time
+    bound, then send *payload* at once. The clock moves only inside urlopen."""
+    now = [0.0]
+    monkeypatch.setattr(update_fetch.time, "monotonic", lambda: now[0])
+
+    def opener(request, timeout=None, context=None):
+        now[0] += update_fetch._DOWNLOAD_DEADLINE_S + 1
+        return _FakeHTTPResponse(payload)
+
+    monkeypatch.setattr(update_fetch.urllib.request, "urlopen", opener)
+
+
+def test_FIBR0500_a_slow_connect_counts_against_the_download_deadline(
+    monkeypatch, tmp_path
+):
+    # full-review 2026-11-28 lane 04: the deadline started after urlopen
+    # returned, so the time spent connecting was never counted.
+    _slow_connect(monkeypatch, b"SMALL")
+    dest = tmp_path / "out.AppImage"
+    with pytest.raises(ValueError, match="longer than"):
+        update_fetch.download("https://dl/a", dest, max_bytes=10**9, timeout=5)
+    assert not dest.exists()
+
+
+def test_FIBR0500_a_slow_connect_counts_against_the_release_check_deadline(
+    monkeypatch,
+):
+    _slow_connect(monkeypatch, b"{}")
     with pytest.raises(ValueError, match="longer than"):
         update_fetch.fetch_latest_release("o", "r", timeout=5, max_bytes=10**9)
 
@@ -2431,6 +2483,64 @@ def test_a_dropped_download_and_a_bad_signature_tell_the_user_different_things(
     assert "tampered" in shown["tampered"], shown["tampered"]
     for text in shown.values():
         assert "still on the current version" in text, text
+
+
+class _FullDiskFile:
+    """A download temp on a full disk: opening works, every write raises."""
+
+    def __enter__(self) -> _FullDiskFile:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def write(self, data: bytes) -> int:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def flush(self) -> None:
+        return None
+
+
+def test_FIBR0500_a_full_disk_during_the_download_says_disk_not_connection(
+    qtbot, service, tmp_path, monkeypatch
+):
+    """full-review 2026-11-28 lane 04: the disk writes run while the service
+    counts a failure as the download's, so a full disk was reported as a
+    dropped connection ("try again later") when the fix is to free space
+    (FIBR-0054 INV-5 names ENOSPC as a disk failure)."""
+    asset = "https://dl/finbreak-0.1.1-x86_64.AppImage"
+    info = _info("0.1.1", asset, asset + ".sig")
+    monkeypatch.setattr(
+        update_fetch.urllib.request, "urlopen", _fake_urlopen(b"AN-APPIMAGE")
+    )
+    monkeypatch.setattr(
+        update_fetch, "open", lambda *a, **k: _FullDiskFile(), raising=False
+    )
+    svc = _service(
+        tmp_path,
+        installer=AppImageInstaller(tmp_path / "a.AppImage"),
+        fetcher=update_fetch,
+    )
+    with pytest.raises(UpdateError) as caught:
+        svc.download_and_verify(info)
+    assert not isinstance(caught.value, UpdateDownloadError)
+
+    window, _ = _updater_shell(
+        qtbot, service, info=info, installer=_FakeInstaller(tmp_path / "b")
+    )
+    texts: list[str] = []
+    monkeypatch.setattr(
+        "finbreak.ui.main_window.QMessageBox.warning",
+        lambda _p, _t, text, *a, **k: texts.append(text),
+    )
+    window._enter_unlocked()
+    window._on_update_found(info)
+    window._download_prompt = window._dialog  # as _on_update_now holds it
+    window._on_download_failed(caught.value)
+
+    assert len(texts) == 1
+    assert "free disk space" in texts[0], texts[0]
+    assert "connection" not in texts[0], texts[0]
 
 
 def test_download_failed_after_autolock_teardown_stays_silent(

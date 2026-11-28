@@ -422,7 +422,7 @@ class UpdateService:
         sums_tmp: Path | None = None
         sums_sig_tmp: Path | None = None
         verified_tmp: Path | None = None
-        fetching = False  # a failure while True is the download's, not the disk's
+        fetching = False  # while True, a failure is the download's, unless a write
         try:
             asset_tmp = _stage_temp(directory, asset_ext)
             sig_tmp = _stage_temp(directory, ".sig")
@@ -487,5 +487,7 @@ class UpdateService:
             for tmp in (asset_tmp, sig_tmp, sums_tmp, sums_sig_tmp):
                 _unlink(tmp)
             _unlink(verified_tmp)  # a failed re-write orphans nothing (INV-5)
-            error = UpdateDownloadError if fetching else UpdateError
+            # Saving the bytes is the disk's fault even mid-fetch (INV-5's ENOSPC).
+            disk = isinstance(exc, update_fetch.DownloadWriteError)
+            error = UpdateDownloadError if fetching and not disk else UpdateError
             raise error(f"could not download the update: {exc}") from exc

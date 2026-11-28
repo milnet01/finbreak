@@ -66,6 +66,25 @@ def test_INV2_installing_twice_adds_one_handler(tmp_path, clean_finbreak_logger)
     assert len(files) == 1
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privilege there")
+def test_INV2_installing_twice_through_a_symlinked_folder_adds_one_handler(
+    tmp_path, clean_finbreak_logger
+):
+    # full-review 2026-11-28 lane 04: the handler's path is not resolved, so the
+    # duplicate check missed it behind a symlinked data folder, and every line
+    # was logged twice.
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    log_file.install_log_file(link)
+    log_file.install_log_file(link)
+    files = [
+        h for h in clean_finbreak_logger.handlers if isinstance(h, RotatingFileHandler)
+    ]
+    assert len(files) == 1
+
+
 def test_INV3_an_unwritable_directory_does_not_stop_the_app(
     tmp_path, clean_finbreak_logger
 ):

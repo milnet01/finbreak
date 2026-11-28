@@ -427,13 +427,12 @@ class WindowsInstaller:
         # of stranding a live GUI with a wiped key (INV-4: wiped before the relaunch,
         # which the helper does only after we exit).
         log = _relaunch_log_handle()
-        if log is not None:
-            log.write(
-                f"{time.strftime('%Y-%m-%d %H:%M:%S')} relaunch: staged "
-                f"{new_file}; waiting for {self._exe_path} image to free then "
-                f"move + relaunch\n"
-            )
-            log.flush()
+        _log_line(
+            log,
+            f"{time.strftime('%Y-%m-%d %H:%M:%S')} relaunch: staged "
+            f"{new_file}; waiting for {self._exe_path} image to free then "
+            f"move + relaunch\n",
+        )
         stdio: TextIO | int = log if log is not None else subprocess.DEVNULL
         # Never DETACHED_PROCESS: PowerShell spawned with it dies before running a
         # line, so no update ever installs (measured on Windows, FIBR-0444).

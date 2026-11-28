@@ -11,12 +11,13 @@ compare, signature verify) lives in ``update.py``; this module just moves bytes.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import ssl
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from email.message import Message
 from pathlib import Path
 from typing import IO, Any, Protocol
@@ -34,9 +35,28 @@ _ACCEPT_GITHUB_JSON = "application/vnd.github+json"
 _DOWNLOAD_CHUNK_BYTES = 64 * 1024
 # Total-time bounds (FIBR-0392). The socket timeout is per read, so a server
 # sending a byte just inside it could hold a request open indefinitely. A
-# 200 MiB asset at ~110 KB/s still finishes inside the download bound.
+# 200 MiB asset finishes inside the download bound at about 117 KB/s or faster.
+# Each bound starts before the connect, but is checked only between reads, so
+# a server trickling the headers is bounded by the socket timeout alone: there
+# is no socket to close before urlopen returns, and `socket` is banned here.
 _DOWNLOAD_DEADLINE_S = 30 * 60
 _JSON_DEADLINE_S = 2 * 60
+
+
+class DownloadWriteError(OSError):
+    """Saving downloaded bytes to disk failed (a full disk, say): the local
+    machine's fault, not the connection's, so the caller can say so."""
+
+
+@contextlib.contextmanager
+def _disk_errors() -> Iterator[None]:
+    """Re-raise an ``OSError`` from a file operation as ``DownloadWriteError``,
+    keeping its ``errno``. Wrap only file calls: a network read raises
+    ``OSError`` too, and must stay the connection's."""
+    try:
+        yield
+    except OSError as exc:
+        raise DownloadWriteError(exc.errno, exc.strerror, exc.filename) from exc
 
 
 @functools.lru_cache(maxsize=1)
@@ -198,36 +218,41 @@ def download(
 
     *on_progress*, if given, is called after each chunk with
     ``(received_bytes, total_bytes)`` — *total_bytes* being the advertised
-    Content-Length, or ``0`` when the server doesn't say (FIBR-0108)."""
+    Content-Length, or ``0`` when the server doesn't say (FIBR-0108).
+
+    A failure to write *dest* raises ``DownloadWriteError``."""
     _require_https(url)
     _install_opener()  # https-only redirects + bundled-certifi TLS (INV-10)
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     received = 0
+    deadline = time.monotonic() + _DOWNLOAD_DEADLINE_S
     try:
-        with (
-            urllib.request.urlopen(  # nosec B310  # nosemgrep: dynamic-urllib-use-detected
-                request, timeout=timeout
-            ) as response,
-            open(dest, "wb") as handle,
-        ):
-            total = _content_length(response)
-            if total > max_bytes:
-                raise ValueError("download exceeds the size cap")
-            deadline = time.monotonic() + _DOWNLOAD_DEADLINE_S
-            while True:
-                chunk = response.read(_DOWNLOAD_CHUNK_BYTES)
-                if not chunk:
-                    break
-                received += len(chunk)
-                if received > max_bytes:
+        with urllib.request.urlopen(  # nosec B310  # nosemgrep: dynamic-urllib-use-detected
+            request, timeout=timeout
+        ) as response:
+            with _disk_errors():
+                handle = open(dest, "wb")
+            with handle:
+                total = _content_length(response)
+                if total > max_bytes:
                     raise ValueError("download exceeds the size cap")
-                handle.write(chunk)
-                if on_progress is not None:
-                    on_progress(received, total)
-                if time.monotonic() > deadline:
-                    raise ValueError(
-                        f"download took longer than {_DOWNLOAD_DEADLINE_S} s"
-                    )
+                while True:
+                    chunk = response.read(_DOWNLOAD_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    received += len(chunk)
+                    if received > max_bytes:
+                        raise ValueError("download exceeds the size cap")
+                    with _disk_errors():
+                        handle.write(chunk)
+                    if on_progress is not None:
+                        on_progress(received, total)
+                    if time.monotonic() > deadline:
+                        raise ValueError(
+                            f"download took longer than {_DOWNLOAD_DEADLINE_S} s"
+                        )
+                with _disk_errors():  # the last buffered bytes, before close
+                    handle.flush()
             # A body that ended short of what the server advertised is a DROPPED
             # connection, and saying so here is the whole point: left to run on,
             # the truncated bytes reached the signature check and failed it, so a
