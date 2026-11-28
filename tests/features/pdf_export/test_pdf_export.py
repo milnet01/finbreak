@@ -292,6 +292,24 @@ def test_transfer_excluded_from_summary_but_marked_in_list(qapp, service):
     assert "⇄ Transfer" in html
 
 
+def test_FIBR0497_long_numbers_in_descriptions_are_masked(qapp, service):
+    """A description can carry an account or card number, and a report with no
+    password is a plain file. Every run of six or more digits -- spaced or
+    dashed as a card prints -- keeps only its last four (security-model T10);
+    a shorter number such as a reference stays readable. Synthetic numbers."""
+    a = _accounts(service)[0].id
+    _add(service, a, -10_00, desc="TRANSFER TO 9876543210")
+    _add(service, a, -20_00, desc="CARD 4000 1234 5678 9010 SHOP")
+    _add(service, a, -30_00, desc="REF 12345 PAID")
+    html, _ = _svc(service)._build_html(
+        _options(include_summary=False, include_charts=False), _TODAY
+    )
+    assert "TRANSFER TO •••• 3210" in html
+    assert "CARD •••• 9010 SHOP" in html
+    assert "REF 12345 PAID" in html
+    assert "9876543210" not in html and "5678" not in html
+
+
 def test_same_date_rows_sorted_by_id(qapp, service):
     a = _accounts(service)[0].id
     _add(service, a, -10_00, occurred_on="2026-01-07", desc="alpha")

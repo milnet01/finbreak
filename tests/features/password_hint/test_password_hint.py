@@ -145,6 +145,20 @@ def test_INV4_wrong_password_writes_nothing(qtbot, service):
     assert isinstance(window._dialog, SetHintDialog), "dialog stays open on reject"
 
 
+def test_INV4_wrong_password_shares_the_unlock_backoff(qtbot, service):
+    """The hint gate checks the master password inside an unlocked session. A
+    wrong answer advances the unlock dialog's counter, so the next try -- even
+    the right password -- is refused until the delay passes (FIBR-0497)."""
+    window, dialog = _open_set_hint(qtbot, service)
+    dialog._hint.setText("Spar loyalty year")
+    dialog._password.setText("the wrong password")
+    dialog.save_requested.emit()
+    dialog._password.setText(_PW.decode())
+    dialog.save_requested.emit()
+    assert read_hint() == "", "the right password straight after a wrong one saved"
+    assert "Try again in" in dialog._error.text()
+
+
 def test_INV4_correct_password_saves(qtbot, service):
     window, dialog = _open_set_hint(qtbot, service)
     dialog._hint.setText("Spar loyalty year")

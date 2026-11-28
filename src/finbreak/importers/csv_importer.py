@@ -23,6 +23,7 @@ from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage, message_of
 from finbreak.importers.base import ParseResult, RowError
 from finbreak.models import ColumnMapping, TransactionDraft
 from finbreak.services.transactions import parse_transaction
+from finbreak.text import mask_long_numbers
 
 # ``ParseResult`` / ``RowError`` moved to ``importers/base`` (FIBR-0008 D12) and
 # are re-exported here so existing ``from finbreak.importers.csv_importer import
@@ -183,7 +184,9 @@ class CsvImporter:
                     if raw_date == ""
                     else UserMessage(
                         QT_TRANSLATE_NOOP("Refusal", 'could not read the date "{raw}"'),
-                        raw=raw_date,
+                        # A mis-mapped account-number column would otherwise
+                        # put the whole number in the error (FIBR-0497).
+                        raw=mask_long_numbers(raw_date),
                     )
                 )
                 errors.append(RowError(row_number, reason))
@@ -232,7 +235,7 @@ class CsvImporter:
             raise ValueError(
                 UserMessage(
                     QT_TRANSLATE_NOOP("Refusal", 'could not read the amount "{raw}"'),
-                    raw=raw,
+                    raw=mask_long_numbers(raw),  # as the date branch (FIBR-0497)
                 )
             ) from None
 

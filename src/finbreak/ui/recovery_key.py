@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal
@@ -47,6 +48,7 @@ from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS, AuthService
 from finbreak.services.password_strength import assess
 from finbreak.services.recovery_code import generate_code
 from finbreak.ui._clipboard import ClipboardAutoClear
+from finbreak.ui._unlock_throttle import UnlockThrottle, refused_message
 
 # ``QObject.tr`` needs an instance and several helpers here are module-level
 # functions, so their strings go through ``QCoreApplication.translate`` with an
@@ -132,6 +134,10 @@ class RecoveryCodeDialog(QDialog):
                 seconds_provider=lambda: DEFAULT_CLIPBOARD_CLEAR_SECONDS,
                 parent=owner,
             )
+            # Retired with the dialog, as build_recovery_offer retires the one
+            # it injects; otherwise each dialog leaves a QObject and a QTimer
+            # under the owner for the session (FIBR-0497).
+            self.destroyed.connect(self._clipboard.retire)
         else:
             self._clipboard = clipboard
         self.setWindowTitle(self.tr("Your recovery code"))
@@ -627,7 +633,12 @@ def _confirm_master_password(service: AuthService, parent: QWidget | None) -> bo
         return False
     buffer = bytearray(text.encode("utf-8"))
     try:
-        if service.verify_password(buffer):
+        # Under the unlock backoff: this is the same password, checked inside
+        # an unlocked session (FIBR-0497).
+        result = UnlockThrottle().check(
+            lambda: service.verify_password(buffer), datetime.now(UTC)
+        )
+        if result.passed:
             return True
     except VaultLockedError:
         # `QInputDialog.getText` spins a nested event loop, so the auto-lock
@@ -642,7 +653,9 @@ def _confirm_master_password(service: AuthService, parent: QWidget | None) -> bo
     QMessageBox.warning(
         parent,
         QCoreApplication.translate("RecoveryKey", "Wrong password"),
-        QCoreApplication.translate("RecoveryKey", "That password is not correct."),
+        refused_message(result.refused_for)
+        if result.refused_for
+        else QCoreApplication.translate("RecoveryKey", "That password is not correct."),
     )
     return False
 

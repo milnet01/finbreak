@@ -26,6 +26,7 @@ import logging
 import os
 import tempfile
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pikepdf
@@ -122,7 +123,7 @@ from finbreak.ui._password_hint import (
     write_hint,
 )
 from finbreak.ui._table_state import reset_columns
-from finbreak.ui._unlock_throttle import UnlockThrottle
+from finbreak.ui._unlock_throttle import UnlockThrottle, refused_message
 from finbreak.ui._update_worker import DownloadWorker, UpdateCheckWorker
 from finbreak.ui._worker import detach
 from finbreak.ui.accounts import AccountsWidget
@@ -1493,7 +1494,15 @@ class MainWindow(QMainWindow):
         pw_str = dialog.password()
         pw_bytes = bytearray(pw_str.encode("utf-8"))
         try:
-            if not self._service.verify_password(pw_bytes):
+            # Under the unlock backoff: the same password, checked inside an
+            # unlocked session (FIBR-0497).
+            result = UnlockThrottle().check(
+                lambda: self._service.verify_password(pw_bytes), datetime.now(UTC)
+            )
+            if result.refused_for:
+                dialog.show_error(refused_message(result.refused_for))
+                return
+            if not result.passed:
                 dialog.show_error(self.tr("That password is not correct."))
                 return
             try:

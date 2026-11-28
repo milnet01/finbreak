@@ -1690,7 +1690,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0497] **Harden how secrets are shown, copied and exported.**
+- 🚧 [FIBR-0497] **Harden how secrets are shown, copied and exported.**
   Review type: Codebase
   - src/finbreak/ui/_clipboard.py:39 — text is written before the
     timeout is read, so a failed read arms no clear — read the

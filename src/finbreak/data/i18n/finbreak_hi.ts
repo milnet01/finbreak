@@ -3268,6 +3268,13 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     </message>
 </context>
 <context>
+    <name>UnlockThrottle</name>
+    <message>
+        <source>Too many wrong tries. Try again in {seconds}s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>UpdateDialog</name>
     <message>
         <source>Update available</source>

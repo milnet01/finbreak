@@ -667,6 +667,18 @@ def test_FIBR0328_password_and_recovery_fields_have_accessible_names(qtbot, serv
     assert reset._confirm.accessibleName() != "", "the confirm field"
 
 
+def test_FIBR0497_the_recovery_code_entry_is_masked(qtbot, service):
+    """The code typed on the unlock screen opens the vault on its own. Shown in
+    Normal echo it was on screen in full, a selection reached X11 PRIMARY, and
+    Ctrl+C copied it around the auto-clear guard. Password echo stops all three,
+    as it does for the master password beside it."""
+    from PySide6.QtWidgets import QLineEdit
+
+    create_vault(service)
+    unlock = _dialog(qtbot, service)
+    assert unlock._recovery_code.echoMode() == QLineEdit.EchoMode.Password
+
+
 def test_FIBR0388_every_masked_or_code_field_is_named_for_a_screen_reader(
     qtbot: Any, service: AuthService, tmp_path: Path
 ) -> None:

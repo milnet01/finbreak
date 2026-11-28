@@ -296,6 +296,29 @@ def test_csv_amount_error_text_unregressed():
         assert leak not in reason, f"parser internals leaked: {reason!r}"
 
 
+def test_FIBR0497_a_long_number_in_an_unreadable_cell_is_masked():
+    """A column holding an account or card number, mapped as the date or the
+    amount by mistake, put the whole number in the error. The echo keeps only
+    its last four digits, as the Accounts screen does. Synthetic numbers."""
+    from finbreak.importers.csv_importer import CsvImporter
+
+    result = CsvImporter().parse(
+        _csv(
+            [
+                ["9876543210", "Coffee", "-10.00"],
+                ["2026-07-20", "Coffee", "4000-1234-5678-9010"],
+            ]
+        ),
+        _single_mapping(),
+        2,
+    )
+    reasons = [str(e.reason) for e in result.errors]
+    assert reasons == [
+        'could not read the date "•••• 3210"',
+        'could not read the amount "•••• 9010"',
+    ]
+
+
 def test_csv_empty_amount_cell_says_the_cell_is_empty():
     """The empty-cell case gets its own sentence, as the date branch does —
     `could not read the amount ""` names nothing the user can look for."""

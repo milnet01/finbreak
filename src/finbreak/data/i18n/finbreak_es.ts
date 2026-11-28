@@ -3268,6 +3268,13 @@ No se borra nada si dices que No — puedes hacerlo la próxima vez.</translatio
     </message>
 </context>
 <context>
+    <name>UnlockThrottle</name>
+    <message>
+        <source>Too many wrong tries. Try again in {seconds}s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>UpdateDialog</name>
     <message>
         <source>Update available</source>

@@ -3268,6 +3268,13 @@ Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la pro
     </message>
 </context>
 <context>
+    <name>UnlockThrottle</name>
+    <message>
+        <source>Too many wrong tries. Try again in {seconds}s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>UpdateDialog</name>
     <message>
         <source>Update available</source>

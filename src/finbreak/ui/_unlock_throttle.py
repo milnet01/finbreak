@@ -17,15 +17,28 @@ read-back sees it (matching the existing ``ui/_table_state.py`` usage).
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QCoreApplication, QSettings
 
 from finbreak import paths
 from finbreak.services.unlock_throttle import ThrottleState, remaining_lockout_seconds
 
 _FAIL_COUNT_KEY = "unlock/fail_count"
 _LAST_FAIL_KEY = "unlock/last_fail"
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """One in-session password check. ``refused_for`` is the whole seconds still
+    owed when the check was refused WITHOUT trying the password; ``0`` means the
+    password was tried, and ``passed`` says whether it was right."""
+
+    passed: bool
+    refused_for: int = 0
 
 
 class UnlockThrottle:
@@ -88,3 +101,26 @@ class UnlockThrottle:
         settings.remove(_FAIL_COUNT_KEY)
         settings.remove(_LAST_FAIL_KEY)
         settings.sync()
+
+    def check(self, verify: Callable[[], bool], now: datetime) -> CheckResult:
+        """Run one in-session master-password check under the unlock backoff.
+
+        A check made after unlock (changing the recovery code, setting a hint)
+        tests the same password the unlock dialog does, so it shares the same
+        counter; unthrottled, it was a way around it (FIBR-0497). An exception
+        from ``verify`` propagates and records nothing."""
+        remaining = self.remaining(now)
+        if remaining > 0:
+            return CheckResult(passed=False, refused_for=math.ceil(remaining))
+        if verify():
+            self.reset()
+            return CheckResult(passed=True)
+        self.record_failure(now)
+        return CheckResult(passed=False)
+
+
+def refused_message(seconds: int) -> str:
+    """What an in-session check says while the backoff refuses it."""
+    return QCoreApplication.translate(
+        "UnlockThrottle", "Too many wrong tries. Try again in {seconds}s."
+    ).format(seconds=seconds)

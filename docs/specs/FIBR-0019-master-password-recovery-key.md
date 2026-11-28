@@ -548,7 +548,8 @@ A Settings page — `src/finbreak/ui/settings.py` — gains:
   being given up.
 
 All three are gated on the current master password (matching how FIBR-0029's
-hint dialog gates on it), and all three are re-wraps: derive a KEK, write or
+hint dialog gates on it), under the unlock backoff's shared counter
+(`UnlockThrottle.check`, FIBR-0497), and all three are re-wraps: derive a KEK, write or
 delete one slot, rewrite the sidecar atomically. The database is untouched.
 
 ## 5. Invariants
@@ -1048,6 +1049,7 @@ leaves two amendment paragraphs a later reader has to reconcile.
 | 11 | 2026-10-01 | 2, cold — genre pinned `spec`, neutral-lane dispatch, every lane held every question; re-arm for the FIBR-0423 amendment (INV-15, § 13.3), packet 39 KB / code windows + four measured facts | 0 | 1 | 1 | 1 | **Three verified, three fixed; none dismissed.** Q4: INV-15's service test reached only the terminal branch, while branches 1 and 2 raise the same error, so a `taken_at` set at one site passed — now parametrised over all three. Q3: `taken_at`'s representation was unpinned between the raise sites, the UI and both tests — pinned to `str | None`, `datetime.fromtimestamp(st_mtime, UTC).isoformat()`, measured to parse in `format_timestamp`. Q2, found while verifying: the suite's `spec.md` numbers its own invariants from INV-14 (its INV-15 is branch 2), against its header's claim of mirroring this spec — header corrected, and INV-15's clause says how it enters the suite. Before dispatch a 1b check corrected one draft claim by measurement (the database half's file time does not move on a verify of a WAL-free copy). One false clause deleted under the carve-out ("the vault that will not open" — branch 1's vault opens). Loop 2 dispatched. |
 | 12 | 2026-10-01 | 2, cold — identical brief, packet and scrubbed copy rebuilt from disk, plus the recovery_key suite's `spec.md` header and INV-14/15 windows and one more measured fact (`format_timestamp` parses `isoformat()` output); every lane held every question | 0 | 0 | 0 | 0 | **Converged — no findings from either lane.** Both re-derived the three raise sites, the fresh-file argument for the sidecar half and the suite numbering, and confirmed them. Two open questions, neither a finding: how `taken_at` is set on the error (a local choice for one builder), and that § 6's table names disk-full but not held files, which § 13.2's S6 row and this amendment both cite as § 6's — wording only. Second share: 3 of this run's 3 verified findings fell inside the armed span (e02f947), as expected of an amendment whose change is a new invariant. |
 | impl | 2026-11-28 | none — no reviewer dispatched (FIBR-0496 amendment) | — | — | — | — | **Non-review row.** § 4.5 step 4 no longer names the type of `DeriveWorker`'s signal: FIBR-0496 changed it from `bytes` to `object`, so the key crosses threads as its wipeable buffer. No rule changed. |
+| impl | 2026-11-28 | none |  |  |  |  | _Amendment, no reviewer dispatched (FIBR-0497)._ § 4.7's master-password gate runs under the unlock backoff's shared counter (`UnlockThrottle.check`). Also, outside this spec's text: the unlock screen's recovery-code field is Password echo, and the dialog-built clipboard guard is retired with its dialog. Tests: `test_the_password_gate_shares_the_unlock_backoff`, `test_FIBR0497_the_recovery_code_entry_is_masked`, `test_the_constructor_default_clipboard_guard_is_retired_too`, each seen red then green. |
 
 ## 13. Migration / compatibility
 

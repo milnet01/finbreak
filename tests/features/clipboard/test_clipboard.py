@@ -252,6 +252,21 @@ def test_INV4_provider_read_live_per_copy(clip):
     assert helper._timer.interval() == 30_000, "the provider is re-read each copy"
 
 
+def test_INV4_a_locked_vault_provider_still_arms_the_default_clear(clip):
+    """The main window's provider reads the vault, so after a lock it raises. The
+    copy must still land under a clear at the default timeout — a copy that
+    raised after writing left the value on the clipboard for good (FIBR-0497)."""
+
+    def locked() -> int:
+        raise VaultLockedError()
+
+    helper = ClipboardAutoClear(clip, seconds_provider=locked)
+    helper.copy("secret")
+    assert clip.text() == "secret"
+    assert helper._timer.isActive(), "a clear is armed although the provider raised"
+    assert helper._timer.interval() == DEFAULT_CLIPBOARD_CLEAR_SECONDS * 1000
+
+
 def test_INV4_never_arms_no_timer(clip):
     helper = ClipboardAutoClear(clip, seconds_provider=lambda: 0)
     helper.copy("secret")

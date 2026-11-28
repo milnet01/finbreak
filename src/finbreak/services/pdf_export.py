@@ -48,6 +48,7 @@ from finbreak.services.reporting import (
 )
 from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
+from finbreak.text import mask_long_numbers
 from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT, _format_amount
 from finbreak.ui._widgets import account_label
 from finbreak.ui.charts import ChartTheme, build_donut_chart, build_trend_chart
@@ -471,7 +472,9 @@ class PdfExportService:
             cells = [f"<td>{escape(format_date(txn.occurred_on, date_pref))}</td>"]
             if show_account:
                 cells.append(f"<td>{escape(acct)}</td>")
-            cells.append(f"<td>{escape(txn.description)}</td>")
+            # A description can carry an account or card number, and a report
+            # with no password is a plain file (security-model T10, FIBR-0497).
+            cells.append(f"<td>{escape(mask_long_numbers(txn.description))}</td>")
             cells.append(f"<td>{category_cell}</td>")
             cells.append(
                 f"<td>{escape(_format_amount(disp, symbol, negative_style))}</td>"

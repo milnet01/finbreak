@@ -114,6 +114,36 @@ def test_removing_the_recovery_code_tears_settings_down(
     _assert_settings_gone(settings, "Remove")
 
 
+def test_the_password_gate_shares_the_unlock_backoff(
+    monkeypatch: pytest.MonkeyPatch, service: AuthService
+) -> None:
+    """The gate checks the master password inside an unlocked session, and
+    answered a wrong one with a warning and nothing else: an unthrottled way to
+    guess the password the unlock dialog throttles (FIBR-0497). A wrong answer
+    now advances the shared counter, so the very next try -- even the right
+    password -- is refused until the delay has passed."""
+    answers = iter(["the wrong password", MASTER_PASSWORD.decode()])
+    monkeypatch.setattr(
+        recovery_module.QInputDialog,
+        "getText",
+        staticmethod(lambda *a, **k: (next(answers), True)),
+    )
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        recovery_module.QMessageBox,
+        "warning",
+        staticmethod(lambda _p, _t, text, *a, **k: warnings.append(text)),
+    )
+
+    assert recovery_module._confirm_master_password(service, None) is False
+    assert warnings == ["That password is not correct."]
+    assert recovery_module._confirm_master_password(service, None) is False, (
+        "the right password was accepted straight after a wrong one: the gate "
+        "does not share the unlock backoff"
+    )
+    assert "Try again in" in warnings[-1], warnings
+
+
 # --------------------------------------------------------------------------- #
 # FP02 finding 12 — an idle auto-lock inside the § 4.7 nested loops
 # --------------------------------------------------------------------------- #
@@ -767,6 +797,35 @@ def test_repeated_recovery_offers_do_not_accumulate_clipboard_guards(
         "for the rest of the session.\n"
         "  expected: no guard outliving its dialog when no clear is pending\n"
         f"  actual:   {len(alive)} still alive"
+    )
+
+
+def test_the_constructor_default_clipboard_guard_is_retired_too(qtbot: Any) -> None:
+    """The sibling of the leg above, for a dialog built with no ``clipboard=``.
+    That branch builds its own guard under the dialog's parent and, unlike
+    ``build_recovery_offer``, never retired it, so each such dialog left a
+    QObject and a QTimer behind (FIBR-0497)."""
+    from PySide6.QtWidgets import QWidget
+
+    from finbreak.ui._clipboard import ClipboardAutoClear
+    from finbreak.ui.recovery_key import RecoveryCodeDialog
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    dialog = RecoveryCodeDialog("ABCD-EFGH-JKMN-PQRS", window)  # no clipboard=
+    built = [g for g in window.findChildren(ClipboardAutoClear) if shiboken6.isValid(g)]
+    assert len(built) == 1, (
+        "precondition: the default guard is parented to the dialog's parent.\n"
+        f"  actual: {len(built)} guards under the window"
+    )
+    dialog.deleteLater()
+    _pump_deferred_delete()
+    _pump_deferred_delete()
+
+    alive = [g for g in window.findChildren(ClipboardAutoClear) if shiboken6.isValid(g)]
+    assert alive == [], (
+        "the dialog's own clipboard guard outlived it with no clear pending.\n"
+        f"  actual: {len(alive)} still alive"
     )
 
 

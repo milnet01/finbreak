@@ -15,6 +15,9 @@ from collections.abc import Callable
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QClipboard
 
+from finbreak.errors import VaultLockedError
+from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS
+
 
 class ClipboardAutoClear(QObject):
     def __init__(
@@ -35,9 +38,17 @@ class ClipboardAutoClear(QObject):
     def copy(self, text: str) -> None:
         """Write ``text`` to the default clipboard and arm the auto-clear timer. The
         timeout is read live (per copy) so a mid-session Settings change takes effect
-        on the next copy; ``0`` copies without arming any clear."""
+        on the next copy; ``0`` copies without arming any clear.
+
+        The timeout is read BEFORE the write. The main window's provider reads
+        the vault, so after a lock it raises; read after the write, that left
+        the value on the clipboard with no clear armed (FIBR-0497). A locked
+        vault gets the default timeout instead."""
+        try:
+            seconds = self._seconds_provider()
+        except VaultLockedError:
+            seconds = DEFAULT_CLIPBOARD_CLEAR_SECONDS
         self._clipboard.setText(text)
-        seconds = self._seconds_provider()
         self._timer.stop()
         if seconds > 0:
             self._pending = text

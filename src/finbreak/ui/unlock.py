@@ -222,6 +222,11 @@ class UnlockDialog(QDialog):
         # not have (§ 6). Both routes share one throttle and one failure path —
         # a recovery route outside FIBR-0095's backoff would be a way around it.
         self._recovery_code = QLineEdit()
+        # The code opens the vault on its own, so it is masked like the password:
+        # Normal echo showed it in full, sent a selection to X11 PRIMARY and let
+        # Ctrl+C copy it around the auto-clear guard (FIBR-0497). The check
+        # symbol still catches a mistyped code.
+        self._recovery_code.setEchoMode(QLineEdit.EchoMode.Password)
         self._recovery_code.setPlaceholderText(self.tr("Recovery code"))
         self._recovery_code.setAccessibleName(self.tr("Recovery code"))
         self._recovery_button = QPushButton(

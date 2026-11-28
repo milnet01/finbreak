@@ -38,6 +38,24 @@ _NOISE_PREFIX = re.compile(
     "(?:" + "|".join(map(re.escape, _NOISE_PREFIXES)) + r")\b\s*", re.IGNORECASE
 )
 _REF_DIGITS = re.compile(r"\d{3,}")
+# Six or more digits, each pair joined by at most one space or dash, so a card
+# printed in groups ("4000 1234 5678 9010") is one number, not four short ones.
+_LONG_NUMBER = re.compile(r"\d(?:[ -]?\d){5,}")
+_NUMBER_MASK = "•" * 4
+
+
+def mask_long_numbers(text: str) -> str:
+    """Replace each number of six or more digits with a mask and its last four
+    digits — the ``•••• 7890`` form the Accounts screen shows. For text that
+    leaves the vault and may carry an account, card or ID number: a bank
+    description in an exported report, a raw cell echoed in an import error
+    (FIBR-0497). A shorter number, such as most references, is left alone."""
+
+    def _mask(match: re.Match[str]) -> str:
+        digits = [c for c in match.group() if c.isdigit()]
+        return f"{_NUMBER_MASK} {''.join(digits[-4:])}"
+
+    return _LONG_NUMBER.sub(_mask, text)
 
 
 def normalise_text(text: str) -> str:
