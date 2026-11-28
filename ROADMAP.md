@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=492 -->
+<!-- ants-roadmap-id-high-water: FIBR=543 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -1520,6 +1520,1663 @@ so Flathub review and code signing do not block this release.
   Kind: fix.
   Source: in-session-2026-09-29 (found verifying FIBR-0346).
   Lanes: packaging.
+
+## Full-review fixes (2026-11-28)
+
+Fixes from the full-codebase review of 2026-11-28 (review-tests, review-code, verify-delivery, review-readability). Work these before the rest of the roadmap, in the session order below. The detailed records are kept locally, out of git.
+
+Push only when every item in this section has shipped.
+
+Session order (highest risk first: security, bugs, test validity, docs, readability, then measure-first performance):
+
+1. Session 1: FIBR-0493 — update notes and untrusted-text display (security)
+2. Session 2: FIBR-0494 — import file resource limits (security)
+3. Session 3: FIBR-0495 — build-smoke container and bundle (security)
+4. Session 4: FIBR-0496 — key handling in sign-in and the vault (security)
+5. Session 5: FIBR-0497 — secrets on screen, clipboard and exports (security)
+6. Session 6: FIBR-0498, FIBR-0491 — main window
+7. Session 7: FIBR-0499 — vault, backup and migration
+8. Session 8: FIBR-0502 — import wizard and batch paths
+9. Session 9: FIBR-0501 — importers
+10. Session 10: FIBR-0505 — unlock, first-run and settings screens
+11. Session 11: FIBR-0506, FIBR-0492 — data screens and the Accounts currency combo
+12. Session 12: FIBR-0500 — update and log-file error handling
+13. Session 13: FIBR-0503 — ledger services
+14. Session 14: FIBR-0504, FIBR-0490 — reporting, alerts and PDF export
+15. Session 15: FIBR-0507, FIBR-0489 — translation: plurals, refusals, digits
+16. Session 16: FIBR-0508 — build and release scripts
+17. Session 17: FIBR-0509 — auto-update tests
+18. Session 18: FIBR-0516 — single-instance and language tests
+19. Session 19: FIBR-0511 — backup and vault tests
+20. Session 20: FIBR-0512 — recovery-key and migration tests
+21. Session 21: FIBR-0513 — app-shell, lock and clipboard tests
+22. Session 22: FIBR-0514, FIBR-0334, FIBR-0347, FIBR-0426 — import tests and the batch-import UI flakes
+23. Session 23: FIBR-0515, FIBR-0144 — ledger and report tests, schema-version guard
+24. Session 24: FIBR-0510, FIBR-0247 — release, build and gate tests, leak-scanner history
+25. Session 25: FIBR-0517, FIBR-0351 — Standard Bank fixtures and tests
+26. Session 26: FIBR-0518 — Windows CI test job
+27. Session 27: FIBR-0519 — README
+28. Session 28: FIBR-0520 — specs and docstrings, services and data
+29. Session 29: FIBR-0521 — specs, main window, wizard and packaging
+30. Session 30: FIBR-0522 — vault migration and backup (readability)
+31. Session 31: FIBR-0523 — split display preferences out of auth.py
+32. Session 32: FIBR-0524 — crypto and sign-in (readability)
+33. Session 33: FIBR-0525 — Standard Bank reader (readability)
+34. Session 34: FIBR-0526 — import pipeline (readability)
+35. Session 35: FIBR-0527 — repositories and models (readability)
+36. Session 36: FIBR-0528 — reporting services (readability)
+37. Session 37: FIBR-0529 — ledger services (readability)
+38. Session 38: FIBR-0530 — start-up, self-test and update (readability)
+39. Session 39: FIBR-0531 — main window (readability)
+40. Session 40: FIBR-0532 — import screens (readability)
+41. Session 41: FIBR-0533 — security screens (readability)
+42. Session 42: FIBR-0534, FIBR-0535 — data screens and helpers (readability)
+43. Session 43: FIBR-0536 — data and report screens (readability)
+44. Session 44: FIBR-0537 — release and build-smoke scripts (readability)
+45. Session 45: FIBR-0538 — import pipeline (measure first)
+46. Session 46: FIBR-0539 — import wizard (measure first)
+47. Session 47: FIBR-0540 — reporting and recurring (measure first)
+48. Session 48: FIBR-0541 — Transactions screen (measure first)
+49. Session 49: FIBR-0542 — tab refreshes and Home (measure first)
+50. Session 50: FIBR-0543 — unlock, backup and update (measure first)
+
+- 📋 [FIBR-0493] **Harden how update notes and account names are displayed.**
+  Review type: Codebase
+  - src/finbreak/ui/update_dialog.py:71 — harden how release notes
+    are displayed (HIGH) — render the notes so they load no
+    resources.
+  - src/finbreak/services/update_installer.py:227 — harden the
+    quoting of paths in the Windows helper script — escape every
+    quote character PowerShell treats as a quote.
+  - src/finbreak/ui/import_wizard.py:646 — already-imported message
+    box shows the account name with Qt's rich-text guess — set
+    PlainText.
+  - src/finbreak/ui/accounts.py:464 — account name shown with
+    Qt.AutoText in QMessageBox/QLabel — set PlainText.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-04, lane-07, lane-12).
+  **Layman:** Tightens how the app shows release notes and names it did not write itself, so they are always shown as plain text.
+  Kind: security.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0494] **Harden resource limits when reading imported files.**
+  Review type: Codebase
+  - src/finbreak/importers/pdf_importer.py:364 — decode budget
+    charges some stream filters at encoded size (HIGH) — charge the
+    decoded size for every filter.
+  - src/finbreak/importers/pdf_importer.py:334 — budget accounting
+    on a decode failure or a leading image filter differs from what
+    the PDF libraries accept — align the two.
+  - src/finbreak/importers/pdf_importer.py:196 — the byte budget
+    does not bound per-page objects, and pages stay cached until
+    close — bound them, release pages after use.
+  - src/finbreak/importers/csv_importer.py:87 — CSV path has no row
+    cap; security-model INV-5b promises 100 000 — enforce it.
+  - src/finbreak/services/batch_import.py:203 — per-record text is
+    held outside both batch caps — bound it or release it per
+    record (perf twin in the import-pipeline perf item).
+  - src/finbreak/services/import_.py:249 — opening a picked file
+    that is not a regular file blocks the GUI thread — check it is a
+    regular file first.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-05, lane-06).
+  **Layman:** Makes sure every limit the app sets on how much of a statement file it will read is actually enforced.
+  Kind: security.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0495] **Harden what the build-smoke container and the bundle can see.**
+  Review type: Codebase
+  - scripts/build-smoke.sh:87 — the container is given the whole
+    working tree, gitignored files included (HIGH) — give it an
+    export of the tracked files only.
+  - scripts/_build-smoke-in-container.sh:153 — --add-data copies
+    from the working tree, so untracked files can reach the signed
+    AppImage — bundle from the tracked tree only.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-14).
+  **Layman:** The clean-room build test should only be handed the files it needs, and the packaged app should only contain committed files.
+  Kind: security.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0496] **Harden key handling and parameter checks in sign-in and the vault.**
+  Review type: Codebase
+  - src/finbreak/services/auth.py:190 — key derivation leaves a copy
+    that cannot be wiped, outside INV-3's listed residuals — derive
+    into a wipeable buffer, or list it in INV-3.
+  - src/finbreak/services/auth.py:688 — _open_with / Vault.open
+    replace a held key or connection without wiping or closing it —
+    wipe and close first.
+  - src/finbreak/services/auth.py verify_password — load_params()
+    result is not wiped on failure, unlike unlock — wipe in finally
+    (readability lead, lane 01).
+  - src/finbreak/services/auth.py:527-531 vs :670 — the resume step
+    runs before the cipher-compatibility allowlist check — check
+    first (readability lead, lane 01; comment twin vault.py:351).
+  - src/finbreak/ui/import_wizard.py:1830 — clear_rows leaves
+    preview drafts, the pending hint, the date-sample cache and the
+    header alive after lock — clear them.
+  - src/finbreak/services/import_.py:120 — ImportSource and
+    ImportPreview default reprs show file content — give them a
+    short repr, as BatchFile has.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-01, lane-06, lane-07); review-readability/message2.md § 3.
+  **Layman:** Makes sure keys are wiped when no longer needed and vault settings are checked before they are used.
+  Kind: security.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0497] **Harden how secrets are shown, copied and exported.**
+  Review type: Codebase
+  - src/finbreak/ui/_clipboard.py:39 — text is written before the
+    timeout is read, so a failed read arms no clear — read the
+    timeout first.
+  - src/finbreak/ui/unlock.py:224 — the recovery-code field uses
+    normal echo — give it the handling the password field has.
+  - src/finbreak/ui/recovery_key.py:128-134 — the fallback clipboard
+    guard is never retired (readability lead, lane 11) — retire it
+    on close, as build_recovery_offer does.
+  - src/finbreak/ui/recovery_key.py:618 — the in-session
+    master-password check is not throttled — apply the throttle.
+  - src/finbreak/services/pdf_export.py:474 — descriptions in the
+    report are not masked as security-model T10 says — mask them as
+    the screens do.
+  - src/finbreak/importers/csv_importer.py:170 — row errors echo the
+    raw cell — mask it.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-05, lane-09, lane-11); review-readability/message2.md § 3.
+  **Layman:** Tightens the recovery-code box, the clipboard wipe and the PDF report so private numbers are hidden or cleared as promised.
+  Kind: security.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0498] **Main window: connect worker signals to bound methods and fix quit and lock state.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py:2008 — DownloadWorker signals go
+    to lambdas; filed HIGH, calibrated LOW (did not reproduce on
+    PySide6 6.11.1) — connect bound methods instead of lambdas.
+  - src/finbreak/ui/_worker.py:29-30 — the docstring's thread rule
+    and "the list holds only threads still running" are not true —
+    correct it (readability 13-F09).
+  - src/finbreak/ui/main_window.py:1028 — Ctrl+Q tears down a
+    running Unlock/FirstRun dialog with hide+deleteLater, bypassing
+    INV-2f — route quit through the dialog's own close path.
+  - src/finbreak/ui/main_window.py:857 — _lock never clears
+    _regeneration_offer_owed, so the D5 offer fires on a later
+    ordinary unlock — clear it on lock.
+  - src/finbreak/ui/main_window.py _open_recurring — the one
+    _open_<tab> handler that sets no status line (readability lead,
+    lane 09) — set it like its siblings.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-10); review-readability/message1.md (13-F09) and
+  message2.md § 3.
+  **Layman:** Makes the update download, quitting and locking behave correctly in a few rare timing cases.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0499] **Vault, backup and migration: error paths and edge cases.**
+  Review type: Codebase
+  - src/finbreak/services/backup.py:769 — _read_fbk misses
+    ValueError and EOFError, which escape verify and restore — map
+    them to BackupError.
+  - src/finbreak/services/vault_migration.py:118 — a rollback retake
+    deletes the intact S0 copy before the new copy is written —
+    write first, then delete.
+  - src/finbreak/ui/backup_verify.py:170 — a previous verify result
+    stays shown after the file or password changes — clear it.
+  - src/finbreak/crypto.py:179 — validate_params accepts cost
+    records Argon2id cannot run, so HashingError escapes — bound
+    parallelism and the uint32 fields.
+  - src/finbreak/crypto.py:480 — fixed .tmp name lets two writers
+    interleave on the wrapped-DEK sidecar — use a unique temp name.
+  - src/finbreak/crypto.py:484 — fd leak and stale .tmp when
+    fchmod/fdopen/write fails — close and unlink in finally.
+  - src/finbreak/services/auth.py:498 — a missing recovery slot is
+    charged as a failed attempt — report no-recovery-key instead
+    (also readability 01-F15).
+  - src/finbreak/migrations.py v19 backfill — can write NULL where
+    no settings row exists (readability lead, lane 02) — default it.
+  - src/finbreak/migrations.py:519 — the v16 data step re-checks no
+    version inside its transaction — re-check before negating.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-01, lane-02, lane-03); review-readability/message2.md § 3.
+  **Layman:** Fixes rare cases where a damaged backup, an odd setting or a failed step gives the wrong message or leaves files in a bad order.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0500] **Update download, install and log file: error handling.**
+  Review type: Codebase
+  - src/finbreak/services/update_installer.py:426 — log.write before
+    the spawn is unguarded, and main_window.py:2064-2066 catches only
+    UpdateError — wrap the write as UpdateError (also readability
+    08-F02 and lead, lane 08).
+  - src/finbreak/services/update_fetch.py:120 — the total-time
+    deadline starts after urlopen — start it before the connect.
+  - src/finbreak/services/update_fetch.py:37 — the comment's speed
+    sum is wrong (about 117 KB/s, not 110) — correct the number
+    (readability 08-F01).
+  - src/finbreak/services/update.py:490 — disk full during the
+    download is reported as a dropped connection — classify OSError
+    on write separately.
+  - src/finbreak/log_file.py:59 — the duplicate-handler check
+    compares an abspath to a resolved path, so a symlinked data dir
+    adds a second handler — compare resolved paths.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-04); review-readability/message1.md (08-F01, 08-F02).
+  **Layman:** Makes the optional updater report disk and network problems correctly instead of failing with a confusing error.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0501] **Importers: parse edge cases in CSV, OFX and Standard Bank.**
+  Review type: Codebase
+  - src/finbreak/importers/csv_importer.py:249 — a NaN debit or
+    credit cell raises InvalidOperation and shows the generic
+    message — refuse it with the friendly one.
+  - src/finbreak/importers/csv_importer.py:39 vs :87 — read_header
+    lacks the strict flag parse uses — pass it (readability lead,
+    lane 04).
+  - src/finbreak/importers/ofx_importer.py:197 — catches only
+    ValueError — catch what the parser raises (lead, lane 04).
+  - src/finbreak/importers/standard_bank.py:1148 — layout D's
+    balance pattern cannot read a negative balance — accept the
+    sign; check the spec (lead, lane 03).
+  - src/finbreak/importers/standard_bank.py:1247 — any line starting
+    "account" is skipped — match the header line exactly (lead,
+    lane 03).
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-05); review-readability/message2.md § 3.
+  **Layman:** Fixes a few unusual statement files that are read wrongly or give an unhelpful error.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0502] **Import wizard and batch: stop, error and statement-switch paths.**
+  Review type: Codebase
+  - src/finbreak/ui/import_wizard.py:2143 — _run_next's catch-all
+    marks an already-committed record failed when
+    _remember_password raises — keep the committed outcome.
+  - src/finbreak/services/batch_import.py:965 — the run path's stop
+    marks only waiting/ready rows, unlike stop_on_error (lead, lane
+    10; drift 10-F02; docstring 04-F10 at :953) — one stop rule.
+  - src/finbreak/services/batch_import.py:392 — scan_step skips only
+    terminal outcomes, so a re-entered chain re-parses an OFX — skip
+    parsed records.
+  - src/finbreak/ui/import_batch.py:505-510 — batch "Create account"
+    shows no warning where the wizard does (:971-977) (lead, lane
+    10; drift 10-F01) — share one create-account flow.
+  - src/finbreak/ui/import_wizard.py:985 — a failed OFX statement
+    switch leaves the old table shown — clear or rebuild it.
+  - src/finbreak/ui/import_wizard.py:1795-1805 — static
+    QMessageBox/QFileDialog nest event loops in an FIBR-0065 INV-1
+    module, and the box shows before done is emitted (lead, lane 10)
+    — use the non-blocking helpers or list them in INV-7.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-06, lane-07); review-readability/message1.md (10-F01,
+  10-F02, 04-F10) and message2.md § 3.
+  **Layman:** Fixes how importing several files behaves when one file fails or is stopped, so the summary is always right.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0503] **Ledger services: transfers, recurring and categorisation edge cases.**
+  Review type: Codebase
+  - src/finbreak/services/transfer_detection.py:149 —
+    confirm_many/reject_many skip the INV-4 and decided-pair guards
+    — apply them per pair.
+  - src/finbreak/services/recurring.py:213 — members sorted by the
+    raw occurred_on string, not the parsed date (FIBR-0142 D3/D6) —
+    sort by date.
+  - src/finbreak/category_library.py:98 — an unparseable library
+    returns [] with no WARNING (FIBR-0139 D1) — log it.
+  - src/finbreak/category_library.py:94 — a read failure is logged
+    without its cause — log the exception.
+  - src/finbreak/services/categorization.py:258 — a missing parent
+    raises KeyError where its twin returns None (lead, lane 07) —
+    return None.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-06, lane-08); review-readability/message2.md § 3.
+  **Layman:** Fixes small mistakes in transfer matching, repeating payments and the shipped shop-name list.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0504] **Reporting, alerts and PDF export: correctness fixes.**
+  Review type: Codebase
+  - src/finbreak/services/reporting.py:476 — drill-down totals break
+    on corrupt data (orphan rows dropped, a parent cycle counted
+    twice; FIBR-0138 INV-1) — guard both.
+  - src/finbreak/services/alerts.py:304-308 — "has data" counts
+    transfers (lead, lane 06) — exclude them.
+  - src/finbreak/services/alerts.py:128 — compares with one prior
+    month only (lead, lane 06) — check against the spec window.
+  - src/finbreak/services/pdf_export.py account column — uses the
+    bare account name, not the account label (lead, lane 06) — use
+    the label.
+  - src/finbreak/services/pdf_export.py:465 — uncategorised rows
+    show a blank Category cell — show tr("Uncategorised").
+  - src/finbreak/ui/export_dialog.py:143 — account checkbox text
+    treats "&" as a mnemonic — escape it.
+  Pair with FIBR-0490 (spike-alert wording).
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-09); review-readability/message2.md § 3.
+  **Layman:** Fixes a few totals, alerts and report labels that can come out wrong in unusual cases.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0505] **Unlock, first-run and settings screens: countdown and error paths.**
+  Review type: Codebase
+  - src/finbreak/ui/unlock.py:639 — the countdown keeps ticking
+    during a recovery derivation and re-enables controls — stop it.
+  - src/finbreak/ui/unlock.py:631-637 — recovery controls stay
+    enabled during the countdown (lead, lane 11; comment 11-F03) —
+    include them in _set_submit_enabled.
+  - src/finbreak/ui/unlock.py:649 — a stale "Try again in 1s"
+    label stays at zero — clear it.
+  - src/finbreak/ui/unlock.py:429 — the recovery route has no
+    OSError or rollback arm, unlike the password route (11-F15) —
+    add them.
+  - src/finbreak/ui/settings.py:374 — four separate writes, so a
+    mid failure leaves a partial save reported as not saved — write
+    together or report honestly.
+  - src/finbreak/ui/first_run.py:187-189 — @Slot() lacks the
+    argument the signal passes (lead, lane 11) — match the
+    signature.
+  - src/finbreak/ui/backup_restore.py — no password-strength advice
+    for the new password (lead, lane 11) — add it.
+  - src/finbreak/ui/first_run.py:85 — "passwordStrength" is the one
+    camelCase objectName in src (lead) — rename to the convention.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-11); review-readability/message1.md (11-F03, 11-F15) and
+  message2.md § 3.
+  **Layman:** Fixes the wrong-password countdown and a few error messages on the sign-in and settings windows.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0506] **Data screens: locked-vault guards and small UI bugs.**
+  Review type: Codebase
+  - src/finbreak/ui/categories.py:387-393 — the FIBR-0211 refresh
+    guard is in rules/forecast but not categories (also
+    recurring.py:147-150, leads lane 13) — add it to both.
+  - src/finbreak/ui/accounts.py:432-434 — _on_selection_changed has
+    no locked-vault guard, unlike 370/403/473 (lead, lane 12) —
+    add it.
+  - src/finbreak/ui/statements.py, ui/transfers.py refresh — said
+    to be unguarded; premise unchecked (lead, lane 12) — verify
+    first, then guard.
+  - src/finbreak/ui/transactions.py:576 — the context QMenu is
+    parented to the view and never freed — delete it on close.
+  - src/finbreak/ui/categories.py:207 — the delete confirmation
+    shows a blast radius for a category the service then refuses —
+    refuse before confirming.
+  - src/finbreak/ui/transfers.py:271 — "Rejected." keyed on the
+    returned count, not the selection size (INV-14) — key on the
+    selection.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-12, lane-13); review-readability/message2.md § 3.
+  **Layman:** Stops a few screens from erroring if the app locks while they refresh, and fixes three small screen bugs.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0507] **Plural forms and translatable refusals across screens and services.**
+  Review type: Codebase
+  - src/finbreak/ui/import_wizard.py:1194 — fixed plural forms
+    ("Table 1 (1 rows)", "{err} error") — use Qt %n numerus.
+  - src/finbreak/ui/accounts.py:671 — counted noun built with
+    str.format — use %n numerus.
+  - src/finbreak/services/password_strength.py:72 — strength advice
+    is not marked for translation (also readability lead, lane 01)
+    — mark it.
+  - src/finbreak/services/transfer_detection.py:183 — refusals are
+    plain strings, not UserMessage(QT_TRANSLATE_NOOP) per FIBR-0011
+    INV-11; same at statements.py:184, transfer_detection.py:187,
+    categories.py:131/138 (lead, lane 07) — make them UserMessages.
+  Digit-only sites found again are filed on FIBR-0489.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-01, lane-06, lane-07, lane-12); review-readability/
+  message2.md § 3.
+  **Layman:** Makes counted words and refusal messages translate properly in every language.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0508] **Build and release scripts: read-back, version parsing and probes.**
+  Review type: Codebase
+  - scripts/release-linux.sh:302 — read-back does not check every
+    SHA256SUMS name is a published asset (INV-13) — check it.
+  - scripts/release-linux.sh:37 — __version__ is parsed three ways
+    that disagree (build-smoke.sh:41, release-windows.sh:51;
+    readability 14-F03) — one parser.
+  - scripts/release-linux.sh:237-239 — a failed gh release view
+    probe falls through to create (lead, lane 14) — tell not-found
+    from an error.
+  - scripts/ci-local.sh:30 — reads only $1, so a second flag is
+    ignored (lead) — parse every argument.
+  - scripts/ci-docker.sh:46 — pipes git ls-files into tar; deleted
+    files untested (lead) — check and handle them.
+  - scripts/capture_screenshots.py:30 — the mkdtemp state dir is
+    never removed — remove it.
+  - .github/workflows/windows-build.yml:143 — writes a sentinel into
+    a --rm container and never reads it — read it or drop it.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-14); review-readability/message1.md (14-F03) and
+  message2.md § 3.
+  **Layman:** Fixes small gaps in the scripts that build, check and publish a release.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0509] **Auto-update tests: isolate the signature check and replace fixed waits.**
+  Review type: Test
+  - tests/features/auto_update/test_auto_update.py:1617 (and :1607)
+    — the per-file .sig check is not isolated: the manifest is also
+    untrusted (HIGH) — sign it with the trusted key so the bad .sig
+    is the only defect.
+  - test_auto_update.py:2770 — the release timer starts before
+    waitActive — start it after; assert the worker runs at close.
+  - test_auto_update.py:568 — a 0.5 s sleep is the only proof, and
+    the two-pid case may be retired — delete if retired, else probe
+    liveness.
+  - test_auto_update.py:3243 — 3.66 s from the 3 s production exit
+    grace — shrink _EXIT_GRACE_MS in the child.
+  - test_auto_update.py:1063 (:569) — the waiter shell is not killed
+    on failure — kill and wait in finally.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L03).
+  **Layman:** Makes the updater's tests prove what they claim, and stops them passing by luck on a busy machine.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0510] **Release, build and gate tests: exact checks and faster sandboxes.**
+  Review type: Test
+  - tests/features/windows_build/test_windows_build.py:314 (:302,
+    :343) — tokens also match comments — assert on the captured
+    PyInstaller argv.
+  - tests/features/release_integrity/test_release_integrity.py:724
+    — five tests rebuild a git sandbox (~7.8 s) — module-scoped
+    template plus copytree.
+  - test_release_integrity.py:720 — git runs without the hermetic
+    config — add GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1.
+  - test_release_integrity.py:1095 — claims more than the negative
+    check proves — assert the named key location, or narrow it.
+  - tests/features/harness/test_gate_stages.py:245 — ~20 hook tests
+    rebuild a sandbox (~14 s) — build once, copytree per test.
+  - test_gate_stages.py:619 (:704) — any exit 1 passes — assert the
+    specific refusal text.
+  - tests/features/gitignore/test_gitignore.py:93 — pins rules for
+    retired Flatpak and macOS output — drop rows and rules together.
+  - tests/features/prose_checks/test_prose_checks.py:52 — comment
+    says five suites; _READS_PROSE holds four — correct it.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L03, L12).
+  **Layman:** Makes the checks on the release and build scripts test the real behaviour, and run faster.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0511] **Backup and vault tests: inject failures where they bite and stop real-config writes.**
+  Review type: Test
+  - tests/features/vault/test_vault.py:1458 — a 0.5 s hold; the race
+    is not reached under load — use an Event-held worker.
+  - tests/features/backup/test_backup.py:300 — failure injected
+    before anything is written — inject later, or delete as
+    superseded by :1911.
+  - test_backup.py:1105 — any directory fsync passes — assert the
+    dest.parent fsync after the replace.
+  - tests/features/backup/test_backup_ui.py:671 — negative-only
+    message check — capture the text and assert the cause.
+  - test_vault.py:1486 — 1.35 s; fixed by the :1458 fix.
+  - test_vault.py:1449 — the child writes the real test-mode
+    window.ini (confirmed) — redirect the INI in the child.
+  - test_backup.py:1227 and test_vault.py:1638 — reset
+    cipher_default_compatibility to a literal 4 — restore the prior
+    value.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L04).
+  **Layman:** Makes the backup and vault tests fail when the code they guard breaks, and stops them touching real settings files.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0512] **Recovery-key and migration tests: make each claim observable.**
+  Review type: Test
+  - tests/features/recovery_key/test_migration.py:1238 — the O_RDWR
+    fix is not observable on Linux — spy os.open flags in
+    vault_migration.
+  - test_migration.py:131 — covers fewer abort points than claimed —
+    iterate over all of STEPS, or rename.
+  - test_migration.py:1279 — "silently" no longer holds — drop it,
+    or assert the current reporting.
+  - tests/features/recovery_key/test_recovery_code.py:65 — claims
+    window.ini and logs but drives neither — drive the UI flow, or
+    narrow the claim.
+  - tests/features/recovery_key/test_saving_the_code.py:208 — clock
+    read after the code is made — read it before.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L10, L11).
+  **Layman:** Makes the recovery-code and upgrade tests check the thing their names promise.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0513] **App-shell, lock and clipboard tests: wait on the asserted state and pin clocks.**
+  Review type: Test
+  - tests/features/dialog_lifecycle/test_dialog_lifecycle.py:176 —
+    five tab modules excluded from the blocking-dialog scan,
+    unchecked — scan them too.
+  - tests/features/app_shell/test_lock_wipe.py:310 — waits on _files
+    before the scan — wait on scan-finished; pump a turn after lock.
+  - tests/features/datetime_display/test_datetime_display.py:401 —
+    live clock read four times — freeze with _freeze_app_clock.
+  - tests/features/app_shell/test_app_shell.py:508 — "1" in count —
+    exact or word-bounded match.
+  - test_app_shell.py:543 — redundant line backing an unchecked
+    "sole caller" claim — delete, or scan ui/ for openUrl.
+  - test_app_shell.py:836 (:829, :880) — locale not pinned — pin
+    en_US.
+  - test_lock_wipe.py:272 — date.today() read twice — have _seed
+    return its today.
+  - tests/features/clipboard/test_clipboard.py:454 — 1.25 s real
+    timer — re-arm with a short interval.
+  - tests/test_test_isolation.py:25 — app name not restored — save
+    and restore it in the finally.
+  - tests/test_smoke.py:10 — placeholder that only pins the version
+    literal — delete, or compare to pyproject.toml.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L01, L02).
+  **Layman:** Stops several start-up and locking tests from passing for the wrong reason or depending on the date and language.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0514] **Import tests: wait for the PDF read and drop tests that guard removed code.**
+  Review type: Test
+  - tests/features/pdf_import/test_pdf_import.py:1393 — the
+    precondition equals the start state — wait_for_pdf_read, then
+    assert the refusal.
+  - test_pdf_import.py:1248 — guards _stored_pw, which no longer
+    exists — delete or retarget.
+  - tests/features/standard_bank_pdf/test_standard_bank.py:1612 —
+    absolute 2 s limit under 6 workers — assert the growth ratio.
+  - tests/features/statements/test_statements.py:468 — tautology —
+    drop, or assert the vault file is unchanged.
+  - test_statements.py:453 — also assert b"42.42" is not in the blob.
+  - tests/features/batch_import/test_batch_import_ui.py:576 —
+    "disabled while running" asserted after the run ended — record
+    isEnabled() inside the step.
+  - tests/features/import_date_detect/test_import_date_detect.py:845
+    — a comment can satisfy the scan — require a self.tr argument
+    via ast.
+  Schedule with FIBR-0334 (flaky batch-import UI test).
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L05, L06).
+  **Layman:** Makes the import tests wait for the file to be read before checking, and removes ones that test code that no longer exists.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0515] **Ledger and report tests: exact matches and proven stub reach.**
+  Review type: Test
+  - tests/features/categorisation/test_categorisation.py:1012 and
+    five siblings (:993, :1077, :1099; categories :828, :851) — the
+    stub's reach is never proven — count calls.
+  - test_categorisation.py:560 (transfers :883, :905) — digit
+    substrings — compare the whole tr() sentence.
+  - tests/features/accounts/test_accounts.py:2257 — substring
+    "500.00" — compare the exact string, as :1252 does.
+  - test_accounts.py:734 — item data checked for equality only —
+    use not in.
+  - tests/features/reconciliation/test_reconciliation_service.py:157
+    — seeds one path only — seed import, manual and statement rows.
+  - tests/features/db_performance/test_db_performance.py:262 — a
+    scan is merely not matched — assert SEARCH with the index name.
+  - tests/features/dashboard_drilldown/test_dashboard_drilldown.py:257
+    — compare total_changes before and after.
+  - test_dashboard_drilldown.py:754 — import test checks nothing —
+    delete.
+  - tests/features/forecast/test_migration_v11.py:45 — redundant —
+    delete, or assert the step list.
+  - test_migration_v11.py:105 — add match="injected ALTER failure".
+  - tests/features/pdf_export/test_pdf_export.py:566 — also assert
+    no new temp file is left.
+  - tests/features/recurring/test_recurring.py:731 — name says eight
+    tabs, body asserts nine — rename.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L01, L07, L08, L09).
+  **Layman:** Tightens tests for accounts, categories, transfers and reports so a wrong number or a skipped step makes them fail.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0516] **Single-instance and language tests: no shared /tmp litter, right patch target, less idle time.**
+  Review type: Test
+  - tests/features/i18n/test_language.py:330 — slowest test (6.96
+    s), runs the translation script three times (HIGH, cost) — one
+    full run, then a pt-only run.
+  - test_language.py:433 — patches the wrong name binding — patch
+    finbreak.ui.main_window.save_language_pref.
+  - test_language.py:307 (obs_packaging:941) — git without the
+    hermetic config — pass the hermetic env.
+  - tests/features/i18n/test_user_text.py:290 — waits on the outcome,
+    asserts the cell — wait on the cell text.
+  - tests/features/i18n/test_translatable_strings.py:145 — assert the
+    exact set of planted line numbers.
+  - tests/features/single_instance/test_single_instance.py:26 —
+    claim files left in shared /tmp (confirmed) — remove them in
+    cleanup.
+  - test_single_instance.py:340 — 0.3 s sleep orders two threads —
+    Event set inside the claim loop.
+  - test_single_instance.py:171 — 2.01 s idle claim wait — shrink
+    _CLAIM_WAIT_S in scope.
+  - tests/features/log_file/test_log_file.py:56 — passes on Windows
+    with no assertion left — skipif win32.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L09, L12).
+  **Layman:** Stops these tests leaving files behind, patching the wrong thing, or waiting seconds for nothing.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-tests).
+
+- 📋 [FIBR-0517] **Add a synthetic Standard Bank fixture with a non-zero account number.**
+  Review type: Test
+  - tests fixtures for Standard Bank PDFs — every committed fixture
+    prints an all-zero account number, which normalises to "no
+    number", so no fixture exercises the account-match path — add
+    one synthetic fixture with an invented non-zero number, and a
+    test that imports it through the match path.
+  The number must be invented; never use a real one.
+  Detail: docs/reviews/full-review-2026-11-28/verify-delivery/
+  report.md (Statements file themselves).
+  **Layman:** Adds a made-up test statement with a made-up account number, so the account-matching step is tested end to end.
+  Kind: fix.
+  Source: full-review-2026-11-28 (verify-delivery).
+
+- 📋 [FIBR-0518] **Run the pytest suite in a Windows CI job.**
+  Review type: Test
+  - .github/workflows — no job runs pytest on Windows; ci.yml and
+    build-smoke.yml are Ubuntu, windows-build.yml runs only
+    --self-test and an fsync probe — add a Windows pytest job.
+  Latent Windows failures to fix or skip first (review-tests theme
+  8):
+  - test_backup.py:560, :627 and test_restore :888 read
+    /proc/self/fd;
+  - test_backup.py:1078, :1412 assert mode 0o600; :2195 relies on
+    chmod(0o500);
+  - test_single_instance.py:11 imports fcntl unconditionally;
+  - sidecar_v2:791 asserts 0o600 with no POSIX skip;
+  - test_log_file.py:56 passes with no assertion (see the
+    single-instance and language test item).
+  Then test_windows_swap_live.py runs somewhere for the first time.
+  Detail: docs/reviews/full-review-2026-11-28/verify-delivery/
+  report.md; review-tests/message2.md § 2 theme 8.
+  **Layman:** Runs the automated tests on Windows too, so Windows-only problems are caught before a release.
+  Kind: fix.
+  Source: full-review-2026-11-28 (verify-delivery).
+
+- 📋 [FIBR-0519] **README: correct three sentences the shipped app does not match.**
+  Review type: Document
+  - README.md Status, Dashboard bullet — says the month sentence
+    "stays quiet when the month is ordinary"; the app, FIBR-0231 and
+    the CHANGELOG show "{month} looked like a normal month." — say
+    that.
+  - README.md Status, PDF bullet — offers "a light or dark theme";
+    removed by FIBR-0217 (always a light page) — drop it.
+  - README.md Status, import bullet — asks only about "headers it
+    doesn't recognise"; any CSV layout with no saved profile gets
+    the pre-filled column question (FIBR-0085) — say that.
+  Detail: docs/reviews/full-review-2026-11-28/verify-delivery/
+  report.md (Promises that are not true).
+  **Layman:** Fixes three sentences in the README that describe the app slightly wrongly.
+  Kind: doc-fix.
+  Source: full-review-2026-11-28 (verify-delivery).
+
+- 📋 [FIBR-0520] **Specs, design.md and docstrings: correct drift in the service and data layers.**
+  Review type: Document
+  - docs/specs/FIBR-0054 D7, D14, D15 — say the shell gates on
+    is_update_supported(), which has no src caller
+    (update_installer.py:496); the shell gates on the held installer
+    — amend the spec.
+  - docs/specs/FIBR-0467 § 6 — omits that the v16 selector keys on
+    statement_period_id, which the FIBR-0148 hand-off rewrites
+    (migrations.py:497) — record it.
+  - docs/design.md repository list — 7 aggregates and "Settings &
+    secrets" against 13 repositories; PDF secrets live in
+    AccountRepository — list what exists.
+  - docs/design.md signals — says views subscribe to repository
+    signals; no repository emits any — correct it.
+  - docs/design.md repository-only SQL rule — services/categories.py
+    :112 issues a raw DELETE because CategoryRepository.delete always
+    commits — record the exception, or give delete a commit flag.
+  - src/finbreak/category_library.py:124 — docstring says 113
+    patterns; the shipped file holds 73 (also readability 07-F02) —
+    drop the count.
+  - src/finbreak/services/categorization.py:313 — toggle-off
+    docstrings and FIBR-0139 INV-7 say an import reverts library
+    rows; since FIBR-0213 only Apply does — correct both.
+  - src/finbreak/repositories/transactions.py:3 — module docstring
+    says each write commits; only add() does — correct it.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-03, lane-04, lane-08); review-readability/message1.md
+  (07-F02).
+  **Layman:** Brings design documents and code comments back in line with what the code now does.
+  Kind: doc-fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0521] **Specs: correct drift in the main window, import wizard and packaging specs.**
+  Review type: Document
+  - docs/specs/FIBR-0055.md INV-6 — says the File menu is disabled
+    while locked; the code disables File items one by one
+    (FIBR-0216) — amend.
+  - docs/specs/FIBR-0052.md INV-2 — toolbar order and "Statements
+    has no toolbar button" are stale against main_window.py:670 —
+    amend.
+  - docs/specs/FIBR-0065.md INV-1 — says main_window.py has no
+    .exec(); _on_start_over calls dialog.exec() at :1540 — amend, or
+    record the exception.
+  - docs/specs/FIBR-0146-wizard-date-step.md D5, D7 — say the date
+    column is not role-guessed and name _continue_after_decrypt and
+    _select_file; the code uses the FIBR-0297 guess, _show_pdf_tables
+    and _load_source — amend.
+  - docs/specs/FIBR-0155.md §§ 3.2, 3.5, 3.6 — still describe %post
+    scriptlets, a onefile AppImage and a {3.12, 3.13} ABI set the
+    recipes no longer use — amend.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-07, lane-10, lane-14).
+  **Layman:** Brings five design documents back in line with what the screens and packaging now do.
+  Kind: doc-fix.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0522] **Vault migration and backup: one probe-open helper and one .old name format.**
+  Review type: Debt
+  - src/finbreak/services/vault_migration.py:171 — the probe-vault
+    open is copied four times (_opens, _reads_end_to_end,
+    _row_counts_or_none, verify_rollback_copy), one copy already
+    missed migrate=False (HIGH) — one private helper; keep the outer
+    names (tests/features/recovery_key/spec.md pins them).
+  - src/finbreak/services/backup.py:700 — the <name>.<stamp>.old
+    name is built and parsed by hand in backup.py, vault.py:58/120
+    and main_window.py:1590-1596 (09-F07) — one builder and parser.
+  - vault_migration.py:646 — argument order differs from every other
+    function — match (vault_path, sidecar_path, ...).
+  - vault_migration.py:711, :720 — "every caller is in this module"
+    is false — correct it.
+  - vault_migration.py:835, :865, :164 — docstrings bury the rule
+    under history — state the rule; move history out.
+  - backup.py:161 — names a _fsync_dir that does not exist — name
+    crypto.fsync_dir.
+  - src/finbreak/migrations.py:158 — bare INV numbers from several
+    specs — qualify each with its spec id.
+  - migrations.py:435 — step 13 corrects another docstring from here
+    — fix owned_transaction's docstring instead.
+  - vault_migration.py:49 — STEPS and the step("S0")..("S6") calls
+    are two hand-kept lists — derive one from the other.
+  - vault_migration.py:594 — the replacement is closed twice — close
+    it once.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (02-F01..F10, 09-F07).
+  **Layman:** Tidies the upgrade and backup code so a future safety fix cannot be made in one copy and missed in the others.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0523] **Move display preferences out of services/auth.py.**
+  Review type: Debt
+  - src/finbreak/services/auth.py:72-137, :857-1010 — the file holds
+    key lifetime and display preferences (currencies, clipboard
+    timeout, date format, negatives, dashboard period); 7 of its 41
+    commits are display work — move the preferences to their own
+    module.
+  - auth.py:814-821 — on_about_to_quit copies lock()'s body
+    (735-743) — share one private teardown.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (01-F06, 01-F07).
+  **Layman:** Splits the sign-in code from the display-settings code, so changing a display setting does not mean editing security code.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0524] **Crypto and sign-in: shared cost-field list and accurate comments.**
+  Review type: Debt
+  - src/finbreak/crypto.py:357-361 — the five KDF cost fields are
+    hand-kept in seven places (crypto.py, models.py:44-59,
+    keywrap.py:55-64) — one shared tuple.
+  - crypto.py:241-244 — the v1 branch copies _read_json's logic
+    (513-520) — call it.
+  - src/finbreak/services/auth.py:89 — says activity does not reset
+    the idle timer; notify_activity (844) does — correct it.
+  - auth.py:612 — the v1 key passed as the KEK is unexplained — say
+    why it is the KEK.
+  - src/finbreak/vault.py:351 — "caller has already
+    allowlist-validated" is not true of every caller — correct it.
+  - src/finbreak/services/unlock_throttle.py:28 — CAP_N is tied to
+    MAX_DELAY_SECONDS by nothing — derive it.
+  - crypto.py:53 — comment belongs to _REQUIRED_SIDECAR_FIELDS (81)
+    — move it.
+  - vault.py:340 — "Argon2 output" no longer true — correct it.
+  - src/finbreak/services/password_strength.py:14 — KiB/MiB gloss
+    disagrees with crypto.py:32 — match it.
+  - src/finbreak/loader_env.py:13 — describes more variables than
+    LOADER_ENV holds — correct it.
+  - auth.py:746 — docstring omits the .old sets and restore dirs it
+    deletes — list them.
+  - crypto.py:1 — names a CryptoService and "the one crypto path"
+    — describe crypto.py and keywrap.py as they are.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (01-F01..F05, 01-F08..F14).
+  **Layman:** Tidies the encryption code's comments and repeated lists so they say what the code does.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0525] **Standard Bank reader: one running-balance loop and accurate comments.**
+  Review type: Debt
+  - src/finbreak/importers/standard_bank.py:1039-1066 — the
+    running-balance loop is written four times (Families A, B, D, E)
+    and the copies have drifted — one shared loop.
+  - standard_bank.py:1056-1064 — the opening-balance message is
+    written six times (599, 1056, 1116, 1156, 1220, 1467) — one
+    constant.
+  - standard_bank.py:592-594 — says _parse_family_e raises its own
+    message; it no longer does — correct it.
+  - standard_bank.py:241 — the minus-sign list disagrees with the row
+    grammars — complete it.
+  - standard_bank.py:57 — the reason given is false (typing is
+    imported) — remove or correct it.
+  - standard_bank.py:1287 — Family C skips rows by hand-typed phrases
+    with no comment — say why.
+  - standard_bank.py:306-311 — header checks are substring tests that
+    look whole-word; "debits" is redundant — say so, drop it.
+  - src/finbreak/importers/base.py:56 — names two of the importers
+    that build this type — name all.
+  - src/finbreak/importers/sniff.py:3-8 — opens with history — lead
+    with the rule.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (03-F01..F09).
+  **Layman:** Tidies the Standard Bank statement reader so its four copies of the same calculation cannot drift apart.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0526] **Import pipeline: accurate comments and no private names used across modules.**
+  Review type: Debt
+  - src/finbreak/services/batch_import.py:692-719 — docstring says it
+    re-scans and checks the draft cap first; it does not — correct.
+  - src/finbreak/importers/csv_importer.py:9-11 — "catches both" is
+    untrue — correct it.
+  - csv_importer.py:40-52 — read_rows docstring (79-82) tells the
+    guard's history — state the rule.
+  - csv_importer.py:152-156 — comment ends in history — trim it.
+  - batch_import.py:65 — comment sits apart from the three messages
+    it introduces — move log below them.
+  - src/finbreak/services/import_.py:47-49 and ofx_importer.py:22-23
+    — name read_file_bytes as where the cap lives — name the real
+    site.
+  - import_.py:273-277 — says the OFX parse runs in the wizard —
+    correct it.
+  - import_.py:473 — _key and _validate_mapping are private but
+    called from batch_import — drop the underscore.
+  - batch_import.py:149 — the wizard's PDF read lives in the batch
+    module — move it beside the import service.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (04-F01..F09).
+  **Layman:** Corrects comments in the import code and makes shared helpers look shared.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0527] **Repositories and models: shared column lists and accurate docstrings.**
+  Review type: Debt
+  - src/finbreak/repositories/transactions.py:83 — the :del0..
+    naming is built in two places despite the "ONE place" docstring
+    (34-35) — build it once.
+  - src/finbreak/repositories/statement_periods.py:155 — the
+    seven-column list is written three times (155, 166, 176) — one
+    constant.
+  - src/finbreak/repositories/transfers.py:34 — states a
+    plain-literal SQL rule the code does not keep — correct it.
+  - transactions.py:163 — by_ids' 500-chunk split is unshared —
+    share it with the other IN-list builders.
+  - transactions.py:384 — a one-call private helper with no reason
+    given — say why, or inline it.
+  - src/finbreak/models.py:122 — names only list_all as a column-
+    order reader — name all.
+  - src/finbreak/text.py:35 — "longest-first loop" no longer exists
+    — remove it.
+  - src/finbreak/repositories/categorization_rules.py:7 — commit
+    story disagrees with the methods — correct it.
+  - transfers.py:6 — module docstring tells a story — lead with the
+    rule.
+  - src/finbreak/repositories/recurring.py:22 — underscore class used
+    outside the module — drop the underscore.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (05-F01..F10).
+  **Layman:** Tidies the database-access code so repeated column lists and comments stay in step.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0528] **Reporting services: shared rules and accurate comments.**
+  Review type: Debt
+  - src/finbreak/services/alerts.py:298 — the "no data is missing,
+    not zero" rule has copies the comment does not name — share it.
+  - src/finbreak/services/reporting.py:187 — return value thrown
+    away, comment is only a ticket id — say why.
+  - src/finbreak/services/forecast.py:57 — copies reconciliation.py
+    :46 _RECONCILABLE_TYPES — import it.
+  - reporting.py:71 — underscore helper used outside reporting.py —
+    drop the underscore.
+  - alerts.py:71 — prior_minor may hold fewer than _SPIKE_WINDOW
+    entries, unsaid — say so.
+  - src/finbreak/services/month_summary.py:368 — the merchant-family
+    key is built in three places (recurring.py:201, reporting.py
+    :416) — one helper.
+  - src/finbreak/services/pdf_export.py:251 — _negative_style and
+    _date_pref copy AuthService's fallbacks — call them.
+  - month_summary.py:73 — "they" are two floors with different
+    values — name each.
+  - alerts.py:281 — "3" hard-coded beside _SPIKE_WINDOW — derive it.
+  - reporting.py:15 — module docstring omits drill_down — add it.
+  - pdf_export.py:362 — income/spending hold labels, inc/spend hold
+    amounts — rename.
+  - reporting.py:454 — _category_branch runs ~136 lines — split it.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (06-F01..F12).
+  **Layman:** Tidies the reports, alerts and forecast code so shared rules live in one place.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0529] **Ledger services: one category-root walk and accurate comments.**
+  Review type: Debt
+  - src/finbreak/services/categories.py:150 — three hand-written
+    walks to a category's root — one helper.
+  - src/finbreak/category_library.py:15-17 — presents match_library
+    as a test seam — correct it.
+  - src/finbreak/services/transactions.py:47 — calls a currency code
+    a symbol — say code.
+  - src/finbreak/services/statements.py:154 — says the span guard
+    runs first; it does not — correct it.
+  - statements.py:7 — describes delete_statement as the delete —
+    correct it.
+  - src/finbreak/services/accounts.py:199-200 — ends in history —
+    trim it.
+  - transactions.py:109 — the "not finite" refusal exists twice in
+    different words — one message.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (07-F01, 07-F03..F08).
+  **Layman:** Tidies the category, statement and transaction code so repeated logic and comments agree.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0530] **Start-up, self-test and update modules: accurate comments.**
+  Review type: Debt
+  - src/finbreak/services/update.py:240 — cleanup suffix list copies
+    the _stage_temp suffixes (427-430, 478) — share one tuple.
+  - src/finbreak/app.py:41-42 — names an old test exception — name
+    ("user_text.py", "message.template").
+  - src/finbreak/__init__.py:3 — describes a placeholder package —
+    describe the app.
+  - src/finbreak/_selftest.py:9-16 — hand-kept copy of CHECK_NAMES —
+    point at it.
+  - _selftest.py:61 — says finbreak does no networking — name the
+    opt-in updater.
+  - _selftest.py:288-293 — first sentence overstates the lxml check
+    — correct it.
+  - src/finbreak/services/update_installer.py:189-190 — stray comment
+    between banner and function — move or drop it.
+  - update_installer.py:358-366, :51-61, :77-80 — rules explained
+    through release history — state the rules.
+  - update.py:269 — "off an AppImage" is wrong on Windows — correct.
+  - scripts/windows_freeze_flags.py:19-23 — --collect-all reason is
+    stale — correct it.
+  - scripts/build-windows-exe.py:1 — understates what it freezes —
+    correct it.
+  - src/finbreak/single_instance.py:176-178 — the except order
+    matters, unsaid — say so.
+  - src/finbreak/__main__.py:58-72 — two comments explain one thing
+    — keep one, drop the history.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (08-F03..F15).
+  **Layman:** Corrects comments in the start-up, self-test and updater code that describe older behaviour.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0531] **Main window: one tab table, shared helpers and accurate comments.**
+  Review type: Debt
+  - src/finbreak/ui/main_window.py:187-195 — the nine-tab set is kept
+    by hand in about eight places — one table drives them.
+  - main_window.py:1065-1066 — eight near-identical _open_<tab>
+    handlers plus _show_home (premise partly refuted: eight, not
+    nine) — one handler from the table.
+  - main_window.py:2222 — six copies of the window-settings opener
+    (theme.py:173, language.py:57, ...) — one helper.
+  - main_window.py:1241-1246 — the wait-cursor wrapper is written
+    four times — one context manager.
+  - main_window.py:2022-2024 — "is our update prompt still open"
+    written three times (2022, 2051, 2110) — one helper.
+  - main_window.py:1467-1469 — auto-lock pause setup repeated from
+    1432-1434 — one helper.
+  - main_window.py:1000 — private method used to refresh four tabs —
+    name it as shared.
+  - main_window.py:2437 — says fifteen _open_dialog sites; there are
+    14 — drop the count.
+  - main_window.py:1125 — contradicts _set_vault_chrome_enabled on
+    the File menu — correct it.
+  - main_window.py:1390-1391 — "next line of _enter_unlocked" is
+    wrong — correct it.
+  - main_window.py:2274 — docstring contradicts itself on the workers
+    — correct it.
+  - src/finbreak/ui/theme.py:241-242 — overstates the colour-token
+    rule — correct it.
+  - theme.py:416-421 — points at a word no longer there — correct.
+  - main_window.py:1616-1625 — rule buried under history — lead with
+    the rule.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (09-F01..F06, 09-F08..F15).
+  **Layman:** Tidies the main window code so the list of tabs and repeated steps live in one place.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0532] **Import screens: clearer names and accurate comments.**
+  Review type: Debt
+  - src/finbreak/ui/import_wizard.py:1531, :1524 — comments credit
+    _select_file with work _load_source does — name _load_source.
+  - import_wizard.py:1109 — a second "after decrypt" name for what
+    starts the PDF read — rename for what it does.
+  - import_wizard.py:104-107 — stale count — drop it.
+  - import_wizard.py:449-451 — contradicts the code — correct it.
+  - import_wizard.py:457-464 — mostly history — state the rule.
+  - src/finbreak/ui/import_batch.py:115 — "self_" misleads — rename.
+  - src/finbreak/ui/account_picker.py:86 — _create_button is a button
+    box that exists only with a hint — rename, always create or
+    document it.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (10-F03..F09).
+  **Layman:** Renames a few confusing names in the import screens and fixes comments that point at the wrong function.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0533] **Security screens: shared worker start and settle, one clipboard guard, accurate comments.**
+  Review type: Debt
+  - src/finbreak/ui/recovery_key.py:129 — the clipboard guard is
+    built two ways that have drifted (128-134 vs 584-596) — one
+    builder (its retire bug is in the secrets-display item).
+  - src/finbreak/ui/unlock.py:334 — worker start copied three times,
+    settle copied five times (unlock.py, first_run.py); INV-2f
+    depends on all agreeing — one start and one settle helper.
+  - src/finbreak/ui/settings.py:239 — SettingsDialog.__init__ is
+    about 255 lines (premise unchecked: measure first) — split it.
+  - src/finbreak/ui/first_run.py:216 — time-zone refusal and "System
+    default" labels repeated in settings.py:363-370, :136-150 —
+    share them.
+  - unlock.py:171 — "fires on every refusing branch" is not true —
+    correct it.
+  - unlock.py:51 — says four message functions; seven follow — drop
+    the count.
+  - unlock.py:70 — rollback comment above an unrelated function —
+    move it.
+  - unlock.py:571 — argues for a slot, then says both are the same —
+    trim it.
+  - recovery_key.py:578 — "Both callers" vs "all three" at 546 —
+    fix the count.
+  - settings.py:109 — names a >= 0 guard that is not there — correct.
+  - recovery_key.py:380 — misses BackupRestoreDialog as a third
+    password-setting path — name it.
+  - recovery_key.py:1 — says two dialogs — describe the module.
+  - src/finbreak/ui/_unlock_throttle.py:59 — a query-like name that
+    writes window.ini — rename.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (11-F01, 11-F02, 11-F04..F14).
+  **Layman:** Tidies the sign-in, recovery-code and settings windows so repeated code cannot drift apart.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0534] **Data screens: one period list, one combo selector and shared defaults.**
+  Review type: Debt
+  - src/finbreak/ui/transactions.py:287-293 — "who owns a self-built
+    clipboard guard" rule kept per site — one builder.
+  - src/finbreak/ui/home.py:258-265 — the period modes are listed
+    here and in export_dialog.py:103-110 (also 13-F01) — one list.
+  - transactions.py:521-523 — three combo-by-value pickers differ on
+    a miss, plus six inline copies (home.py, export_dialog.py) — one
+    helper, one miss rule.
+  - transactions.py:306-308 — the all-"system" date/time default is
+    spelled out at nine sites (also 13-F08, recurring.py:70-72) —
+    one constant.
+  - transactions.py:167 — zero is uncoloured here, green in
+    home.py:520/:589 — one sign-colour rule, stated.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (12-F01..F05, 13-F01, 13-F08).
+  **Layman:** Makes repeated lists and settings on the data screens live in one place, so they cannot disagree.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0535] **Home, amounts and clipboard helpers: accurate comments and names.**
+  Review type: Debt
+  - src/finbreak/ui/_amount.py:113 — comment contradicts the code —
+    correct it.
+  - _amount.py:51 — three space characters look identical — write
+    them as escapes.
+  - _amount.py:104-106 — _format_amount and friends look private
+    but about ten modules import them — drop the underscore.
+  - src/finbreak/ui/home.py:412 — says eight refresh sites; there are
+    six (premise partly refuted) — drop the count.
+  - home.py:434 — "symbol" holds an ISO code — rename.
+  - home.py:278 — two bounds with no comment — say why.
+  - src/finbreak/ui/_clipboard.py:5 — construction-site list is
+    stale (now four) — drop the list.
+  - transactions.py:312-313 — _rows lines up only because set_rows
+    sorts the same list in place — say so.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (12-F06, 12-F10..F12, 12-F14..F16, 12-F19).
+  **Layman:** Corrects comments and names in the home screen and the money-formatting helpers.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0536] **Data and report screens: accurate comments and clearer names.**
+  Review type: Debt
+  - src/finbreak/ui/statements.py:87-88 — its Transactions column
+    count is stale (six now, Currency added) — correct it.
+  - src/finbreak/ui/accounts.py:554 — handler count is stale — drop.
+  - src/finbreak/ui/_table_state.py:142-143 — selected_index caller
+    claim is stale — correct it.
+  - accounts.py:293-301 — the rule that matters (never touch the
+    form) is unsaid — say it.
+  - accounts.py:648 — name kept only for citations (in FIBR-0113,
+    premise partly refuted on the spec) — rename and update it.
+  - src/finbreak/ui/transfers.py:172 — "item" is a candidate, not a
+    table item — rename.
+  - src/finbreak/ui/charts.py:210-216 — forecast chart copies
+    _themed_chart's background (108-114) — call it.
+  - src/finbreak/ui/forecast.py:381 — names a missing
+    _build_events_table — name the real function.
+  - src/finbreak/ui/export_dialog.py:11 — "iff" no longer complete —
+    correct it.
+  - src/finbreak/ui/rules.py:253 — "unguarded" is history — drop it.
+  - src/finbreak/ui/recurring.py:78 — _suggested vs _confirmed_table
+    — rename to _suggested_table.
+  - forecast.py:209 — "symbol" holds an ISO code — rename.
+  - src/finbreak/ui/month_summary.py:139 — a name-only template looks
+    like a no-op — say why it exists.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (12-F07..F09, 12-F13, 12-F17, 12-F18, 13-F02..F07,
+  13-F10).
+  **Layman:** Corrects comments and names on the accounts, statements, transfers, recurring, forecast and report screens.
+  Kind: review-fix.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0537] **Release and build-smoke scripts: one signature check and accurate comments.**
+  Review type: Debt
+  - scripts/release-linux.sh:168-182 — the Ed25519 check is pasted
+    six times across release-linux.sh and release-windows.sh — one
+    shared function.
+  - release-linux.sh:138-140 — near-copies of release-windows.sh
+    167-252 — share the common steps.
+  - scripts/release-windows.sh:289-295 — hand-rolled retry beside
+    retry() at 37-46 — use retry().
+  - release-linux.sh:7-8 — three step-numbering schemes — one.
+  - scripts/_build-smoke-in-container.sh:78 — release mode switched
+    on by VERSION being non-empty, unsaid — use an explicit flag or
+    say so.
+  - release-linux.sh:70-74 — describes a fixed hazard as current —
+    correct it.
+  - release-linux.sh:299 — points at code by line distance — name it.
+  - _build-smoke-in-container.sh:180-182 — "never re-checks" is
+    untrue — correct it.
+  - scripts/build-smoke.sh:166-167 — banner promises a publish
+    command — correct it.
+  - scripts/_manifest-may-start-fresh.sh:22 — points at a CLAUDE.md
+    section that now only links .claude/rules/release.md — point
+    there.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message1.md (14-F01, 14-F02, 14-F04..F11).
+  **Layman:** Tidies the release scripts so the signature check and the release steps are written once.
+  Kind: refactor.
+  Source: full-review-2026-11-28 (review-readability).
+
+- 📋 [FIBR-0538] **Measure the import pipeline's preview, dedup and batch costs.**
+  Review type: Codebase
+  All UNMEASURED: measure first (the measurement command is in the
+  record); drop any that measures small.
+  - src/finbreak/services/import_.py:458 — one SQL query per (date,
+    amount) bucket on the UI thread, at preview and commit (HIGH).
+  - import_.py:270 — whole-CSV parse inside the synchronous preview.
+  - src/finbreak/services/batch_import.py:833 — cumulative_counts
+    re-keys every draft on each account change.
+  - src/finbreak/importers/csv_importer.py:117 — every row made a
+    dict and copied to a second list.
+  - batch_import.py:203 — source_text kept per record until the batch
+    ends (bound in the import-limits security item).
+  - src/finbreak/services/transfer_detection.py:53 — candidate
+    self-join in repositories/transfers.py, not checked (info).
+  - batch_import.py:156 — the spec-recorded PDF read cost (FIBR-0009
+    D14) is unprofiled (info).
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (P1).
+  **Layman:** Checks whether importing a large file is slower than it needs to be, and speeds up only what proves slow.
+  Kind: perf.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0539] **Measure the import wizard's UI-thread work.**
+  Review type: Codebase
+  All UNMEASURED: measure first (the measurement command is in the
+  record); drop any that measures small.
+  - src/finbreak/ui/import_wizard.py:1744 — ~5 table items per row
+    built on the UI thread, again per account change (HIGH).
+  - import_wizard.py:1564 — whole-CSV parse plus dedup preview on
+    the UI thread.
+  - import_wizard.py:1450 — full read_rows per newly chosen date
+    column for 50 samples.
+  - import_wizard.py:1057 — serial full PDF decrypts per stored
+    password on the UI thread.
+  - import_wizard.py:2129 — report phase keeps every file's text,
+    parse and preview alive.
+  - import_wizard.py:601 — OFX parse and file read/hash on the UI
+    thread.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (P2).
+  **Layman:** Checks whether the import window freezes on big files, and moves only the slow parts off the screen's thread.
+  Kind: perf.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0540] **Measure recurring detection, recompute and report refresh costs.**
+  Review type: Codebase
+  All UNMEASURED: measure first (the measurement command is in the
+  record); drop any that measures small.
+  - src/finbreak/services/alerts.py:214 — full-history recurring
+    detection runs twice per Home refresh (HIGH).
+  - src/finbreak/services/categorization.py:209 — one UPDATE per
+    auto row in the whole-vault recompute (HIGH).
+  - src/finbreak/services/reporting.py:420 — merchant_name computed
+    twice per drill row.
+  - src/finbreak/services/forecast.py:204 — a second recurring
+    detection per Forecast refresh.
+  - alerts.py:198 — alerts computed for every currency when Home
+    counts one.
+  - reporting.py:518 — all confirmed transfers resolved per refresh,
+    period filtered in Python.
+  - src/finbreak/services/pdf_export.py:379 — per-account summary
+    re-reads the period and transfer set.
+  - src/finbreak/services/recurring.py:166 — no recurring benchmark
+    despite FIBR-0142 D9 (info; a missing perf test).
+  - src/finbreak/services/reconciliation.py:126 — one sum_after
+    query per statement gap per account on Accounts refresh.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (P1, P3).
+  **Layman:** Checks whether the Home, Forecast and report screens repeat slow calculations, and removes only the repeats that matter.
+  Kind: perf.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0541] **Measure Transactions filtering, reloads and column-state writes.**
+  Review type: Codebase
+  All UNMEASURED: measure first (the measurement command is in the
+  record); drop any that measures small.
+  - src/finbreak/ui/transactions.py:329 — full filter, model reset
+    and re-sort of 20k rows per search keystroke (HIGH).
+  - transactions.py:625 — full 20k-row reload to change one row's
+    category (HIGH).
+  - src/finbreak/ui/_table_state.py:222 — INI parse, write and sync
+    per sectionResized step (HIGH).
+  - transactions.py:338 — date edits refilter while the date filter
+    is off.
+  - transactions.py:650 — rule recompute over all rows on the UI
+    thread.
+  - transactions.py:619 — show_modal dialog lifetime unverified
+    (info).
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (P4).
+  **Layman:** Checks whether typing in the search box or resizing columns is slow on a big history, and fixes only what proves slow.
+  Kind: perf.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0542] **Measure tab refreshes, Home rebuilds and the app-wide event filter.**
+  Review type: Codebase
+  All UNMEASURED: measure first (the measurement command is in the
+  record); drop any that measures small.
+  - src/finbreak/ui/main_window.py:825 — all nine tabs refreshed at
+    unlock, the restored tab twice.
+  - main_window.py:1783 — Settings save refreshes every tab,
+    Transactions twice, even unchanged.
+  - main_window.py:877 — app-wide Python event filter;
+    notify_activity per mouse move.
+  - main_window.py:2168 — hidden Home fully refreshed after a
+    statement change.
+  - src/finbreak/ui/home.py:625 — full alert-set recompute per Home
+    refresh.
+  - home.py:557 — an eager tree item per period transaction in
+    collapsed drill trees.
+  - home.py:546 — four charts rebuilt and label styles re-applied
+    per refresh.
+  - home.py:568 — recurring QLabels detached per refresh; freeing
+    unverified.
+  - src/finbreak/ui/theme.py:472 — setStyle and full re-polish per
+    theme combo step.
+  - src/finbreak/ui/transfers.py:159 — service cost per tab
+    activation, not reached by the lane (info).
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (P4).
+  **Layman:** Checks whether unlocking, saving settings or opening Home redraws more than it needs to, and trims only what proves costly.
+  Kind: optimize.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0543] **Measure unlock, migration, backup and update work on the GUI thread.**
+  Review type: Codebase
+  All UNMEASURED: measure first (the measurement command is in the
+  record); drop any that measures small.
+  - src/finbreak/services/auth.py:583 — v1-to-v2 migration (~5 full
+    vault passes) on the GUI thread during unlock.
+  - src/finbreak/services/backup.py:363 — restore/verify: whole-vault
+    I/O, two Argon2 derives and a rekey on the GUI thread.
+  - src/finbreak/ui/main_window.py:1720 — the restore/verify call
+    context, synchronous dispatch unconfirmed (info).
+  - src/finbreak/services/vault_migration.py:960 — resume-ladder
+    integrity passes every unlock while pending.
+  - backup.py:765 — the whole vault.db entry (up to 512 MiB) held in
+    memory through derive and open.
+  - auth.py:430 — slot re-wrap and verify_password Argon2id on the
+    GUI thread.
+  - src/finbreak/services/update.py:432 — four downloads in series,
+    a new TLS connection each.
+  - update.py:35 — urllib/ssl/certifi imported at launch with the
+    update check off.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (P5).
+  **Layman:** Checks whether unlocking, upgrading, restoring a backup or updating freezes the window, and moves only the slow parts.
+  Kind: perf.
+  Source: full-review-2026-11-28 (review-code).
+
+- 📋 [FIBR-0489] **Five screens show numbers or dates that ignore the chosen language.**
+  Found by review-code 2026-11-23 (lanes 03, 04, 09); older code, not
+  FIBR-0087's. Each verified against the source on 2026-11-23:
+  - services/pdf_export.py `_accounts_in_scope` and ui/export_dialog.py
+    sort account names by code point (`key=lambda a: a.name`), not by
+    the locale's collation.
+  - services/pdf_export.py `_account_names` joins names with a literal
+    ", " outside `tr()`.
+  - ui/home.py: the drill row's `{label} ×{count}` and the
+    `Alerts ({count})` button format Python ints, not QLocale digits.
+  - ui/charts.py: the trend chart's month axis shows raw `month.label`
+    keys, and the forecast axis hardcodes `setFormat("d MMM")`.
+  - ui/import_wizard.py `_apply_preview_counts` (and the preview row
+    numbers) use raw ints, where the batch step uses `_digits`.
+  Not fixed with FIBR-0087: none is a currency defect, and each needs a
+  locale choice per site.
+  Found again by full-review-2026-11-28 (review-code), same fix:
+  - src/finbreak/ui/charts.py:259 — trend axis shows raw YYYY-MM
+    keys; forecast axis hard-codes "d MMM" (lane-09).
+  - src/finbreak/ui/home.py:640 — counts in ASCII digits beside
+    locale-digit money (lane-12).
+  - src/finbreak/ui/import_wizard.py:1634 (:635, :1194, :1705,
+    :1735) — wizard counts and row numbers in ASCII digits; the batch
+    uses QLocale (lane-07).
+  New, same digit theme:
+  - src/finbreak/ui/recurring.py:215 — Seen count rendered with
+    str(), not QLocale (lane-13).
+  Plural forms are filed separately on FIBR-0507.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md.
+  **Layman:** Some counts, chart labels and lists still use English digits, date order or sorting when another language is chosen.
+  Kind: review-fix.
+  Source: review-code-2026-11-23 (FIBR-0087 sweep).
+
+- 📋 [FIBR-0490] **The spending-spike alert's wording disagrees with its spec.**
+  Found by review-code 2026-11-23 (lane 06). ui/alerts_dialog.py renders
+  a category spike as "{name} spending is up: {amount} vs usual
+  {baseline}"; docs/specs/FIBR-0172 D3 says "The UI renders the ratio".
+  One of the two is wrong: decide which, then fix that side. Older code
+  (FIBR-0185/0186), not FIBR-0087's.
+  **Layman:** The alert says how much you spent against your usual amount, but its design document says it shows a ratio.
+  Kind: review-fix.
+  Source: review-code-2026-11-23 (FIBR-0087 sweep).
+
+- 📋 [FIBR-0491] **Reset layout can stop early when a temporary file cannot be created.**
+  Found by review-code 2026-11-23 (lane 10). ui/main_window.py
+  `_center_kwin` says any failure leaves the window where it is, but its
+  `tempfile.NamedTemporaryFile` call sits inside a try/finally with no
+  except, so an OSError escapes the slot; Reset layout then aborts
+  before it clears the saved layout. Older code (FIBR-0060), not
+  FIBR-0087's.
+  Found again by full-review-2026-11-28 (review-readability lead,
+  lane 09): _center_kwin lets an OSError from its write escape.
+  Detail: docs/reviews/full-review-2026-11-28/review-readability/
+  message2.md § 3.
+  **Layman:** On KDE, if finbreak cannot write a small temporary file, the Reset layout command can fail partway instead of finishing.
+  Kind: review-fix.
+  Source: review-code-2026-11-23 (FIBR-0087 sweep).
+
+- 📋 [FIBR-0492] **The Accounts screen keeps the previous account's currency for an unknown stored code.**
+  Found by review-code 2026-11-23 (lane 02), in FIBR-0087's code.
+  ui/accounts.py `_on_selection_changed` calls `select_combo_data` with
+  the account's currency; a code outside `account_currency_choices`
+  matches no item, so the combo keeps the previous selection, and Update
+  on an empty account stores that code silently. Reachable only by a
+  code written outside the app (spec FIBR-0087 § 6). Queued rather than
+  fixed with FIBR-0087: the right display for an unoffered code needs a
+  small design call.
+  Same widget, found by full-review-2026-11-28 (review-code,
+  lane-12, MEDIUM): src/finbreak/ui/accounts.py:344 — the reveal
+  toggle and auto-hide re-select with signals blocked, leaving the
+  currency combo unlocked on an in-use account — re-apply the lock
+  after the re-select. Fix both in one session.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  (lane-12).
+  **Layman:** If an account somehow holds a currency code finbreak does not offer, selecting it shows the last account's currency, and Update could save that by mistake.
+  Kind: review-fix.
+  Source: review-code-2026-11-23 (FIBR-0087 sweep).
+
+- 📋 [FIBR-0144] **Centralise the schema-version drift guard to remove per-bump test churn.**
+  Surfaced during the FIBR-0142 close. Every feature that ever added a migration hard-asserts `LATEST_SCHEMA_VERSION == N` (and encodes the version in test function names + spec.md INV lines), so each schema bump forces ~24 assertion edits + ~15 renames across ~9 feature suites (v8→v9 did exactly this). Replace the scattered per-feature guards with ONE canonical "latest schema version" test (assert the constant + that a fresh vault reaches it) and have each feature's migration test assert only its OWN delta (the intermediate step it introduced), never the moving global latest. Removes the churn and the drift risk. Low priority, no user-facing effect.
+  Found again by full-review-2026-11-28 (review-tests, L07, LOW):
+  tests/features/reconciliation/test_no_schema_change.py:28 counts
+  the per-bump pin as INV-8's test — assert the property directly
+  (reconciliation registers nothing in finbreak.migrations). L01 also
+  notes the v13, v17 and v18 migration suites each drop or expect
+  every later column, the same churn.
+  Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
+  (L01, L07).
+  **Layman:** A cleanup: right now every time the database format is upgraded, a bunch of unrelated tests have to be hand-edited. This would make that a one-line change instead.
+  Kind: refactor.
+  Source: in-session-2026-07-15 (FIBR-0142 review observation).
+
+- 📋 [FIBR-0247] **The INV-8 leak scanner cannot see git history, so a redaction reads as a fix.**
+  tests/features/account_detect/test_no_real_data.py walks `git ls-files`,
+  which is the working tree only. A real number published in an earlier
+  commit is invisible to it.
+  This is live, not hypothetical: FIBR-0244 redacted 4 real values in
+  `0664d55` and, per the user's decision, left history intact. Those
+  values remain reachable in this PUBLIC repo via `git log -p` and the
+  GitHub commit view, while the guard reports green.
+  The hazard is the false assurance, not the leak itself (which the user
+  accepted knowingly): a future developer pastes a number, notices,
+  commits a redaction, sees the test pass, and concludes it is closed.
+  Wanted: either scan history too (`git rev-list --all` + `git grep` per
+  commit is O(history) but runs once pre-push), or — cheaper and probably
+  better — have the test SAY what it does not cover, and add the same
+  sentence to the spec's §11 table. A guard whose blind spot is documented
+  is honest; one that looks total is worse than none.
+  **Layman:** Our check for leaked bank numbers only looks at the current files, not at older versions — so a number we cleaned up still sits in the published history while the check says all clear.
+  Kind: test.
+  Source: in-session-2026-08-06 (FIBR-0086 review lane 3).
+
+- 📋 [FIBR-0351] **Family E's signature can be loosened with no test catching it, and no fixture can catch it.**
+  Filed out of FIBR-0190's loop-7 cap tail, where it was recorded as owed.
+  A loop-log row is not a tracked item, so it goes here.
+
+  THE GAP. `_signature_present` requires EVERY token, so removing one from
+  Family E's five-token signature LOOSENS the detector rather than breaking
+  it. FIBR-0190 INV-1 and INV-2 both name that removal as their breaker,
+  and neither's test can catch it: `family_e_current.pdf` still matches, so
+  the detection leg stays green by construction.
+
+  MEASURED 2026-09-21, by extracting every pre-E fixture's text with the
+  same helper FIBR-0190 § 7.10's leg uses and re-running all five
+  single-token drops against that text:
+
+  - no pre-E fixture satisfies the full five-token E signature;
+  - exactly one drop, `payments`, is satisfied by exactly one fixture,
+    `family_d_moneymarket.pdf`, whose header does print `date` and
+    `description` as FIBR-0050's § Family D records;
+  - that fixture resolves as `Family.D` before E is reached, so it cannot
+    be stolen however loose E becomes.
+
+  SO NO FIXTURE CAN CLOSE THIS. Only a fixture resolved after E under the
+  C→D→E→B→A order could be stolen -- B and A -- and none satisfies any
+  drop. A fixture-driven assertion is therefore not the fix, which is what
+  an earlier loop wrongly prescribed.
+
+  THE FIX. Export E's token tuple from `importers/standard_bank.py` and
+  have the detector and the test consume the same object. A test carrying
+  its own copy of the five tokens asserts its copy: the source can be
+  loosened away from it while the test stays green, which is the drift the
+  assertion exists to catch. Then state it in FIBR-0190 § 7.2, which
+  currently records the gap as open.
+
+  DO NOT close it by asserting `detect_standard_bank(...) is not
+  Family.E` -- that is entailed by the detect-as-today list already in the
+  same leg, so it catches nothing new. And do NOT close it by moving E
+  above D in the dispatch order: that is a live behaviour change on the
+  Money-Market case FIBR-0190 D2 exists for.
+
+  SECOND, SMALLER HALF, same leg. `test_FIBR0190_INV2_covers_every_pre_e_fixture`
+  asserts `len(_PRE_E_FIXTURES) == 15` -- a literal. It agrees with the
+  hand-written pair list by maintenance rather than construction, and that
+  same literal was wrong in ten places until loop 5 of that spec's review.
+  Assert it against the pair list's own length instead.
+  **Layman:** A safety check on how the app recognises one statement layout can be weakened without any test noticing.
+  Kind: test.
+  Source: in-session-2026-09-21 (FIBR-0190 review-contract loop 7, the cap tail).
+
+- 📋 [FIBR-0334] **A batch-import UI test failed once in a gate run and has not been reproduced.**
+  test_INV5_displayed_account_is_the_targeted_account failed in a full
+  ./scripts/ci-local.sh run (1 failed, 2192 passed). It then passed alone,
+  passed on an immediate full re-run (2193 passed), and passed six further
+  times with the whole batch_import suite driven under four spinning CPU
+  hogs.
+
+  What is recorded rather than concluded: the failing run took 211s against
+  140s for the clean re-run, so that machine was loaded at the time, and
+  this test waits on background scan work through several
+  qtbot.waitUntil(..., timeout=3000) calls. That makes a load-sensitive
+  timeout the obvious suspect -- but six deliberate attempts under load did
+  not reproduce it, so the cause is NOT established and no fix should be
+  written against this guess.
+
+  The failure output was not captured: the gate prints only its summary
+  line, and the re-run was already green by the time it was wanted. First
+  thing to do next time is capture the assertion.
+
+  Worth taking seriously rather than closing as noise. A prior session's
+  note on this suite records the same shape -- a waitUntil on a proxy
+  condition returning a turn early, green locally and red about once in
+  forty CI runs. If it recurs, the fix is to wait on the state actually
+  asserted rather than to raise the timeout.
+  **Layman:** One automated check failed once and then passed every time since; recorded so it is not forgotten if it happens again.
+  Kind: test.
+  Source: observed in-session 2026-09-04.
+
+- 📋 [FIBR-0347] **A batch-import UI test fails in the full suite and passes alone, so the gate is not reliably repeatable.**
+  Observed 2026-09-21 on a pre-push gate run:
+  tests/features/batch_import/test_batch_import_ui.py::
+  test_INV5_displayed_account_is_the_targeted_account failed, with 2225 passed.
+  Re-run alone it passed immediately. The same commit's next full gate run went
+  green (2226 passed) and the push landed, so it is intermittent rather than a
+  real regression -- the change under test was a docstring and a spec edit and
+  touches nothing this test reads.
+
+  WHY IT IS WORTH FILING RATHER THAN SHRUGGING AT. The gate is what stands
+  between this project and a bad release, and a gate that fails once in N runs
+  for no reason trains a session to re-run until green. That is exactly how a
+  REAL failure gets pushed through. The cost is not the minute lost; it is the
+  habit.
+
+  LIKELY CLASS, not yet confirmed. This project has a recorded qtbot pattern: a
+  waitUntil on a PROXY condition returns a turn early when the code under test
+  chains singleShot(0) callbacks, which is green alone and red occasionally
+  under load. A full-suite run is exactly when load is highest. That is a
+  hypothesis from the shape, not a diagnosis -- nobody has read this test yet.
+
+  HOW TO ACTUALLY PIN IT, because a re-run proves nothing either way:
+  - Reproduce under load rather than by repeating: run the full suite, or at
+    least the ui-heavy suites together, rather than the file alone.
+  - pytest -p no:randomly (or the project's ordering plugin if one is active) to
+    establish whether it is ORDER-dependent rather than timing-dependent -- those
+    need different fixes and a re-run cannot tell them apart.
+  - If it is the qtbot class, the fix is to waitUntil on the state the test
+    ASSERTS, not on a proxy for it.
+
+  Do not "fix" it by adding a sleep or by widening a timeout. That converts a
+  visible flake into a slow one and leaves the race in place.
+  **Layman:** One test occasionally fails when the whole suite runs but passes on its own, which makes a green build less trustworthy.
+  Kind: test.
+  Source: in-session-2026-09-21 (observed during a pre-push gate run).
+  Duplicate-of: FIBR-0334.
+
+- 📋 [FIBR-0426] **A batch-import UI test crashed its test worker once under the full gate.**
+  Seen 2026-09-29 during FIBR-0405's gate: pytest-xdist reported
+  "worker 'gw5' crashed while running test_batch_import_ui.py::
+  test_INV8_cancelling_a_prompt_skips_that_file_immediately". Alone it
+  passed 5 of 5, the batch_import suite passed under -n 6, and the next
+  full gate was green. The test replaces decrypt_to_plaintext outright,
+  so the change under test that day never ran in it. A crashed worker
+  is a native crash (Qt or a C extension), not an assertion. To find
+  out: rerun the full gate in a loop with faulthandler output kept, and
+  note which test and thread the crash lands on.
+  Investigated (2026-10-07): the full suite (-m "not perf", -n 6, as
+  the gate runs it) ran five times with python -X faulthandler: 2588
+  passed, 2 skipped every time, no worker crash. Not reproduced, so
+  there is nothing to diagnose yet. If a worker crash recurs, keep the
+  whole pytest output: the faulthandler dump names the test and thread.
+  Recurred 2026-10-15 during the FIBR-0421 push gate: the same test, the
+  same worker gw5, "worker 'gw5' crashed". A core dump was kept this time
+  (coredumpctl PID 1566693, SIGSEGV, 20:14:35). Its stack: QObject's
+  destructor, run from a posted DeferredDelete event inside the GLib event
+  loop, during a Python-driven processEvents (the test's qtbot.waitUntil).
+  So an object scheduled with deleteLater() is destroyed after its C++
+  side is already gone or owned elsewhere. Next: list the deleteLater()
+  calls this test's path reaches (prompt dialogs, the batch review) and
+  check each for a parent or a Python owner that also deletes it.
+  Recurred 2026-10-19 during the FIBR-0439 gate: same test, same worker
+  gw5. Core dump kept (SIGSEGV, 14:22:43). gdb, unwinding through the
+  signal frame: sendPostedEvents -> QObject::event (a DeferredDelete) ->
+  a destructor in PySide6's QtWidgets.abi3.so -> a call to 0x471. So the
+  2026-10-15 and 2026-10-19 crashes are one shape: a deleteLater()'d
+  Python-subclassed widget whose wrapper is already freed when its
+  destructor runs. It ran in pytest-qt's processEvents straight after the
+  test body, before teardown closed the wizard, so the likeliest object is
+  the test's `_Stub` PasswordDialog (show_modal's finished->deleteLater).
+  That stub rejects inside show(); conftest's PickerStub and the Standard
+  Bank `_Fake` do the same and have never crashed. The difference on the
+  batch path is the extra `rejected` lambda in `_ask_password`.
+  Not reproduced: the test alone 15 times, alone under gc.set_threshold
+  1/10/100 three times each, and the full suite under -n 6 twelve times
+  (2633 passed every run). Next: the same full-suite loop with
+  PYTHONMALLOC=debug or under a PySide6 debug build, so a freed wrapper
+  faults at the free rather than at the later delete.
+  Investigated 2026-11-04: the full suite (-m "not perf", -n 6, as
+  the gate runs it) under PYTHONMALLOC=debug and -X faulthandler, 40
+  runs: 10 alone, then 30 as two loops side by side so 12 workers loaded
+  all 12 cores. 2622 passed, 2 skipped every run; no worker crash, no
+  core dump. With the earlier loops that is 57 clean full-suite runs
+  against 3 crashes, all inside a push gate. Reading the code: the
+  stub's reject() runs inside show(), inside a QTimer-driven slot,
+  inside qtbot.waitUntil's processEvents, so its deleteLater is posted
+  from a nested loop level that a real Cancel click never uses. That is
+  a lead, not a proven cause. Parked: no more blind loops. On the next
+  recurrence keep the core dump and get a Python-level stack with
+  py-bt (gdb plus python debug symbols), which names the object being
+  deleted.
+  Recurred 2026-11-15 in a pre-commit gate run (FIBR-0360's tree, a
+  change to scripts/ and docs only): worker gw5 segfaulted in
+  test_INV8_cancelling_a_prompt_skips_that_file_immediately, the test
+  whose stub rejects inside show(). 2697 passed. Core kept, per the
+  note above: /mnt/Emulators/.claude/Scratchpad/finbreak/
+  fibr0426-2026-11-15/core (python3.13, PID 365169). C stack: a posted
+  event in sendPostedEvents -> QObject::event -> a call through a
+  garbage vtable (jump to 0x22e1), inside pytest-qt's _process_events
+  after the test body. That fits a DeferredDelete reaching an object
+  whose memory was already freed. py-bt is not available: gdb has no
+  Python extension here. Next: install the python313 debuginfo package
+  (needs the user's password), then run gdb -batch -ex py-bt on the kept
+  core, which names the Python frame. Test left unchanged: making its
+  stub reject on a later turn might hide a crash users can also hit.
+  Answered by the user 2026-11-18 (approve the debuginfo install for py-bt;
+  recommendation yes, it is read-only tooling; 2026-11-15)
+  User decision 2026-11-18: install python313 debuginfo (via the
+  labelled ksshaskpass prompt) so py-bt can show the crashing frame.
+  2026-11-21: tooling ready, kept cores unusable. Installed (user
+  approval 2026-11-18) python313-base-debuginfo, python313-debugsource,
+  libpython3_13-1_0-debuginfo and libpython3_13-1_0-x86-64-v3-debuginfo
+  from Tumbleweed-Debug-OSS. Every kept core predates the 2026-11-19
+  Python update to 3.13.18, so gdb reports build-id mismatches on all
+  their libraries and cannot read them; they are dead evidence. py-bt is
+  not auto-loaded: the venv loads the x86-64-v3 libpython from
+  /lib64/glibc-hwcaps/, which the auto-load script's path does not cover.
+  Recipe, proven on a deliberate SIGSEGV core (py-bt named the function
+  and line): coredumpctl debug <PID> --debugger-arguments="-batch -ex
+  'set debuginfod enabled off' -ex 'source
+  /usr/share/gdb/auto-load/usr/lib64/libpython3.13.so.1.0-gdb.py' -ex
+  py-bt -ex bt". Next: on the next worker crash, run that recipe on its
+  core straight away, before a Python update makes it unreadable.
+  Waiting on a recurrence, so back to planned.
+  **Layman:** One automated check crashed once for no clear reason and then passed every time after; it needs a closer look so it doesn't hide a real problem.
+  Kind: investigate.
+  Source: in-session-2026-09-29 (FIBR-0405 gate run).
 
 ## v1.0.x — patch stream
 
@@ -4196,97 +5853,6 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Kind: fix.
   Source: full-audit-2026-09-27 code lanes 5 and 6 (queued by FIBR-0405).
 
-- 📋 [FIBR-0426] **A batch-import UI test crashed its test worker once under the full gate.**
-  Seen 2026-09-29 during FIBR-0405's gate: pytest-xdist reported
-  "worker 'gw5' crashed while running test_batch_import_ui.py::
-  test_INV8_cancelling_a_prompt_skips_that_file_immediately". Alone it
-  passed 5 of 5, the batch_import suite passed under -n 6, and the next
-  full gate was green. The test replaces decrypt_to_plaintext outright,
-  so the change under test that day never ran in it. A crashed worker
-  is a native crash (Qt or a C extension), not an assertion. To find
-  out: rerun the full gate in a loop with faulthandler output kept, and
-  note which test and thread the crash lands on.
-  Investigated (2026-10-07): the full suite (-m "not perf", -n 6, as
-  the gate runs it) ran five times with python -X faulthandler: 2588
-  passed, 2 skipped every time, no worker crash. Not reproduced, so
-  there is nothing to diagnose yet. If a worker crash recurs, keep the
-  whole pytest output: the faulthandler dump names the test and thread.
-  Recurred 2026-10-15 during the FIBR-0421 push gate: the same test, the
-  same worker gw5, "worker 'gw5' crashed". A core dump was kept this time
-  (coredumpctl PID 1566693, SIGSEGV, 20:14:35). Its stack: QObject's
-  destructor, run from a posted DeferredDelete event inside the GLib event
-  loop, during a Python-driven processEvents (the test's qtbot.waitUntil).
-  So an object scheduled with deleteLater() is destroyed after its C++
-  side is already gone or owned elsewhere. Next: list the deleteLater()
-  calls this test's path reaches (prompt dialogs, the batch review) and
-  check each for a parent or a Python owner that also deletes it.
-  Recurred 2026-10-19 during the FIBR-0439 gate: same test, same worker
-  gw5. Core dump kept (SIGSEGV, 14:22:43). gdb, unwinding through the
-  signal frame: sendPostedEvents -> QObject::event (a DeferredDelete) ->
-  a destructor in PySide6's QtWidgets.abi3.so -> a call to 0x471. So the
-  2026-10-15 and 2026-10-19 crashes are one shape: a deleteLater()'d
-  Python-subclassed widget whose wrapper is already freed when its
-  destructor runs. It ran in pytest-qt's processEvents straight after the
-  test body, before teardown closed the wizard, so the likeliest object is
-  the test's `_Stub` PasswordDialog (show_modal's finished->deleteLater).
-  That stub rejects inside show(); conftest's PickerStub and the Standard
-  Bank `_Fake` do the same and have never crashed. The difference on the
-  batch path is the extra `rejected` lambda in `_ask_password`.
-  Not reproduced: the test alone 15 times, alone under gc.set_threshold
-  1/10/100 three times each, and the full suite under -n 6 twelve times
-  (2633 passed every run). Next: the same full-suite loop with
-  PYTHONMALLOC=debug or under a PySide6 debug build, so a freed wrapper
-  faults at the free rather than at the later delete.
-  Investigated 2026-11-04: the full suite (-m "not perf", -n 6, as
-  the gate runs it) under PYTHONMALLOC=debug and -X faulthandler, 40
-  runs: 10 alone, then 30 as two loops side by side so 12 workers loaded
-  all 12 cores. 2622 passed, 2 skipped every run; no worker crash, no
-  core dump. With the earlier loops that is 57 clean full-suite runs
-  against 3 crashes, all inside a push gate. Reading the code: the
-  stub's reject() runs inside show(), inside a QTimer-driven slot,
-  inside qtbot.waitUntil's processEvents, so its deleteLater is posted
-  from a nested loop level that a real Cancel click never uses. That is
-  a lead, not a proven cause. Parked: no more blind loops. On the next
-  recurrence keep the core dump and get a Python-level stack with
-  py-bt (gdb plus python debug symbols), which names the object being
-  deleted.
-  Recurred 2026-11-15 in a pre-commit gate run (FIBR-0360's tree, a
-  change to scripts/ and docs only): worker gw5 segfaulted in
-  test_INV8_cancelling_a_prompt_skips_that_file_immediately, the test
-  whose stub rejects inside show(). 2697 passed. Core kept, per the
-  note above: /mnt/Emulators/.claude/Scratchpad/finbreak/
-  fibr0426-2026-11-15/core (python3.13, PID 365169). C stack: a posted
-  event in sendPostedEvents -> QObject::event -> a call through a
-  garbage vtable (jump to 0x22e1), inside pytest-qt's _process_events
-  after the test body. That fits a DeferredDelete reaching an object
-  whose memory was already freed. py-bt is not available: gdb has no
-  Python extension here. Next: install the python313 debuginfo package
-  (needs the user's password), then run gdb -batch -ex py-bt on the kept
-  core, which names the Python frame. Test left unchanged: making its
-  stub reject on a later turn might hide a crash users can also hit.
-  Answered by the user 2026-11-18 (approve the debuginfo install for py-bt;
-  recommendation yes, it is read-only tooling; 2026-11-15)
-  User decision 2026-11-18: install python313 debuginfo (via the
-  labelled ksshaskpass prompt) so py-bt can show the crashing frame.
-  2026-11-21: tooling ready, kept cores unusable. Installed (user
-  approval 2026-11-18) python313-base-debuginfo, python313-debugsource,
-  libpython3_13-1_0-debuginfo and libpython3_13-1_0-x86-64-v3-debuginfo
-  from Tumbleweed-Debug-OSS. Every kept core predates the 2026-11-19
-  Python update to 3.13.18, so gdb reports build-id mismatches on all
-  their libraries and cannot read them; they are dead evidence. py-bt is
-  not auto-loaded: the venv loads the x86-64-v3 libpython from
-  /lib64/glibc-hwcaps/, which the auto-load script's path does not cover.
-  Recipe, proven on a deliberate SIGSEGV core (py-bt named the function
-  and line): coredumpctl debug <PID> --debugger-arguments="-batch -ex
-  'set debuginfod enabled off' -ex 'source
-  /usr/share/gdb/auto-load/usr/lib64/libpython3.13.so.1.0-gdb.py' -ex
-  py-bt -ex bt". Next: on the next worker crash, run that recipe on its
-  core straight away, before a Python update makes it unreadable.
-  Waiting on a recurrence, so back to planned.
-  **Layman:** One automated check crashed once for no clear reason and then passed every time after; it needs a closer look so it doesn't hide a real problem.
-  Kind: investigate.
-  Source: in-session-2026-09-29 (FIBR-0405 gate run).
-
 - ✅ [FIBR-0427] **A remembered batch-import password is saved only when the import is committed.**
   From FIBR-0407 finding 3 (full audit 2026-09-27 code lane 7).
   FIBR-0085's two specs contradict each other. The service spec § 4.4
@@ -5647,47 +7213,6 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Source: code-review-2026-11-18-fibr0473.
   Lanes: i18n.
 
-- 📋 [FIBR-0489] **Five screens show numbers or dates that ignore the chosen language.**
-  Found by review-code 2026-11-23 (lanes 03, 04, 09); older code, not
-  FIBR-0087's. Each verified against the source on 2026-11-23:
-  - services/pdf_export.py `_accounts_in_scope` and ui/export_dialog.py
-    sort account names by code point (`key=lambda a: a.name`), not by
-    the locale's collation.
-  - services/pdf_export.py `_account_names` joins names with a literal
-    ", " outside `tr()`.
-  - ui/home.py: the drill row's `{label} ×{count}` and the
-    `Alerts ({count})` button format Python ints, not QLocale digits.
-  - ui/charts.py: the trend chart's month axis shows raw `month.label`
-    keys, and the forecast axis hardcodes `setFormat("d MMM")`.
-  - ui/import_wizard.py `_apply_preview_counts` (and the preview row
-    numbers) use raw ints, where the batch step uses `_digits`.
-  Not fixed with FIBR-0087: none is a currency defect, and each needs a
-  locale choice per site.
-  **Layman:** Some counts, chart labels and lists still use English digits, date order or sorting when another language is chosen.
-  Kind: review-fix.
-  Source: review-code-2026-11-23 (FIBR-0087 sweep).
-
-- 📋 [FIBR-0490] **The spending-spike alert's wording disagrees with its spec.**
-  Found by review-code 2026-11-23 (lane 06). ui/alerts_dialog.py renders
-  a category spike as "{name} spending is up: {amount} vs usual
-  {baseline}"; docs/specs/FIBR-0172 D3 says "The UI renders the ratio".
-  One of the two is wrong: decide which, then fix that side. Older code
-  (FIBR-0185/0186), not FIBR-0087's.
-  **Layman:** The alert says how much you spent against your usual amount, but its design document says it shows a ratio.
-  Kind: review-fix.
-  Source: review-code-2026-11-23 (FIBR-0087 sweep).
-
-- 📋 [FIBR-0491] **Reset layout can stop early when a temporary file cannot be created.**
-  Found by review-code 2026-11-23 (lane 10). ui/main_window.py
-  `_center_kwin` says any failure leaves the window where it is, but its
-  `tempfile.NamedTemporaryFile` call sits inside a try/finally with no
-  except, so an OSError escapes the slot; Reset layout then aborts
-  before it clears the saved layout. Older code (FIBR-0060), not
-  FIBR-0087's.
-  **Layman:** On KDE, if finbreak cannot write a small temporary file, the Reset layout command can fail partway instead of finishing.
-  Kind: review-fix.
-  Source: review-code-2026-11-23 (FIBR-0087 sweep).
-
 ## v1.1.0 — Localisation
 
 The first feature minor after 1.0. Chosen to go first because it is
@@ -6160,19 +7685,6 @@ automatic forward migration, which § 2's carve-out says is not a break.
   Kind: feature.
   Source: split-from-FIBR-0087-2026-11-21.
   Blocked-by: FIBR-0087.
-
-- 📋 [FIBR-0492] **The Accounts screen keeps the previous account's currency for an unknown stored code.**
-  Found by review-code 2026-11-23 (lane 02), in FIBR-0087's code.
-  ui/accounts.py `_on_selection_changed` calls `select_combo_data` with
-  the account's currency; a code outside `account_currency_choices`
-  matches no item, so the combo keeps the previous selection, and Update
-  on an empty account stores that code silently. Reachable only by a
-  code written outside the app (spec FIBR-0087 § 6). Queued rather than
-  fixed with FIBR-0087: the right display for an unoffered code needs a
-  small design call.
-  **Layman:** If an account somehow holds a currency code finbreak does not offer, selecting it shows the last account's currency, and Update could save that by mistake.
-  Kind: review-fix.
-  Source: review-code-2026-11-23 (FIBR-0087 sweep).
 
 ## v1.3.0 — Money insight
 
@@ -7175,26 +8687,6 @@ work, and none of it is a release decision.
   Kind: security.
   Source: in-session-2026-08-06 (gap found while closing FIBR-0244).
 
-- 📋 [FIBR-0247] **The INV-8 leak scanner cannot see git history, so a redaction reads as a fix.**
-  tests/features/account_detect/test_no_real_data.py walks `git ls-files`,
-  which is the working tree only. A real number published in an earlier
-  commit is invisible to it.
-  This is live, not hypothetical: FIBR-0244 redacted 4 real values in
-  `0664d55` and, per the user's decision, left history intact. Those
-  values remain reachable in this PUBLIC repo via `git log -p` and the
-  GitHub commit view, while the guard reports green.
-  The hazard is the false assurance, not the leak itself (which the user
-  accepted knowingly): a future developer pastes a number, notices,
-  commits a redaction, sees the test pass, and concludes it is closed.
-  Wanted: either scan history too (`git rev-list --all` + `git grep` per
-  commit is O(history) but runs once pre-push), or — cheaper and probably
-  better — have the test SAY what it does not cover, and add the same
-  sentence to the spec's §11 table. A guard whose blind spot is documented
-  is honest; one that looks total is worse than none.
-  **Layman:** Our check for leaked bank numbers only looks at the current files, not at older versions — so a number we cleaned up still sits in the published history while the check says all clear.
-  Kind: test.
-  Source: in-session-2026-08-06 (FIBR-0086 review lane 3).
-
 - ✅ [FIBR-0265] **FIBR-0085 gives Cancel-during-SCAN two contradictory behaviours.**
   §4.3 says "Cancel during SCAN behaves the same way as during RUN:
   every record not yet reached becomes `not_attempted` with the cancelled
@@ -7747,34 +9239,6 @@ work, and none of it is a release decision.
   Kind: chore.
   Source: check-code 2026-08-31 tool-gap.
 
-- 📋 [FIBR-0334] **A batch-import UI test failed once in a gate run and has not been reproduced.**
-  test_INV5_displayed_account_is_the_targeted_account failed in a full
-  ./scripts/ci-local.sh run (1 failed, 2192 passed). It then passed alone,
-  passed on an immediate full re-run (2193 passed), and passed six further
-  times with the whole batch_import suite driven under four spinning CPU
-  hogs.
-
-  What is recorded rather than concluded: the failing run took 211s against
-  140s for the clean re-run, so that machine was loaded at the time, and
-  this test waits on background scan work through several
-  qtbot.waitUntil(..., timeout=3000) calls. That makes a load-sensitive
-  timeout the obvious suspect -- but six deliberate attempts under load did
-  not reproduce it, so the cause is NOT established and no fix should be
-  written against this guess.
-
-  The failure output was not captured: the gate prints only its summary
-  line, and the re-run was already green by the time it was wanted. First
-  thing to do next time is capture the assertion.
-
-  Worth taking seriously rather than closing as noise. A prior session's
-  note on this suite records the same shape -- a waitUntil on a proxy
-  condition returning a turn early, green locally and red about once in
-  forty CI runs. If it recurs, the fix is to wait on the state actually
-  asserted rather than to raise the timeout.
-  **Layman:** One automated check failed once and then passed every time since; recorded so it is not forgotten if it happens again.
-  Kind: test.
-  Source: observed in-session 2026-09-04.
-
 - ✅ [FIBR-0338] **Two files still cite the retired global rule 5 for the latest-stable policy.**
   Found by the FIBR-0337 security-model gate's blast-radius sweep, and
   left out of that run deliberately: neither file was its subject.
@@ -7896,42 +9360,6 @@ work, and none of it is a release decision.
   Source: check-code-2026-09-21 (zizmor --persona auditor).
   Lanes: ci, security.
 
-- 📋 [FIBR-0347] **A batch-import UI test fails in the full suite and passes alone, so the gate is not reliably repeatable.**
-  Observed 2026-09-21 on a pre-push gate run:
-  tests/features/batch_import/test_batch_import_ui.py::
-  test_INV5_displayed_account_is_the_targeted_account failed, with 2225 passed.
-  Re-run alone it passed immediately. The same commit's next full gate run went
-  green (2226 passed) and the push landed, so it is intermittent rather than a
-  real regression -- the change under test was a docstring and a spec edit and
-  touches nothing this test reads.
-
-  WHY IT IS WORTH FILING RATHER THAN SHRUGGING AT. The gate is what stands
-  between this project and a bad release, and a gate that fails once in N runs
-  for no reason trains a session to re-run until green. That is exactly how a
-  REAL failure gets pushed through. The cost is not the minute lost; it is the
-  habit.
-
-  LIKELY CLASS, not yet confirmed. This project has a recorded qtbot pattern: a
-  waitUntil on a PROXY condition returns a turn early when the code under test
-  chains singleShot(0) callbacks, which is green alone and red occasionally
-  under load. A full-suite run is exactly when load is highest. That is a
-  hypothesis from the shape, not a diagnosis -- nobody has read this test yet.
-
-  HOW TO ACTUALLY PIN IT, because a re-run proves nothing either way:
-  - Reproduce under load rather than by repeating: run the full suite, or at
-    least the ui-heavy suites together, rather than the file alone.
-  - pytest -p no:randomly (or the project's ordering plugin if one is active) to
-    establish whether it is ORDER-dependent rather than timing-dependent -- those
-    need different fixes and a re-run cannot tell them apart.
-  - If it is the qtbot class, the fix is to waitUntil on the state the test
-    ASSERTS, not on a proxy for it.
-
-  Do not "fix" it by adding a sleep or by widening a timeout. That converts a
-  visible flake into a slow one and leaves the race in place.
-  **Layman:** One test occasionally fails when the whole suite runs but passes on its own, which makes a green build less trustworthy.
-  Kind: test.
-  Source: in-session-2026-09-21 (observed during a pre-push gate run).
-
 - ✅ [FIBR-0348] **The i18n guard is blind to a keyword-argument tr() call, so the class it closes can reopen silently.**
   tests/features/i18n/test_translatable_strings.py closes FIBR-0310 R3: a
   tr() or translate() argument that pyside6-lupdate reads must be a string
@@ -8031,60 +9459,6 @@ work, and none of it is a release decision.
   **Layman:** Our own project notes tell a fresh reviewer where not to look, which quietly weakens every independent review of the import parser.
   Kind: doc-fix.
   Source: in-session-2026-09-21 (FIBR-0050 review-contract loop 15; all three lanes disclosed it).
-
-- 📋 [FIBR-0351] **Family E's signature can be loosened with no test catching it, and no fixture can catch it.**
-  Filed out of FIBR-0190's loop-7 cap tail, where it was recorded as owed.
-  A loop-log row is not a tracked item, so it goes here.
-
-  THE GAP. `_signature_present` requires EVERY token, so removing one from
-  Family E's five-token signature LOOSENS the detector rather than breaking
-  it. FIBR-0190 INV-1 and INV-2 both name that removal as their breaker,
-  and neither's test can catch it: `family_e_current.pdf` still matches, so
-  the detection leg stays green by construction.
-
-  MEASURED 2026-09-21, by extracting every pre-E fixture's text with the
-  same helper FIBR-0190 § 7.10's leg uses and re-running all five
-  single-token drops against that text:
-
-  - no pre-E fixture satisfies the full five-token E signature;
-  - exactly one drop, `payments`, is satisfied by exactly one fixture,
-    `family_d_moneymarket.pdf`, whose header does print `date` and
-    `description` as FIBR-0050's § Family D records;
-  - that fixture resolves as `Family.D` before E is reached, so it cannot
-    be stolen however loose E becomes.
-
-  SO NO FIXTURE CAN CLOSE THIS. Only a fixture resolved after E under the
-  C→D→E→B→A order could be stolen -- B and A -- and none satisfies any
-  drop. A fixture-driven assertion is therefore not the fix, which is what
-  an earlier loop wrongly prescribed.
-
-  THE FIX. Export E's token tuple from `importers/standard_bank.py` and
-  have the detector and the test consume the same object. A test carrying
-  its own copy of the five tokens asserts its copy: the source can be
-  loosened away from it while the test stays green, which is the drift the
-  assertion exists to catch. Then state it in FIBR-0190 § 7.2, which
-  currently records the gap as open.
-
-  DO NOT close it by asserting `detect_standard_bank(...) is not
-  Family.E` -- that is entailed by the detect-as-today list already in the
-  same leg, so it catches nothing new. And do NOT close it by moving E
-  above D in the dispatch order: that is a live behaviour change on the
-  Money-Market case FIBR-0190 D2 exists for.
-
-  SECOND, SMALLER HALF, same leg. `test_FIBR0190_INV2_covers_every_pre_e_fixture`
-  asserts `len(_PRE_E_FIXTURES) == 15` -- a literal. It agrees with the
-  hand-written pair list by maintenance rather than construction, and that
-  same literal was wrong in ten places until loop 5 of that spec's review.
-  Assert it against the pair list's own length instead.
-  **Layman:** A safety check on how the app recognises one statement layout can be weakened without any test noticing.
-  Kind: test.
-  Source: in-session-2026-09-21 (FIBR-0190 review-contract loop 7, the cap tail).
-
-- 📋 [FIBR-0144] **Centralise the schema-version drift guard to remove per-bump test churn.**
-  Surfaced during the FIBR-0142 close. Every feature that ever added a migration hard-asserts `LATEST_SCHEMA_VERSION == N` (and encodes the version in test function names + spec.md INV lines), so each schema bump forces ~24 assertion edits + ~15 renames across ~9 feature suites (v8→v9 did exactly this). Replace the scattered per-feature guards with ONE canonical "latest schema version" test (assert the constant + that a fresh vault reaches it) and have each feature's migration test assert only its OWN delta (the intermediate step it introduced), never the moving global latest. Removes the churn and the drift risk. Low priority, no user-facing effect.
-  **Layman:** A cleanup: right now every time the database format is upgraded, a bunch of unrelated tests have to be hand-edited. This would make that a one-line change instead.
-  Kind: refactor.
-  Source: in-session-2026-07-15 (FIBR-0142 review observation).
 
 - 📋 [FIBR-0195] **Resolve the docs/plans/ gap once, project-wide, instead of re-arguing it in every spec.**
   spec-format §2 makes a plan mandatory "once the build order matters (a
