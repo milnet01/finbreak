@@ -88,3 +88,16 @@ the freeze list reds the first, removing it from the baseline reds the second.
 `scripts/ci-setup.sh` is a **different** list and must keep the library — that
 is the gate's own environment, where `--self-test` genuinely loads Qt from a
 venv. Neither guard reads it.
+
+## The build container sees tracked files only (dev venv — `features` marker)
+
+**FIBR-0495.** `build-smoke.sh` mounts a copy of the tracked files at `/src`,
+never the working tree. The build container has network access and runs
+third-party code, and the tree's gitignored files include the signing key and
+`.corpus-numbers`. The copy is also what PyInstaller's `--add-data` bundles, so
+no ignored file under `src/finbreak/data` or `ui/icons` can ship.
+
+| Guard | Asserts |
+|-------|---------|
+| `test_FIBR0495_the_export_holds_tracked_files_only` | `scripts/_export-tracked-tree.sh`, run on a throwaway repo, copies the tracked files as they stand in the tree and leaves out an ignored key, an ignored vault, an untracked file and a deleted tracked file |
+| `test_FIBR0495_build_smoke_mounts_the_export_not_the_working_tree` | the build container's one `/src` mount is not `$ROOT`, and `build-smoke.sh` calls the export helper |

@@ -802,6 +802,81 @@ def test_FIBR0399_a_failed_clean_room_image_build_shows_its_output():
     assert ">/dev/null" not in build, build
 
 
+# --------------------------------------------------------------------------- #
+# FIBR-0495 — the build container sees tracked files only                      #
+# --------------------------------------------------------------------------- #
+_EXPORT = _PROJECT_ROOT / "scripts" / "_export-tracked-tree.sh"
+# A sandbox git must not inherit the user's config (FIBR-0306).
+_HERMETIC_GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+
+def _sandbox_git(cwd: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        env={**os.environ, **_HERMETIC_GIT},
+    )
+
+
+@pytest.mark.features
+def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
+    """The build container runs third-party code with network access, and
+    PyInstaller's --add-data copies whole directories into the AppImage. So
+    what the container is given must be what git tracks: never the signing key
+    under release/, a local vault under the bundled data directory, or a file
+    nobody committed."""
+    repo = tmp_path / "repo"
+    data = repo / "src" / "finbreak" / "data"
+    data.mkdir(parents=True)
+    (repo / "release").mkdir()
+    (repo / ".gitignore").write_text("release/\n*.db\n", encoding="utf-8")
+    (data / "tracked.txt").write_text("ships\n", encoding="utf-8")
+    (repo / "gone.txt").write_text("deleted after commit\n", encoding="utf-8")
+    _sandbox_git(repo, "init", "-q")
+    _sandbox_git(repo, "add", ".")
+    _sandbox_git(
+        repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"
+    )
+    (repo / "gone.txt").unlink()
+    (data / "tracked.txt").write_text("edited, not committed\n", encoding="utf-8")
+    (repo / "release" / "signing.key").write_text("secret\n", encoding="utf-8")
+    (data / "vault.db").write_text("ignored\n", encoding="utf-8")
+    (data / "untracked.txt").write_text("never added\n", encoding="utf-8")
+
+    dest = tmp_path / "export"
+    dest.mkdir()
+    result = subprocess.run(
+        ["bash", str(_EXPORT), str(repo), str(dest)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, **_HERMETIC_GIT},
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+
+    got = sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file())
+    assert got == [".gitignore", "src/finbreak/data/tracked.txt"], got
+    # The working-tree copy, so a smoke run tests uncommitted edits.
+    tracked = dest / "src" / "finbreak" / "data" / "tracked.txt"
+    assert tracked.read_text(encoding="utf-8") == "edited, not committed\n"
+
+
+@pytest.mark.features
+def test_FIBR0495_build_smoke_mounts_the_export_not_the_working_tree():
+    """The helper protects nothing unless the build container is handed its
+    output, so the working tree must not be bind-mounted at /src."""
+    text = (_PROJECT_ROOT / "scripts" / "build-smoke.sh").read_text(encoding="utf-8")
+    mounts = re.findall(r'-v "([^"]+)":/src\b', text)
+    # Precondition: this is still reading the build container's one /src mount.
+    assert len(mounts) == 1, mounts
+    assert mounts[0] != "$ROOT", "build-smoke.sh mounts the whole working tree at /src"
+    assert "_export-tracked-tree.sh" in text, (
+        "build-smoke.sh no longer exports the tracked tree"
+    )
+
+
 @pytest.mark.features
 def test_FIBR0473_selftest_checks_the_translations_travelled(
     qapp, monkeypatch, tmp_path

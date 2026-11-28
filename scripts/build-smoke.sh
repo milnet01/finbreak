@@ -79,12 +79,20 @@ rm -f "$DIST/$APPIMAGE.sig"
 # The build phase needs network (pip + appimagetool fetch); only the run phase
 # (step 2) is offline.
 echo "== build-smoke: freezing in $BUILD_IMAGE (this takes a few minutes) =="
+# The container gets a copy of the TRACKED files, never the working tree: it
+# has network access and runs third-party code, and the tree's gitignored files
+# include the signing key and .corpus-numbers. The copy is also what the freeze
+# bundles, so no ignored file can reach the AppImage (FIBR-0495).
+mkdir -p "$ROOT/build"
+SRC_EXPORT="$(mktemp -d "$ROOT/build/smoke-src.XXXXXX")"
+trap 'rm -rf "$SRC_EXPORT"' EXIT
+bash "$ROOT/scripts/_export-tracked-tree.sh" "$ROOT" "$SRC_EXPORT"
 # label=disable: this host labels bind mounts (container-selinux present) so a
 # plain :ro mount is unreadable inside the container; disabling per-container
 # labeling fixes the read without relabelling the host tree. No-op under Docker.
 "$RUNNER" run --rm \
     --security-opt label=disable \
-    -v "$ROOT":/src:ro \
+    -v "$SRC_EXPORT":/src:ro \
     -v "$DIST":/out \
     -v "$CACHE":/cache \
     -e "FREEZE_NAME=$FREEZE_NAME" \

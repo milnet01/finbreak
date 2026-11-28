@@ -9,7 +9,8 @@
 # debian:13-slim test target (FIBR-0003 INV-2/INV-4).
 #
 # Reads FREEZE_NAME / APPIMAGE from the environment; writes both artifacts to /out
-# (a host bind-mount). /src is the read-only project root; /cache persists the
+# (a host bind-mount). /src is a read-only copy of the project's tracked files
+# (FIBR-0495), so nothing gitignored is bundled; /cache persists the
 # fetched appimagetool between runs.
 set -euo pipefail
 
