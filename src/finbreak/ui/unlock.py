@@ -296,6 +296,11 @@ class UnlockDialog(QDialog):
         if self._hint_button is not None:
             self._hint_button.hide()
 
+    def is_deriving(self) -> bool:
+        """True while a derivation runs, when no dismissal may delete the
+        dialog (INV-2f). The shell's Quit asks before tearing it down."""
+        return self._worker is not None
+
     def reject(self) -> None:
         if self._worker is not None:
             return  # a derivation is in flight — Escape / Cancel no-op (INV-2f)

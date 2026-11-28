@@ -2338,7 +2338,8 @@ def test_INV9_download_ready_after_prompt_gone_does_not_apply(qtbot, service, tm
     assert isinstance(prompt, UpdateDialog), "no update prompt was shown"
     window._teardown_dialog()  # an auto-lock tears the prompt down mid-download
 
-    window._on_download_ready(verified, prompt)
+    window._download_prompt = prompt  # as _on_update_now holds it
+    window._on_download_ready(verified)
     assert installer.applied == []  # INV-9: the stale result is dropped
     assert not verified.exists()  # ...and the orphan temp is unlinked
 
@@ -2359,7 +2360,8 @@ def test_download_failed_while_prompt_live_warns_and_closes(
     prompt = window._dialog
     assert isinstance(prompt, UpdateDialog), "no update prompt was shown"
 
-    window._on_download_failed(RuntimeError("boom"), prompt)
+    window._download_prompt = prompt  # as _on_update_now holds it
+    window._on_download_failed(RuntimeError("boom"))
     assert warned  # the user is told they're still on the current version (INV-11)
     assert not isinstance(window._dialog, UpdateDialog)  # the busy prompt is closed
 
@@ -2417,7 +2419,8 @@ def test_a_dropped_download_and_a_bad_signature_tell_the_user_different_things(
         )
         window._enter_unlocked()
         window._on_update_found(info)
-        window._on_download_failed(exc, window._dialog)
+        window._download_prompt = window._dialog  # as _on_update_now holds it
+        window._on_download_failed(exc)
         assert len(texts) == 1, name
         shown[name] = texts[0]
 
@@ -2451,9 +2454,60 @@ def test_download_failed_after_autolock_teardown_stays_silent(
     window._teardown_dialog()  # an auto-lock tears the prompt down mid-download
     current = window._dialog
 
-    window._on_download_failed(RuntimeError("boom"), prompt)
+    window._download_prompt = prompt  # as _on_update_now holds it
+    window._on_download_failed(RuntimeError("boom"))
     assert warned == []  # no stray warning while the prompt is gone
     assert window._dialog is current  # the current dialog is left untouched
+
+
+def test_FIBR0498_update_now_installs_on_the_gui_thread(qtbot, service, tmp_path):
+    """Update now, end to end through the real DownloadWorker thread: its
+    progress and ready signals reach the window, and the bar and the install
+    both run on the GUI thread, never the worker's."""
+    from PySide6.QtCore import QThread
+
+    info = _sample_info()
+    verified = tmp_path / "finbreak-update-abc.AppImage"
+    verified.write_bytes(b"NEW")
+
+    class _Downloads(_FakeUpdateService):
+        def download_and_verify(self, info, on_progress=None):
+            assert on_progress is not None
+            on_progress(3, 3)
+            return verified
+
+    gui_thread = QThread.currentThread()
+    threads: dict[str, bool] = {}
+
+    class _Installer(_FakeInstaller):
+        def apply(self, new_file, on_before_exec):
+            threads["apply"] = QThread.currentThread() is gui_thread
+            super().apply(new_file, on_before_exec)
+
+    installer = _Installer(tmp_path / "app.AppImage")
+    window = MainWindow(
+        service,
+        update_service=_as_update_service(_Downloads(info=info)),
+        installer=_as_installer(installer),
+    )
+    qtbot.addWidget(window)
+    window._enter_unlocked()
+    window._on_update_found(info)
+    prompt = window._dialog
+    assert isinstance(prompt, UpdateDialog), "no update prompt was shown"
+    real_set_progress = prompt.set_progress
+
+    def _spy_progress(received, total):
+        threads["progress"] = QThread.currentThread() is gui_thread
+        real_set_progress(received, total)
+
+    prompt.set_progress = _spy_progress  # type: ignore[method-assign]
+
+    window._on_update_now()
+    qtbot.waitUntil(lambda: installer.applied != [], timeout=5000)
+
+    assert installer.applied[0][0] == verified
+    assert threads == {"progress": True, "apply": True}, threads
 
 
 def test_INV6_download_ready_applies_with_key_wipe_callback(qtbot, service, tmp_path):
@@ -2471,7 +2525,8 @@ def test_INV6_download_ready_applies_with_key_wipe_callback(qtbot, service, tmp_
     wiped: list[str] = []
     service.on_about_to_quit = lambda: wiped.append("key")  # spy on the real wipe
 
-    window._on_download_ready(verified, prompt)
+    window._download_prompt = prompt  # as _on_update_now holds it
+    window._on_download_ready(verified)
     assert len(installer.applied) == 1
     new_file, on_before_exec = installer.applied[0]
     assert new_file == verified
@@ -2523,7 +2578,8 @@ def test_FIBR0390_a_failed_install_warns_once_and_removes_the_download(
         lambda _parent, _title, text, *a, **k: warned.append(text),
     )
 
-    window._on_download_ready(verified, prompt)
+    window._download_prompt = prompt  # as _on_update_now holds it
+    window._on_download_ready(verified)
 
     assert len(warned) == 1, f"warnings: {warned}"
     assert says in warned[0]

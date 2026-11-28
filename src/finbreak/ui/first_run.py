@@ -174,6 +174,11 @@ class FirstRunDialog(QDialog):
         self._cancel.setEnabled(not busy)
         self._restore_button.setEnabled(not busy)  # dismissal-like route (INV-2f)
 
+    def is_deriving(self) -> bool:
+        """True while a derivation runs, when no dismissal may delete the
+        dialog (INV-2f). The shell's Quit asks before tearing it down."""
+        return self._worker is not None
+
     def reject(self) -> None:
         if self._worker is not None:
             return  # a derivation is in flight — Escape / Cancel no-op (INV-2f)

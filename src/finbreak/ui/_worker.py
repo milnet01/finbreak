@@ -27,8 +27,8 @@ from finbreak.services.auth import derive_raw
 # they outlasted the drain, and every `start_job` thread. The list is the PYTHON
 # reference that keeps them alive: an unparented QThread is owned by Python, so
 # without it a running one is garbage-collectable -- and destroying a running
-# QThread aborts the process (FIBR-0327). Entries are pruned as new ones arrive,
-# so the list holds only threads still running.
+# QThread aborts the process (FIBR-0327). Entries are pruned only when a new one
+# arrives, so a finished thread can still be listed: test `isRunning`, not length.
 _DETACHED_WORKERS: list[QThread] = []
 
 
@@ -127,8 +127,11 @@ def start_job(
 
     *job* must not touch the vault: its connection belongs to the UI thread.
     *on_done* and *on_failed* must be methods of a QObject on the UI thread:
-    that is what makes PySide queue the call there. A lambda or plain function
-    would run on the worker thread.
+    PySide then queues the call to that object's thread. A lambda or plain
+    function is queued to the thread the WORKER object lives in instead. That
+    is the UI thread too while the worker is built there, but it ties the slot
+    to where the worker lives, not to who receives it (measured on PySide6
+    6.11.1, FIBR-0498).
     """
     worker = JobWorker(job)
     worker.done.connect(on_done)

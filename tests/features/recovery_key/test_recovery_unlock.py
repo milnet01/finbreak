@@ -576,6 +576,50 @@ def test_ordinary_unlock_does_not_offer_recovery_code_regeneration(
     )
 
 
+def test_FIBR0498_a_lock_during_the_forced_reset_cancels_the_owed_offer(
+    qtbot: Any, service: AuthService
+) -> None:
+    """An idle auto-lock while D6's forced new-password step is up abandons the
+    recovery unlock. D5's offer was owed to that unlock, so the next ORDINARY
+    password unlock must not show it (review-code 2026-11-28, lane 10)."""
+    from finbreak.ui.main_window import MainWindow
+    from finbreak.ui.recovery_key import NewMasterPasswordDialog, RecoveryCodeDialog
+    from finbreak.ui.unlock import UnlockDialog
+
+    code = create_vault(service)
+    keep_recovery_key(service, code)
+    service.lock()
+
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    field, submit, _pending = _recovery_seams(window._dialog)
+    field.setText(code)
+    submit()
+    _wait_or_timeout(
+        qtbot,
+        lambda: isinstance(window._dialog, NewMasterPasswordDialog),
+        timeout_ms=10_000,
+    )
+    assert isinstance(window._dialog, NewMasterPasswordDialog), (
+        "precondition: the recovery unlock reached D6's forced reset"
+    )
+
+    service._on_idle_timeout()  # the auto-lock, through production's entry point
+    ordinary = window._dialog
+    assert isinstance(ordinary, UnlockDialog), (
+        f"precondition: the lock re-opened the unlock screen, got {ordinary!r}"
+    )
+    ordinary._password.setText(MASTER_PASSWORD.decode())  # never changed
+    ordinary._on_unlock()
+    _wait_or_timeout(qtbot, lambda: window._unlocked, timeout_ms=10_000)
+    assert window._unlocked, "precondition: the ordinary unlock happened"
+
+    assert not isinstance(window._dialog, RecoveryCodeDialog), (
+        "an ordinary unlock after an abandoned recovery unlock must not offer "
+        f"a new recovery code; the slot holds {type(window._dialog).__name__}"
+    )
+
+
 # --------------------------------------------------------------------------- #
 # FIBR-0313 L8 — a check-symbol typo is not an unlock attempt
 # --------------------------------------------------------------------------- #

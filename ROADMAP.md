@@ -1717,7 +1717,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0498] **Main window: connect worker signals to bound methods and fix quit and lock state.**
+- 🚧 [FIBR-0498] **Main window: connect worker signals to bound methods and fix quit and lock state.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py:2008 — DownloadWorker signals go
     to lambdas; filed HIGH, calibrated LOW (did not reproduce on
@@ -2939,7 +2939,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: review-fix.
   Source: review-code-2026-11-23 (FIBR-0087 sweep).
 
-- 📋 [FIBR-0491] **Reset layout can stop early when a temporary file cannot be created.**
+- 🚧 [FIBR-0491] **Reset layout can stop early when a temporary file cannot be created.**
   Found by review-code 2026-11-23 (lane 10). ui/main_window.py
   `_center_kwin` says any failure leaves the window where it is, but its
   `tempfile.NamedTemporaryFile` call sits inside a try/finally with no

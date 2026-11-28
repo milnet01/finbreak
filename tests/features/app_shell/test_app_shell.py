@@ -434,6 +434,18 @@ def test_forecast_navigation_reports_its_own_destination(qtbot, service):
     )
 
 
+def test_FIBR0498_recurring_navigation_reports_its_destination(qtbot, service):
+    """`_open_recurring` was the one `_open_*` handler that set no status line,
+    so the bar kept the previous screen's word."""
+    window = _unlocked_home_shell(qtbot, service)
+    window._action_recurring.trigger()
+
+    message = window.statusBar().currentMessage()
+    assert message == "Recurring", (
+        f"the Recurring action must report Recurring, got {message!r}"
+    )
+
+
 def test_INV4b_autolock_closes_open_manual_dialog(qtbot, service):
     window = _unlocked_home_shell(qtbot, service)
     window._action_manual_entry.trigger()
@@ -1106,6 +1118,46 @@ def test_FIBR0431_ctrl_q_quits_from_the_modal_start_screens(
     assert drained == [1], "Ctrl+Q must run the window's close path"
     assert not window.isVisible(), "and the window closed"
     assert window._dialog is None, "with the modal dialog torn down first"
+
+
+@pytest.mark.parametrize("screen", ["first_run", "unlock"])
+def test_FIBR0498_quit_mid_derivation_keeps_the_dialog(
+    qtbot, service, monkeypatch, screen
+):
+    """Quit (Ctrl+Q, File > Quit) while a start dialog derives its key must not
+    delete the dialog and the running DeriveWorker it parents. It is a no-op,
+    like the dialog's other dismissal routes (FIBR-0051 INV-2f)."""
+    import finbreak.ui.first_run as first_run_module
+    import finbreak.ui.unlock as unlock_module
+
+    if screen == "unlock":
+        service.first_run(bytearray(_PW), "ZAR")
+        service.lock()
+        monkeypatch.setattr(unlock_module, "DeriveWorker", _StubWorker)
+    else:
+        monkeypatch.setattr(first_run_module, "DeriveWorker", _StubWorker)
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    window.show()
+    dialog = window._dialog
+    if isinstance(dialog, FirstRunDialog):
+        dialog._password.setText(_PW.decode())
+        dialog._confirm.setText(_PW.decode())
+        dialog._submit.click()
+    else:
+        assert isinstance(dialog, UnlockDialog)
+        dialog._password.setText(_PW.decode())
+        dialog._unlock_button.click()
+    worker = dialog._worker
+    assert worker is not None, "precondition: a derivation is in flight"
+
+    window._action_quit.trigger()
+    _pump_deferred_delete()
+
+    assert shiboken6.isValid(dialog), "the dialog survived Quit mid-derivation"
+    assert window._dialog is dialog, "and still holds the dialog slot"
+    assert window.isVisible(), "the window stays open until the derivation ends"
+    worker.failed.emit(RuntimeError("boom"))  # end the stub's pending state
 
 
 def test_FIBR0013_open_export_opens_a_prefilled_dialog(qtbot, service):

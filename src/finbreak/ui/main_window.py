@@ -407,6 +407,7 @@ class MainWindow(QMainWindow):
         # its answer, a check started on the locked screen still answers (FIBR-0394).
         self._manual_check_started_unlocked = True
         self._download_worker: DownloadWorker | None = None
+        self._download_prompt: QDialog | None = None  # the prompt it started from
         self._dialog: QDialog | None = None  # the current modal dialog, if any
         self._live: QWidget | None = None  # the current content widget, if any
         self._workspace: QTabWidget | None = None  # the tabbed workspace, when live
@@ -857,6 +858,9 @@ class MainWindow(QMainWindow):
 
     def _lock(self) -> None:
         self._unlocked = False  # a held offer must wait for the next unlock (D15)
+        # A lock during D6's forced reset abandons the recovery unlock that owed
+        # D5's offer; the next unlock may be an ordinary one (FIBR-0498).
+        self._regeneration_offer_owed = False
         # (1) close any open modal dialog so no post-lock write can fire (INV-4b).
         self._teardown_dialog()
         # (2) close the vault + wipe the key (idempotent after an auto-lock lock()).
@@ -1025,7 +1029,14 @@ class MainWindow(QMainWindow):
     def _quit(self) -> None:
         """File > Quit and Ctrl+Q. A modal start dialog is torn down first, as
         first-run's own dismissal does, so the window can close with nothing
-        holding it; then ``close()`` for the reason above (FIBR-0431)."""
+        holding it; then ``close()`` for the reason above (FIBR-0431).
+
+        Mid-derivation it is a no-op, like the dialog's other dismissal routes:
+        the teardown would delete the running DeriveWorker it parents, which
+        aborts the process (FIBR-0051 INV-2f, FIBR-0498)."""
+        dialog = self._dialog
+        if isinstance(dialog, (FirstRunDialog, UnlockDialog)) and dialog.is_deriving():
+            return
         self._teardown_dialog()
         self.close()
 
@@ -1065,6 +1076,7 @@ class MainWindow(QMainWindow):
 
     def _open_recurring(self) -> None:
         self._ensure_workspace().setCurrentIndex(_TAB_RECURRING)
+        self._status(self.tr("Recurring"))
 
     def _open_forecast(self) -> None:
         self._ensure_workspace().setCurrentIndex(_TAB_FORECAST)
@@ -2009,29 +2021,33 @@ class MainWindow(QMainWindow):
         info = self._offered_update
         if info is None:
             return
-        # Capture THIS prompt: if an auto-lock tears it down before the download
+        # Hold THIS prompt: if an auto-lock tears it down before the download
         # finishes, the stale result is dropped (INV-9). The dialog is already in
-        # its busy state (it entered it on the click).
-        prompt = self._dialog
+        # its busy state (it entered it on the click). Bound methods, not
+        # lambdas, as _worker.start_job asks of every worker slot (FIBR-0498).
+        self._download_prompt = self._dialog
         worker = DownloadWorker(self._update_service, info, self)
-        worker.ready.connect(lambda path: self._on_download_ready(path, prompt))
-        worker.failed.connect(lambda exc: self._on_download_failed(exc, prompt))
-        worker.progress.connect(
-            lambda received, total: self._on_download_progress(received, total, prompt)
-        )
+        worker.ready.connect(self._on_download_ready)
+        worker.failed.connect(self._on_download_failed)
+        worker.progress.connect(self._on_download_progress)
         worker.finished.connect(worker.deleteLater)
         self._download_worker = worker
         worker.start()
 
-    def _on_download_progress(
-        self, received: int, total: int, prompt: QDialog | None
-    ) -> None:
-        # Same guard as ready/failed: an auto-lock may have torn the busy prompt
-        # down mid-download, leaving no bar to advance (INV-9). FIBR-0108.
-        prompt_live = (
+    def _download_prompt_live(self) -> bool:
+        """Whether the prompt the download started from still holds the dialog
+        slot. An auto-lock tears it down mid-download, and then the result is
+        dropped (INV-9)."""
+        prompt = self._download_prompt
+        return (
             self._dialog is prompt and prompt is not None and shiboken6.isValid(prompt)
         )
-        if prompt_live and isinstance(prompt, UpdateDialog):
+
+    def _on_download_progress(self, received: int, total: int) -> None:
+        # Same guard as ready/failed: no bar to advance once the prompt is gone
+        # (FIBR-0108).
+        prompt = self._download_prompt
+        if self._download_prompt_live() and isinstance(prompt, UpdateDialog):
             prompt.set_progress(received, total)
 
     def set_single_instance_guard(self, guard: object | None) -> None:
@@ -2056,11 +2072,8 @@ class MainWindow(QMainWindow):
             guard.close()
         self._service.on_about_to_quit()
 
-    def _on_download_ready(self, path: Path, prompt: QDialog | None) -> None:
-        prompt_live = (
-            self._dialog is prompt and prompt is not None and shiboken6.isValid(prompt)
-        )
-        if prompt_live and self._installer is not None:
+    def _on_download_ready(self, path: Path) -> None:
+        if self._download_prompt_live() and self._installer is not None:
             # Swap + relaunch; the key is wiped as this process commits to being
             # replaced and before the relaunch (INV-6) — in-process after os.replace
             # on Linux, before the detached swap helper on Windows. apply() does not
@@ -2109,17 +2122,14 @@ class MainWindow(QMainWindow):
             "current version."
         )
 
-    def _on_download_failed(self, exc: object, prompt: QDialog | None) -> None:
+    def _on_download_failed(self, exc: object) -> None:
         # Any verify/oversize/timeout/disk failure surfaces here and stays on the
         # current version (INV-11). Mirror _on_download_ready's guard: if an
         # auto-lock tore the busy prompt down mid-download (self._dialog is now
         # the re-opened UnlockDialog), stay silent — destroying that dialog and
         # popping a warning over the lock screen would be a jarring glitch, and
         # INV-11 already holds. Only close + explain when our prompt is still up.
-        prompt_live = (
-            self._dialog is prompt and prompt is not None and shiboken6.isValid(prompt)
-        )
-        if not prompt_live:
+        if not self._download_prompt_live():
             return
         self._teardown_dialog()
         # The service tells a dropped download from a bad signature; say which,
@@ -2376,6 +2386,8 @@ class MainWindow(QMainWindow):
                 scripting.call("loadScript", handle, "finbreak_center")
                 scripting.call("start")
                 scripting.call("unloadScript", "finbreak_center")
+        except OSError as exc:  # no temp dir, a full disk: the window stays put
+            log.warning("could not write the KWin centring script: %s", exc)
         finally:
             if handle is not None:
                 try:

@@ -8,6 +8,7 @@ window INI is redirected to ``tmp_path`` (autouse) so no test touches the real
 data dir; CSV fixtures are tiny in-repo strings — no real data, no network.
 """
 
+import errno
 from typing import cast
 
 import pytest
@@ -576,6 +577,30 @@ def test_FIBR0060_center_dispatches_to_kwin_on_kde_wayland(qtbot, service, monke
     monkeypatch.setattr(window, "_center_kwin", lambda: called.append(True))
     window._action_center_window.trigger()
     assert called == [True], "KDE Wayland routes Center through the KWin backend"
+
+
+def test_FIBR0491_reset_layout_finishes_when_the_kwin_temp_file_fails(
+    qtbot, service, monkeypatch, window_ini
+):
+    """On KDE Wayland, Reset layout centres through a KWin script written to a
+    temp file. A failure to create that file must leave the window where it is
+    and let the reset finish clearing the saved layout."""
+    monkeypatch.setattr(main_window, "_is_wayland", lambda: True)
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    window = _shell(qtbot, service)
+    window._save_geometry()
+    assert QSettings(str(window_ini), QSettings.Format.IniFormat).contains(
+        "window_size"
+    ), "precondition: a saved layout exists to be cleared"
+
+    def _no_temp_file(*_a, **_k):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(main_window.tempfile, "NamedTemporaryFile", _no_temp_file)
+    window._reset_layout()  # an escaping OSError fails the test here
+
+    settings = QSettings(str(window_ini), QSettings.Format.IniFormat)
+    assert not settings.contains("window_size"), "the reset cleared the saved layout"
 
 
 def test_FIBR0060_center_disabled_on_non_kde_wayland(qtbot, service, monkeypatch):
