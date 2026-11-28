@@ -14,6 +14,7 @@ via ``selected_index`` and the fill tags each row with its insertion index.
 from __future__ import annotations
 
 from PySide6.QtCore import QStringListModel, Qt, QTimer, Signal, Slot
+from PySide6.QtGui import Qt as QtGuiNamespace
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -60,6 +61,14 @@ from finbreak.ui._table_state import (
 )
 from finbreak.ui._widgets import select_combo_data
 from finbreak.ui.user_text import user_text
+
+
+def _as_typed(text: str) -> str:
+    """*text* escaped for a static ``QMessageBox``, which guesses rich text and
+    has no PlainText switch: an account name can come from a statement header
+    (FIBR-0493). Normal white space, so the line still wraps."""
+    return QtGuiNamespace.convertFromPlainText(text, Qt.WhiteSpaceMode.WhiteSpaceNormal)
+
 
 # Bank is appended as logical 5 and shown second (FIBR-0283 § 4.4): a saved
 # layout keys each column by its logical index, so inserting it at 1 would hand
@@ -236,6 +245,9 @@ class AccountsWidget(QWidget):
         # INV-12); the `done` signal stays (unfired) so no caller/test breaks.
         self._done_button = QPushButton(self.tr("Done")) if show_done else None
         self._error = QLabel()
+        # PlainText, never the default AutoText: an error can quote an account
+        # name, and a name can come from a statement header (FIBR-0493).
+        self._error.setTextFormat(Qt.TextFormat.PlainText)
 
         # Two rows: Name + Type + Bank above, Account number + Note below with the
         # two buttons at the end. Inline on the tab, not a dialog — it preserves the
@@ -461,8 +473,10 @@ class AccountsWidget(QWidget):
             QMessageBox.question(
                 self,
                 self.tr("Forget statement password"),
-                self.tr("Forget the saved statement password for “{name}”?").format(
-                    name=account.name
+                _as_typed(
+                    self.tr("Forget the saved statement password for “{name}”?").format(
+                        name=account.name
+                    )
                 ),
             )
             != QMessageBox.StandardButton.Yes
@@ -492,7 +506,9 @@ class AccountsWidget(QWidget):
             QMessageBox.question(
                 self,
                 self.tr("Delete account"),
-                self.tr("Delete the account “{name}”?").format(name=account.name),
+                _as_typed(
+                    self.tr("Delete the account “{name}”?").format(name=account.name)
+                ),
             )
             != QMessageBox.StandardButton.Yes
         ):

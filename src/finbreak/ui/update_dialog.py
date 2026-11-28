@@ -16,7 +16,8 @@ release notes are release data, shown verbatim — never ``tr()``-wrapped.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -27,6 +28,44 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+
+class _NoResourceDocument(QTextDocument):
+    """A document whose own resource lookups load nothing (FIBR-0493)."""
+
+    def loadResource(self, type: int, name: QUrl | str) -> None:
+        return None
+
+
+def _notes_document(notes: str) -> QTextDocument:
+    """The release notes as a text-only document, built before any view shows it.
+
+    The notes are attacker-controlled (FIBR-0169 § 5). Raw HTML shows as text.
+    Every image is removed, because laying one out reads its file — a local
+    path, or a network share on Windows — before any hook can refuse it; a
+    document with no view has not been laid out yet (FIBR-0493)."""
+    document = _NoResourceDocument()
+    document.setMarkdown(
+        notes,
+        QTextDocument.MarkdownFeature.MarkdownDialectGitHub
+        | QTextDocument.MarkdownFeature.MarkdownNoHTML,
+    )
+    images: list[tuple[int, int]] = []
+    block = document.begin()
+    while block.isValid():
+        fragments = block.begin()
+        while not fragments.atEnd():
+            fragment = fragments.fragment()
+            if fragment.isValid() and fragment.charFormat().isImageFormat():
+                images.append((fragment.position(), fragment.length()))
+            fragments += 1
+        block = block.next()
+    for position, length in reversed(images):  # last first: positions stay valid
+        cursor = QTextCursor(document)
+        cursor.setPosition(position)
+        cursor.setPosition(position + length, QTextCursor.MoveMode.KeepAnchor)
+        cursor.removeSelectedText()
+    return document
 
 
 class UpdateDialog(QDialog):
@@ -68,7 +107,9 @@ class UpdateDialog(QDialog):
         self._notes.setMaximumHeight(120)  # compact; scrolls if notes are long
         body = notes.strip()
         if body:
-            self._notes.setMarkdown(body)
+            document = _notes_document(body)
+            document.setParent(self._notes)  # setDocument does not take ownership
+            self._notes.setDocument(document)
         else:
             self._notes_label.setVisible(False)
             self._notes.setVisible(False)

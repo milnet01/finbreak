@@ -17,7 +17,10 @@ from finbreak.services.update_installer import _windows_relaunch_command
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="runs PowerShell")
 
 
-def _run_helper(tmp_path, *, hold_new_open: bool):
+def _run_helper(tmp_path, *, hold_new_open: bool, folder: str = ""):
+    if folder:
+        tmp_path = tmp_path / folder
+        tmp_path.mkdir()
     exe = tmp_path / "finbreak.exe"
     new = tmp_path / "finbreak-update-abcdefgh.exe"
     exe.write_bytes(b"OLD")
@@ -47,3 +50,11 @@ def test_FIBR0469_a_free_staged_file_is_installed_and_nothing_is_left(tmp_path):
 
     assert exe.read_bytes() == b"NEW"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["finbreak.exe"]
+
+
+def test_FIBR0493_a_curly_quote_in_the_folder_name_still_installs(tmp_path):
+    # PowerShell also ends a single-quoted literal on U+2019 (FIBR-0493).
+    exe = _run_helper(tmp_path, hold_new_open=False, folder="Bob’s files")
+
+    assert exe.read_bytes() == b"NEW"
+    assert sorted(p.name for p in exe.parent.iterdir()) == ["finbreak.exe"]

@@ -456,6 +456,30 @@ def test_INV7d_second_import_is_all_duplicate(qtbot, service, tmp_path):
     assert TransactionRepository(conn).count_for_account(acct) == 1, "no new rows"
 
 
+def test_FIBR0493_already_imported_question_shows_text_as_typed(
+    qtbot, service, tmp_path
+):
+    """The question names the account, which can come from a statement header
+    (FIBR-0086), so it is plain text, never Qt's rich-text guess."""
+    from PySide6.QtWidgets import QMessageBox
+
+    acct = _acct(service)
+    path = _write(
+        tmp_path,
+        "stmt.ofx",
+        _ofx(_stmt([_txn("20260105", "-10.00", name="Coffee", fitid="a1")])),
+    )
+    widget = _wizard(qtbot, service, acct)
+    widget._select_file(str(path))
+    widget._import_button.click()
+
+    widget2 = _wizard(qtbot, service, acct)
+    widget2._select_file(str(path))
+    box = widget2.findChild(QMessageBox, "already_imported_check")
+    assert box is not None and box.isVisible()
+    assert box.textFormat() == Qt.TextFormat.PlainText
+
+
 def test_INV7e_multi_account_chooser(qtbot, service, tmp_path):
     acct, conn = _acct(service), service.vault.connection
     data = _ofx(

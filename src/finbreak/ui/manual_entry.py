@@ -64,6 +64,8 @@ class ManualEntryDialog(QDialog):
         self._amount.setPlaceholderText("-12.34")
         self._description = QLineEdit()
         self._error = QLabel()
+        # PlainText: an error can quote text the user or a statement supplied.
+        self._error.setTextFormat(Qt.TextFormat.PlainText)
 
         form = QFormLayout()
         form.addRow(self.tr("Account"), self._account)

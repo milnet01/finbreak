@@ -220,11 +220,16 @@ def _powershell_path() -> str:
     return shutil.which("powershell") or "powershell.exe"
 
 
+# PowerShell ends a single-quoted literal on any of these: the ASCII apostrophe
+# and U+2018-U+201B (curly quotes), FIBR-0493.
+_PS_SINGLE_QUOTES = "'\u2018\u2019\u201a\u201b"
+
+
 def _ps_single_quote(text: str) -> str:
     """A PowerShell single-quoted literal of *text* — the only escape inside single
-    quotes is a doubled ``'`` — so a path with a space or apostrophe can't break the
-    ``-Command`` script (FIBR-0131 D3)."""
-    return "'" + text.replace("'", "''") + "'"
+    quotes is a doubled quote character — so a path with a space or apostrophe
+    can't break the ``-Command`` script (FIBR-0131 D3)."""
+    return "'" + "".join(c * 2 if c in _PS_SINGLE_QUOTES else c for c in text) + "'"
 
 
 def _windows_relaunch_command(exe: str, new_file: str) -> list[str]:

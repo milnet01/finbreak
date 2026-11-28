@@ -670,6 +670,12 @@ def test_FIBR0131_ps_single_quote_doubles_embedded_quotes():
     assert _ps_single_quote("a'b") == "'a''b'"
 
 
+@pytest.mark.parametrize("quote", ["'", "‘", "’", "‚", "‛"])
+def test_FIBR0493_ps_single_quote_doubles_every_powershell_quote(quote):
+    # PowerShell ends a single-quoted literal on any of these five characters.
+    assert _ps_single_quote(f"Bob{quote}s") == f"'Bob{quote}{quote}s'"
+
+
 def test_FIBR0131_powershell_path_resolves_absolute_from_systemroot(
     monkeypatch, tmp_path
 ):
@@ -1825,6 +1831,49 @@ def test_prompt_shows_release_notes_inline(qtbot):
     assert notes.openExternalLinks() is False  # read-only, no egress on a link click
     # the old "What's new" browser button is gone
     assert all(b.text() != "What's new" for b in dialog.findChildren(QPushButton))
+
+
+def test_FIBR0493_release_notes_load_no_local_image(qtbot, tmp_path):
+    """Release notes are attacker-controlled (FIBR-0169 § 5): an image link in
+    them must not make the dialog read a local file (or, on Windows, a UNC
+    share), whether written as markdown or as raw HTML."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QColor, QImage, QTextDocument
+    from PySide6.QtWidgets import QTextBrowser
+
+    from finbreak.ui.update_dialog import UpdateDialog
+
+    image_path = tmp_path / "pixel.png"
+    image = QImage(4, 4, QImage.Format.Format_RGB32)
+    image.fill(QColor("red"))
+    assert image.save(str(image_path))
+    url = QUrl.fromLocalFile(str(image_path))
+    notes = f'![x]({url.toString()})\n\n<img src="{url.toString()}">'
+
+    dialog = UpdateDialog("0.1.4", "0.1.5", notes, None)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    qtbot.waitExposed(dialog)
+
+    browser = dialog.findChild(QTextBrowser, "update_notes")
+    assert browser is not None
+    loaded = browser.document().resource(QTextDocument.ResourceType.ImageResource, url)
+    assert loaded is None, "the notes loaded a local file"
+
+
+def test_FIBR0493_release_notes_show_angle_brackets_as_text(qtbot):
+    """A note such as "Transfer to <account>" shows the brackets, not an
+    empty HTML tag: the notes are markdown with HTML switched off."""
+    from PySide6.QtWidgets import QTextBrowser
+
+    from finbreak.ui.update_dialog import UpdateDialog
+
+    dialog = UpdateDialog("0.1.4", "0.1.5", "Transfer to <account> now", None)
+    qtbot.addWidget(dialog)
+
+    browser = dialog.findChild(QTextBrowser, "update_notes")
+    assert browser is not None
+    assert "Transfer to <account> now" in browser.toPlainText()
 
 
 def test_prompt_hides_notes_when_body_empty(qtbot):

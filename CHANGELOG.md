@@ -37,6 +37,19 @@ signaling per
   It opened in English before. Taiwan and Hong Kong use Traditional
   Chinese, which finbreak does not have yet, so they still open in English.
 
+### Security
+
+- **Update notes are shown as text only** (FIBR-0493). An image link in a
+  release's notes used to make finbreak read that file when it offered the
+  update; on Windows that could be a network share. Images are now left out,
+  and text such as `<account>` shows as written instead of vanishing.
+- **A Windows update installs from a folder with a curly quote in its name**
+  (FIBR-0493). A folder such as `Bob’s files` used to break the installer
+  script, so finbreak closed and did not come back.
+- **Account names in the Accounts screen's questions and the import wizard's
+  "Already imported" question show exactly as typed** (FIBR-0493). A name
+  containing text such as `<b>` was drawn as formatting.
+
 ## [1.1.0] - 2026-11-18
 
 **Theme:** Localisation.

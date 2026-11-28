@@ -498,6 +498,43 @@ def test_INV7e_delete_empty_nonlast_removes_from_list(qtbot, service, monkeypatc
     assert "Spare" not in _names(widget), "empty non-last account gone"
 
 
+def test_FIBR0493_account_name_in_confirms_and_errors_is_shown_as_text(
+    qtbot, service, monkeypatch
+):
+    """An account name can come from a statement header (FIBR-0086), so markup
+    in it must show as typed, never render as formatting."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import Qt as QtGuiNamespace
+    from PySide6.QtGui import QTextDocument
+    from PySide6.QtWidgets import QMessageBox
+
+    from finbreak.ui.accounts import AccountsWidget
+
+    asked: list[str] = []
+
+    def _no(_parent, _title, text, *a, **k):
+        asked.append(text)
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", _no)
+    name = "<b>Bold</b> & co"
+    spare = AccountService(service.vault).add_account(name, "other")
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    widget._select_account(spare.id)
+    widget._delete_button.click()
+
+    assert len(asked) == 1
+    shown = QTextDocument()
+    # QMessageBox's default AutoText decides this way too.
+    if QtGuiNamespace.mightBeRichText(asked[0]):
+        shown.setHtml(asked[0])
+    else:
+        shown.setPlainText(asked[0])
+    assert name in shown.toPlainText(), "the name is shown exactly as stored"
+    assert widget._error.textFormat() == Qt.TextFormat.PlainText
+
+
 def test_delete_confirmation_no_keeps_the_account(qtbot, service, monkeypatch):
     """Declining the delete confirmation removes nothing — the confirm actually
     gates the destructive action. (indie-review H-E)"""

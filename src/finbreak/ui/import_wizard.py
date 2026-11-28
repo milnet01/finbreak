@@ -643,6 +643,8 @@ class ImportWizardWidget(QWidget):
         box.setObjectName("already_imported_check")
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle(self.tr("Already imported"))
+        # PlainText: the account name can come from a statement header (FIBR-0493).
+        box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(text)
         box.addButton(self.tr("Import again"), QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(self.tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
