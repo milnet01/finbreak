@@ -1746,7 +1746,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 🚧 [FIBR-0499] **Vault, backup and migration: error paths and edge cases.**
+- ✅ [FIBR-0499] **Vault, backup and migration: error paths and edge cases.**
   Review type: Codebase
   - src/finbreak/services/backup.py:769 — _read_fbk misses
     ValueError and EOFError, which escape verify and restore — map
@@ -1772,6 +1772,16 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     version inside its transaction — re-check before negating.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-01, lane-02, lane-03); review-readability/message2.md § 3.
+  Shipped 2026-11-28 in a8a31b4. Fixed: backup ValueError/EOFError
+  (EOFError reached by a file cut short while read; a crafted size is
+  refused as overlapped on Python 3.13), the retake writes through a
+  temp name and renames, the verify verdict clears, validate_params
+  refuses records Argon2id cannot run, the sidecar write cleans up on
+  failure, a missing recovery slot raises NoRecoveryKeyError, v16
+  re-reads its version under BEGIN IMMEDIATE. Dismissed: the v19 lead,
+  because base_currency is a v1 invariant and a NULL currency reads as
+  the base (FIBR-0087 § 4.3). Queued: the unique sidecar temp name, as
+  FIBR-0544.
   **Layman:** Fixes rare cases where a damaged backup, an odd setting or a failed step gives the wrong message or leaves files in a bad order.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
