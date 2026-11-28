@@ -4,7 +4,7 @@ The derived key lives in a zeroable ``bytearray`` held only while unlocked and
 wiped in place on lock, the auto-lock timeout, and application exit (FIBR-0004
 INV-3).
 The expensive Argon2id derivation is a pure function (``derive_raw``) so the UI
-can run it on a worker thread and hand the raw 32 bytes back for the main thread
+can run it on a worker thread and hand the key's buffer back for the main thread
 to own — every wipe then runs on the one owning thread, no cross-thread race.
 """
 
@@ -177,21 +177,28 @@ def _wipe(buffer: bytearray | None) -> None:
         buffer[:] = bytes(len(buffer))
 
 
-def derive_raw(password: bytearray, params: KdfParams) -> bytes:
-    """Derive the raw key, wiping both the password and the intermediate buffer.
+def derive_raw(password: bytearray, params: KdfParams) -> bytearray:
+    """Derive the raw key into a wipeable buffer, wiping the password.
 
-    Returns immutable ``bytes`` (the transient key crossing back from a worker
-    thread); the caller copies it into its own zeroable buffer, per the thread
-    model above.
+    The buffer returned is the caller's to wipe. It is ``derive_key``'s own
+    buffer, never a ``bytes`` copy: a copy could not be zeroed, and security-
+    model INV-3 calls a new unwipeable key copy a breach.
     """
     try:
-        derived = derive_key(password, params.salt, params)
-        try:
-            return bytes(derived)
-        finally:
-            _wipe(derived)
+        return derive_key(password, params.salt, params)
     finally:
         _wipe(password)
+
+
+def _require_accepted_cipher_compat(cipher_compat: int | None) -> None:
+    """Refuse a cipher-compatibility level read from the plaintext sidecar
+    that this build does not accept. ``Vault`` applies whatever it is given,
+    so every caller holding a level from a file checks it before use."""
+    if cipher_compat is not None and cipher_compat not in SQLCIPHER_COMPAT_ACCEPTED:
+        raise VaultStateError(
+            f"the sidecar records an unsupported cipher-compatibility level "
+            f"({cipher_compat!r}); the vault itself may be intact"
+        )
 
 
 class AuthService:
@@ -260,13 +267,14 @@ class AuthService:
         return self.complete_first_run(raw, params, base_currency)
 
     def complete_first_run(
-        self, raw: bytes, params: KdfParams, base_currency: str
+        self, raw: bytearray, params: KdfParams, base_currency: str
     ) -> str:
         """Main-thread step: build the key envelope, create the vault, take the DEK.
 
         ``raw`` is KEK-**master** — the Argon2id output over the user's password
         and ``params.salt``. It is no longer the database key: SQLCipher gets a
-        random DEK, and the KEK only wraps it (FIBR-0019 § 4.5, INV-1).
+        random DEK, and the KEK only wraps it (FIBR-0019 § 4.5, INV-1). This
+        method takes ``raw`` over and wipes it on every exit.
 
         Returns the display-form recovery code (step 8). The code is generated
         here and retained nowhere, so this return is the only route by which
@@ -274,12 +282,10 @@ class AuthService:
         on Keep, and is :meth:`add_recovery_key` — declining is simply never
         calling it, which is what keeps a declined code's slot off disk (INV-12).
         """
-        # Copy the derived key into a wipeable buffer BEFORE the presence-state
-        # guard, so *every* failure path — including "vault already exists"
-        # (two instances racing first-run) — wipes it, not just the create()
-        # failure. Previously the guard raised with the key copy un-wiped
-        # (INV-3 leak). (indie-review M-auth2)
-        kek_master = bytearray(raw)
+        # The try below starts BEFORE the presence-state guard, so *every*
+        # failure path — including "vault already exists" (two instances
+        # racing first-run) — wipes the key (INV-3, indie-review M-auth2).
+        kek_master = raw
         # A bytearray, not bytes: security-model.md INV-3 requires a wipeable
         # buffer, and this one is SQLCipher's raw key for the vault's whole life.
         dek = bytearray(secrets.token_bytes(KEY_LEN))
@@ -427,7 +433,7 @@ class AuthService:
             # pin: a migrated vault's slots must stay derivable under one
             # schedule (§ 13.1).
             params = sidecar.params_with_salt(secrets.token_bytes(SALT_LEN))
-            kek = bytearray(derive_raw(secret, params))
+            kek = derive_raw(secret, params)
             try:
                 wrapped = wrap_dek(kek, bytes(self._key), slot, params)
             finally:
@@ -454,27 +460,36 @@ class AuthService:
         raw = derive_raw(password, params)
         return self.complete_unlock(raw)
 
-    def complete_unlock(self, raw: bytes) -> bool:
+    def complete_unlock(self, raw: bytearray) -> bool:
         """Main-thread step: open the vault; ``False`` (no key) on a wrong key.
 
         ``raw`` is what the sidecar's shape says it is (FIBR-0019 § 4.4): for a
         **v2** vault it is KEK-master, which unwraps ``slots.master`` to the DEK
         SQLCipher actually takes; for a **v1** vault it is still the database key
         itself, and a successful open is followed by § 13's conversion (D2).
-        """
-        if sidecar_version(self._sidecar_path) == SIDECAR_VERSION:
-            return self._unlock_through_slot(bytearray(raw), SLOT_MASTER)
-        return self._unlock_v1(bytearray(raw))
 
-    def complete_recovery_unlock(self, raw: bytes) -> bool:
-        """The § 4.6 recovery route's main-thread step — ``raw`` is KEK-recovery.
+        This method takes ``raw`` over: it is wiped, or held as the session key,
+        on every exit.
+        """
+        try:
+            version = sidecar_version(self._sidecar_path)
+        except Exception:
+            _wipe(raw)
+            raise
+        if version == SIDECAR_VERSION:
+            return self._unlock_through_slot(raw, SLOT_MASTER)
+        return self._unlock_v1(raw)
+
+    def complete_recovery_unlock(self, raw: bytearray) -> bool:
+        """The § 4.6 recovery route's main-thread step — ``raw`` is KEK-recovery,
+        taken over as :meth:`complete_unlock` takes its key.
 
         Identical to the password route but for which slot it reads. The forced
         new master password (D6) is the caller's next step, not this one's: this
         opens the vault, and :meth:`set_master_password` is what leaves the user
         with a working credential.
         """
-        return self._unlock_through_slot(bytearray(raw), SLOT_RECOVERY)
+        return self._unlock_through_slot(raw, SLOT_RECOVERY)
 
     def _unlock_through_slot(self, kek: bytearray, slot: str) -> bool:
         """Unwrap ``slot`` with ``kek`` and open the vault with the resulting DEK.
@@ -498,6 +513,9 @@ class AuthService:
             if slot not in sidecar.slots:
                 return False
             validate_slot(sidecar, slot)
+            # Before the resume ladder below, which opens databases with this
+            # level: an edited one must be refused, not steer its verdicts.
+            _require_accepted_cipher_compat(sidecar.cipher_compatibility)
             try:
                 dek = unwrap_dek(
                     kek,
@@ -658,22 +676,22 @@ class AuthService:
         finding 2).
 
         ``cipher_compat`` arrives from the PLAINTEXT sidecar, so it is validated
-        here. ``Vault.open``'s comment said the caller allowlist-validates it,
-        which was true of ``services/backup.py`` and false of this module's two
-        sites. A one-byte edit to that file produced an unsupported PRAGMA level,
-        and the open then failed as a wrong password over an intact vault — the
-        exact misreport § 6 forbids. The check is not in ``Vault.open`` because
-        that is a primitive an explicit caller may legitimately point at another
-        level; what needs guarding is the value read from a file.
+        here: an unsupported level would otherwise fail the open as a wrong
+        password over an intact vault — the misreport § 6 forbids. The check is
+        not in ``Vault.open`` because that is a primitive an explicit caller may
+        legitimately point at another level; what needs guarding is the value
+        read from a file.
+
+        A session already unlocked is locked first, so the key and connection
+        this replaces are wiped and closed rather than dropped (INV-3).
         """
-        if cipher_compat is not None and cipher_compat not in (
-            SQLCIPHER_COMPAT_ACCEPTED
-        ):
+        try:
+            _require_accepted_cipher_compat(cipher_compat)
+            if self._key is not None:
+                self.lock()
+        except Exception:
             _wipe(key)
-            raise VaultStateError(
-                f"the sidecar records an unsupported cipher-compatibility level "
-                f"({cipher_compat!r}); the vault itself may be intact"
-            )
+            raise
         try:
             self._vault.open(key, cipher_compat=cipher_compat)
         except DatabaseError as exc:
@@ -702,12 +720,16 @@ class AuthService:
 
         Buffer discipline mirrors ``derive_raw`` / ``validate_first_run``: the KDF
         consumes ``password`` (``derive_raw`` wipes it) and the caller wipes it
-        again in a ``finally``; the derived key copied here is wiped in place.
+        again in a ``finally``; the derived key is wiped in place.
         """
-        if self._key is None:
-            raise VaultLockedError(VAULT_LOCKED)
-        params = self.load_params()
-        raw = bytearray(derive_raw(password, params))
+        try:
+            if self._key is None:
+                raise VaultLockedError(VAULT_LOCKED)
+            params = self.load_params()
+        except Exception:
+            _wipe(password)  # as unlock does: a refusal must not keep it
+            raise
+        raw = derive_raw(password, params)
         try:
             if sidecar_version(self._sidecar_path) != SIDECAR_VERSION:
                 return hmac.compare_digest(raw, self._key)

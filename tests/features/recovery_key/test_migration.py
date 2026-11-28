@@ -426,7 +426,7 @@ def test_a_failed_resume_does_not_leak_the_dek(
 
     service = AuthService(vault_path, sidecar_path)
     with pytest.raises(VaultStateError):
-        service.complete_unlock(bytes(kek))
+        service.complete_unlock(bytearray(kek))
 
     # Preconditions: the slot really unwrapped, and to real key material — the
     # ladder is entered only after that (§ 13.3 step 0), so a leg where the
@@ -2803,7 +2803,7 @@ def test_only_the_master_slot_enters_the_resume_ladder(
     """
     vault_path, sidecar_path, key, _digests = _fresh_v1_vault(tmp_path, "m1-slots")
     service = AuthService(vault_path, sidecar_path)
-    service.complete_unlock(bytes(key))
+    service.complete_unlock(bytearray(key))
     code = generate_code()
     service.add_recovery_key(code)
     service.lock()
@@ -2825,7 +2825,7 @@ def test_only_the_master_slot_enters_the_resume_ladder(
     recovery_kek = kek_for(
         code_secret(code), read_v2_sidecar(sidecar_path), SLOT_RECOVERY
     )
-    service.complete_recovery_unlock(bytes(recovery_kek))
+    service.complete_recovery_unlock(bytearray(recovery_kek))
     service.lock()
     assert entered == [], (
         "the recovery route entered § 13.3's ladder, whose every branch below "

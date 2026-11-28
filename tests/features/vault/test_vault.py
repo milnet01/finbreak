@@ -1044,7 +1044,9 @@ def test_complete_first_run_over_existing_vault_wipes_key(paths):
     try:
         other = AuthService(*paths)
         with pytest.raises(VaultStateError):
-            other.complete_first_run(b"\x01" * KEY_LEN, other.new_params(), "ZAR")
+            other.complete_first_run(
+                bytearray(b"\x01" * KEY_LEN), other.new_params(), "ZAR"
+            )
     finally:
         auth_mod._wipe = real
     # Match the key's own bytes, not its length: the DEK wipe on the same path
@@ -1178,7 +1180,7 @@ def test_INV6_unlock_shows_schema_message_on_newer_vault(qtbot, service, monkeyp
     monkeypatch.setattr(service, "complete_unlock", _raise_newer)
     failed: list[int] = []
     dialog.unlock_failed.connect(lambda: failed.append(1))
-    dialog._on_derived(b"\x00" * 32)  # simulate the worker delivering a derived key
+    dialog._on_derived(bytearray(32))  # simulate the worker delivering a derived key
 
     assert "newer version" in dialog._error.text().lower()
     assert failed == [1], "unlock_failed emitted, not unlocked"
@@ -1201,7 +1203,7 @@ def test_INV5_first_run_shows_message_on_create_failure(qtbot, service, monkeypa
     monkeypatch.setattr(service, "complete_first_run", _boom)
     completed: list[int] = []
     dialog.completed.connect(lambda: completed.append(1))
-    dialog._on_derived(b"\x00" * 32)  # worker delivers the key → complete_first_run
+    dialog._on_derived(bytearray(32))  # worker delivers the key → complete_first_run
 
     assert "could not create the vault" in dialog._error.text().lower()
     assert completed == [], "completed is not emitted when creation fails"
@@ -1297,7 +1299,9 @@ def test_complete_first_run_closes_the_vault_when_the_sidecar_write_fails(paths)
     auth_mod.write_sidecar_v2 = boom
     try:
         with pytest.raises(OSError):
-            svc.complete_first_run(b"\x02" * KEY_LEN, svc.new_params(), "ZAR")
+            svc.complete_first_run(
+                bytearray(b"\x02" * KEY_LEN), svc.new_params(), "ZAR"
+            )
     finally:
         auth_mod.write_sidecar_v2 = monkeypatch_target
 
@@ -1337,7 +1341,7 @@ def test_unlock_reports_a_disk_failure_from_the_resumed_migration(
     dialog.unlock_failed.connect(lambda: failed.append(1))
     before = dialog._throttle.load().fail_count
 
-    dialog._on_derived(b"\x00" * 32)
+    dialog._on_derived(bytearray(32))
 
     assert "disk" in dialog._error.text().lower(), (
         "a disk failure inside the resumed migration escaped the slot, or was "
@@ -1378,7 +1382,7 @@ def test_unlock_reports_a_security_settings_file_left_unreadable(
     dialog.unlock_failed.connect(lambda: failed.append(1))
     before = dialog._throttle.load().fail_count
 
-    dialog._on_derived(b"\x00" * 32)
+    dialog._on_derived(bytearray(32))
 
     assert "security-settings file" in dialog._error.text(), (
         "a damaged security-settings file escaped the slot, or was reported as "
@@ -1704,3 +1708,112 @@ def test_FIBR0402_a_raising_close_still_wipes_the_key(paths, monkeypatch, method
         getattr(service, method)()
     assert bytes(key) == bytes(len(key)), "the key survived a failing close"
     assert service._key is None
+
+
+# --- FIBR-0496: key handling and parameter checks ------------------------------
+
+
+def _zeroed(buf: bytearray) -> bool:
+    return bytes(buf) == bytes(len(buf))
+
+
+def _derive(service: AuthService) -> bytearray:
+    """The master KEK, derived as the unlock dialog's worker derives it."""
+    from finbreak.services.auth import derive_raw
+
+    return derive_raw(bytearray(_PW), service.load_params())
+
+
+def test_FIBR0496_derived_key_reaches_the_main_thread_as_the_buffer_it_wipes(
+    qtbot, monkeypatch
+):
+    """INV-3: the derived key crosses from the worker thread as the buffer
+    Argon2id was copied into, not as a ``bytes`` copy nothing can zero. The
+    object the main thread receives is the one ``derive_key`` returned."""
+    import finbreak.services.auth as auth_mod
+    from finbreak.ui._worker import DeriveWorker
+
+    made: list[bytearray] = []
+
+    def capture(password, salt, params):
+        made.append(derive_key(password, salt, params))
+        return made[-1]
+
+    monkeypatch.setattr(auth_mod, "derive_key", capture)
+    worker = DeriveWorker(bytearray(_PW), _params(b"\x07" * SALT_LEN))
+    with qtbot.waitSignal(worker.done, timeout=30000) as blocker:
+        worker.start()
+    worker.wait()
+    assert blocker.args is not None
+    (received,) = blocker.args
+    assert received is made[0], "the key crossed the thread as a copy"
+
+
+def test_FIBR0496_unlock_takes_and_wipes_the_buffer_it_is_handed(service, paths):
+    """``complete_unlock`` owns the derived buffer it is given: once the slot
+    has unwrapped, the KEK it was handed is zeroed, not left to the caller."""
+    service.first_run(bytearray(_PW), "ZAR")
+    service.lock()
+    kek = _derive(service)
+    assert service.complete_unlock(kek) is True
+    assert _zeroed(kek), "the KEK handed to complete_unlock survived the unlock"
+
+
+def test_FIBR0496_unlocking_again_wipes_the_key_and_closes_the_connection(service):
+    """A second unlock while already unlocked must not leave the first
+    session's data key unwiped (INV-3) or its connection open."""
+    service.first_run(bytearray(_PW), "ZAR")
+    first_key = service._key
+    first_conn = service.vault.connection
+    assert first_key is not None and not _zeroed(first_key)
+
+    assert service.unlock(bytearray(_PW)) is True
+
+    assert _zeroed(first_key), "the replaced data key was not wiped"
+    with pytest.raises(Exception, match="closed"):
+        first_conn.execute("SELECT 1")
+    assert service.vault.connection.execute("SELECT 1").fetchone() == (1,)
+
+
+def test_FIBR0496_verify_password_wipes_it_when_the_params_do_not_load(
+    service, monkeypatch
+):
+    """``unlock`` wipes the password when the KDF record will not load;
+    ``verify_password`` must too, or the password outlives the refusal."""
+    service.first_run(bytearray(_PW), "ZAR")
+
+    def unreadable():
+        raise KdfPolicyError("damaged")
+
+    monkeypatch.setattr(service, "load_params", unreadable)
+    password = bytearray(_PW)
+    with pytest.raises(KdfPolicyError):
+        service.verify_password(password)
+    assert _zeroed(password), "the password survived a refused params load"
+
+
+def test_FIBR0496_unsupported_cipher_level_is_refused_before_the_resume_step(
+    service, paths, monkeypatch
+):
+    """A migration-pending sidecar whose recorded cipher level is not one this
+    build accepts is refused as a damaged record BEFORE the resume ladder runs,
+    so an edited level cannot steer what the ladder decides or writes."""
+    import dataclasses
+
+    from finbreak.crypto import read_sidecar_v2, write_sidecar_v2
+    from finbreak.services import vault_migration
+
+    service.first_run(bytearray(_PW), "ZAR")
+    service.lock()
+    sidecar_path = paths[1]
+    sidecar = read_sidecar_v2(sidecar_path)
+    write_sidecar_v2(
+        sidecar_path,
+        dataclasses.replace(sidecar, migration_pending=True, cipher_compatibility=99),
+    )
+    resumed: list[object] = []
+    monkeypatch.setattr(vault_migration, "resume", lambda *args: resumed.append(args))
+
+    with pytest.raises(VaultStateError, match="cipher-compatibility"):
+        service.unlock(bytearray(_PW))
+    assert resumed == [], "the resume ladder ran on an unvalidated cipher level"

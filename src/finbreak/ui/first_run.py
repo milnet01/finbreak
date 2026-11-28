@@ -238,8 +238,8 @@ class FirstRunDialog(QDialog):
         self._worker = worker
         worker.start()
 
-    @Slot(bytes)
-    def _on_derived(self, raw: bytes) -> None:
+    @Slot(object)
+    def _on_derived(self, raw: bytearray) -> None:
         settle(self._worker)
         self._worker = None
         self._set_busy(False)  # every worker-clearing path re-enables Cancel (D2)
@@ -248,6 +248,7 @@ class FirstRunDialog(QDialog):
         self._pending_params = None  # consumed — don't leave stale state on a retry
         self._pending_currency = ""
         if params is None:  # _on_submit always sets it before start — defensive
+            raw[:] = bytes(len(raw))  # nothing takes the key over: wipe it
             return
         try:
             code = self._service.complete_first_run(raw, params, currency)

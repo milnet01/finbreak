@@ -20,7 +20,7 @@ import logging
 import os
 import stat
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -114,11 +114,14 @@ def signature_for(header: list[str]) -> str:
 @dataclass
 class ImportPreview:
     """The no-write analysis of a file under a mapping: the parsed drafts, the
-    per-row errors, the derived dedup counts, and the default coverage span."""
+    per-row errors, the derived dedup counts, and the default coverage span.
+
+    The drafts and errors are statement content, so they stay out of the repr,
+    as ``BatchFile``'s do (FIBR-0483)."""
 
     account_id: int
-    drafts: list[TransactionDraft]
-    errors: list[RowError]
+    drafts: list[TransactionDraft] = field(repr=False)
+    errors: list[RowError] = field(repr=False)
     new_count: int
     duplicate_count: int
     period_start: str | None
@@ -139,10 +142,11 @@ class ImportPreview:
 class ImportSource:
     """A picked file read once (FIBR-0088): its bytes, and the SHA-256 of
     exactly those bytes. The caller parses ``data``, so the bytes hashed are the
-    bytes imported."""
+    bytes imported. Neither is in the repr: the file is statement content, and
+    no fingerprint may reach the log (FIBR-0088 INV-10)."""
 
-    data: bytes
-    sha256: str
+    data: bytes = field(repr=False)
+    sha256: str = field(repr=False)
 
 
 @dataclass

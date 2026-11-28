@@ -547,7 +547,7 @@ def test_the_recovery_route_still_refuses_its_own_damaged_slot(
     # Control: the same KEK unlocks the intact slot, so the refusal below is
     # the damage and not a KEK that never worked.
     control = AuthService(vault_path, sidecar_path)
-    assert control.complete_recovery_unlock(bytes(kek)) is True, (
+    assert control.complete_recovery_unlock(bytearray(kek)) is True, (
         "precondition: the recovery KEK must unlock the intact sidecar, or the "
         "refusal below proves nothing about the damaged slot."
     )
@@ -558,7 +558,7 @@ def test_the_recovery_route_still_refuses_its_own_damaged_slot(
     sidecar_path.write_text(json.dumps(damaged), encoding="utf-8")
 
     with pytest.raises(KdfPolicyError):
-        AuthService(vault_path, sidecar_path).complete_recovery_unlock(bytes(kek))
+        AuthService(vault_path, sidecar_path).complete_recovery_unlock(bytearray(kek))
 
 
 # --------------------------------------------------------------------------- #

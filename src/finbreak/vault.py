@@ -305,6 +305,8 @@ class Vault:
         except Exception:
             conn.close()
             raise
+        # Close a connection this replaces rather than dropping it open.
+        self.close()
         self._conn = conn
         if not migrate:
             return  # a question, not a use — see `migrate` above
@@ -348,8 +350,9 @@ class Vault:
             # Apply the cipher_compatibility level right after PRAGMA key and
             # BEFORE cipher_use_hmac — a lower level resets the per-page HMAC off,
             # so setting it first then forcing HMAC ON means HMAC can never be
-            # left disabled. A recorded level (FIBR-0014 INV-13) is an int the
-            # caller has already allowlist-validated, never user text; with none
+            # left disabled. A recorded level (FIBR-0014 INV-13) is an int, never
+            # user text, and is NOT validated here: a caller that read it from a
+            # file checks it against SQLCIPHER_COMPAT_ACCEPTED first. With none
             # recorded it is LIVE_VAULT_CIPHER_COMPAT, never the library default
             # (FIBR-0019 INV-14). Every create and open comes through here.
             level = LIVE_VAULT_CIPHER_COMPAT if cipher_compat is None else cipher_compat

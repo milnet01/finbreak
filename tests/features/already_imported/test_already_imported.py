@@ -622,3 +622,67 @@ def test_INV14_format_is_sniffed_from_the_held_bytes(qtbot, service, tmp_path) -
 
     assert widget._ofx_statements, "the held bytes were not routed as OFX"
     assert widget._stack.currentIndex() == _STEP_PREVIEW, widget._error.text()
+
+
+def test_FIBR0496_file_and_preview_stay_out_of_the_printed_form():
+    """INV-10: a repr reaches log lines, assertion diffs and debuggers. The
+    file read once and its SHA-256, and the preview's drafts, must not appear
+    there — ``BatchFile`` already keeps the same data out of its own."""
+    from finbreak.errors import UserMessage
+    from finbreak.importers.base import RowError
+    from finbreak.models import TransactionDraft
+    from finbreak.services.import_ import ImportPreview, ImportSource
+
+    source = ImportSource(b"Date,Amount\nsrc-FIBR0496", "sha-FIBR0496")
+    preview = ImportPreview(
+        1,
+        [TransactionDraft(1, "2026-06-01", -1000, "draft-FIBR0496")],
+        [RowError(2, UserMessage("bad cell {cell}", cell="cell-FIBR0496"))],
+        1,
+        0,
+        None,
+        None,
+    )
+    printed = repr(source) + repr(preview)
+    for marker in ("src-FIBR0496", "sha-FIBR0496", "draft-FIBR0496", "cell-FIBR0496"):
+        assert marker not in printed, f"{marker} is in a printed form"
+
+
+def test_FIBR0496_a_lock_drops_the_file_an_open_question_holds(
+    qtbot, service, tmp_path
+) -> None:
+    """The already-imported question's Import again callback holds the file's
+    bytes. A lock while it is open must let them go, and a later click on the
+    torn-down question must load nothing."""
+    acct = _acct(service)
+    path = _write(tmp_path, "a.csv", _csv_bytes(_ROWS))
+    _wizard_import(qtbot, service, acct, path)
+    widget = _wizard(qtbot, service, acct)
+    _pick(qtbot, widget, path)
+    box = _question(widget)
+    assert box is not None, "precondition: the question is open"
+
+    widget.clear_rows()
+
+    assert _question(widget) is None, "the question outlived the lock"
+    box.accepted.emit()  # nothing may still answer an Import again
+    assert widget._preview is None
+    assert widget._stack.currentIndex() == _STEP_PICK
+
+
+def test_FIBR0496_a_second_lock_wipe_finds_nothing_left_to_drop(
+    qtbot, service, tmp_path
+) -> None:
+    """Two locks can reach the same wizard before its deferred delete; the
+    second wipe must pass quietly over the question the first one closed."""
+    acct = _acct(service)
+    path = _write(tmp_path, "a.csv", _csv_bytes(_ROWS))
+    _wizard_import(qtbot, service, acct, path)
+    widget = _wizard(qtbot, service, acct)
+    _pick(qtbot, widget, path)
+    assert _question(widget) is not None, "precondition: the question is open"
+
+    widget.clear_rows()
+    widget.clear_rows()
+
+    assert _question(widget) is None

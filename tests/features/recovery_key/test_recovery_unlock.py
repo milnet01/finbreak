@@ -822,7 +822,7 @@ def test_FIBR0423_offer_names_the_date_and_the_loss(
     monkeypatch.setattr(unlock_mod.QMessageBox, "question", answer_no)
 
     dialog = _dialog(qtbot, service)
-    dialog._on_derived(b"derived")
+    dialog._on_derived(bytearray(b"derived"))
 
     assert len(asked) == 1, f"precondition: the offer is made once; asked {asked}"
     text = asked[0]

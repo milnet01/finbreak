@@ -283,7 +283,7 @@ def test_INV6_success_resets_the_counter(
     unlocked: list[int] = []
     dialog.unlocked.connect(lambda: unlocked.append(1))
 
-    dialog._on_derived(b"\x00" * 32)
+    dialog._on_derived(bytearray(32))
 
     assert unlocked == [1], "unlocked emitted on success"
     assert UnlockThrottle().load().fail_count == 0, "a correct password clears it"

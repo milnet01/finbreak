@@ -1,9 +1,10 @@
 """Off-GUI-thread work (design.md "Concurrency").
 
 ``DeriveWorker`` runs Argon2id derivation: it only *computes* the raw key from
-the password + KDF params and hands the 32 bytes back via a signal; the main
-thread copies them into its own zeroable buffer (FIBR-0004 thread model), so
-the UI never freezes on the derivation and every wipe stays on the owning
+the password + KDF params and hands the key's ``bytearray`` back via a signal.
+The signal carries the object itself, not a copy, and the main thread takes it
+over and wipes it (FIBR-0004 thread model), so the UI never freezes on the
+derivation, no unwipeable copy is made, and every wipe stays on the owning
 thread.
 
 ``start_job`` runs any other slow call that needs no vault access, such as
@@ -56,7 +57,9 @@ def settle_detached_workers(timeout_ms: int) -> bool:
 
 
 class DeriveWorker(QThread):
-    done = Signal(bytes)
+    # object, not bytes: a bytes signal would copy the key into an immutable
+    # object nothing can wipe (security-model INV-3).
+    done = Signal(object)
     failed = Signal(object)
 
     def __init__(

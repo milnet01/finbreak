@@ -292,22 +292,34 @@ def _statement(tmp_path: Path, name: str) -> str:
     return str(tmp_path / name)
 
 
-@pytest.mark.parametrize("batch", [False, True], ids=["one-file", "batch-review"])
-def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, batch):
+@pytest.mark.parametrize(
+    "step", ["map", "preview", "batch-review"], ids=["one-file", "preview", "batch"]
+)
+def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, step):
     """The wizard is the live widget while it is open, so `_clear_live` hands it
     to the same wipe. Its parsed statement — and, for a batch, the review
-    step's file list — must go too."""
+    step's file list — must go too.
+
+    The preview case is the one FIBR-0496 found open: the drafts, and the date
+    samples read from a column the user picked, outlived the lock."""
     window = _unlocked(qtbot, service)
     window._open_import()
     wizard = window._live
     assert isinstance(wizard, ImportWizardWidget)
-    if batch:
+    if step == "batch-review":
         # A saved layout lets both files through to the review step unasked.
         ImportService(service.vault).save_profile("layout", _HEADER, _MAPPING)
         wizard._select_files(
             [_statement(tmp_path, "a.csv"), _statement(tmp_path, "b.csv")]
         )
         qtbot.waitUntil(lambda: len(wizard._batch_review._files) == 2, timeout=5000)
+    elif step == "preview":
+        # A saved layout takes one file straight to the preview step.
+        ImportService(service.vault).save_profile("layout", _HEADER, _MAPPING)
+        wizard._select_file(_statement(tmp_path, "a.csv"))
+        assert wizard._preview is not None, "precondition: on the preview step"
+        # The user tried Details as the date column, which caches its cells.
+        assert any(MARK in cell for cell in wizard._date_samples("Details"))
     else:
         wizard._select_file(_statement(tmp_path, "a.csv"))
     before = _survivors(wizard)

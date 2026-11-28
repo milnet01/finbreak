@@ -96,7 +96,7 @@ def test_the_recovery_route_reports_a_broken_pairing_too(
     _break_the_pairing(tmp_path, paths)
 
     with pytest.raises(VaultStateError):
-        service.complete_recovery_unlock(bytes(kek))
+        service.complete_recovery_unlock(bytearray(kek))
 
 
 def test_the_unlock_dialog_names_the_broken_pairing(

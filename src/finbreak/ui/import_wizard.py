@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+import shiboken6
 from PySide6.QtCore import QDate, QSignalBlocker, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
@@ -168,6 +169,9 @@ class ImportWizardWidget(QWidget):
         # The SHA-256 of the picked file's bytes, recorded at commit so a later
         # pick of the same file is recognised (FIBR-0088). None until a read.
         self._source_sha256: str | None = None
+        # The open already-imported question: its Import again callback holds
+        # the file's bytes, so a lock must find it (clear_rows).
+        self._import_again_box: QMessageBox | None = None
         # True while the picked file went through the MAP STEP — the CSV path and
         # a generic (non-SB) PDF, which is extracted to a CSV-text table and
         # mapped exactly like one. Only those two can be told to "go back and
@@ -651,6 +655,7 @@ class ImportWizardWidget(QWidget):
         box.setDefaultButton(cancel)
         box.setEscapeButton(cancel)
         box.rejected.connect(self._forget_source)
+        self._import_again_box = box
         show_modal(box, lambda: self._on_import_again(path, data, statements))
 
     def _on_import_again(
@@ -1831,11 +1836,22 @@ class ImportWizardWidget(QWidget):
 
     def clear_rows(self) -> None:
         """Drop the parsed statement at LOCK time (FIBR-0322): the raw text, the
-        parsed OFX statements, the decrypted PDF table cells, the batch and every
+        parsed OFX statements, the decrypted PDF table cells, the preview's
+        drafts, the date samples, the account hint, the batch and every
         password held for it. The shell's item-model clear reaches none of
         them. The password held for "remember" goes too, unsaved."""
         self._text = None
         self._date_sample_text = None
+        self._date_sample_cache = {}
+        self._preview = None
+        self._pending_hint = None
+        self._header = []
+        self._source_path = ""
+        self._source_sha256 = None
+        box, self._import_again_box = self._import_again_box, None
+        if box is not None and shiboken6.isValid(box) and box.isVisible():
+            box.accepted.disconnect()  # drops the callback holding the file
+            box.reject()
         self._ofx_statements = []
         self._pdf_candidates = []
         # A read still running delivers nothing to a locked wizard: the tables

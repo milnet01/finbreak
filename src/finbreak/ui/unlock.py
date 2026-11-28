@@ -420,8 +420,8 @@ class UnlockDialog(QDialog):
         self._worker = worker
         worker.start()
 
-    @Slot(bytes)
-    def _on_recovery_derived(self, raw: bytes) -> None:
+    @Slot(object)
+    def _on_recovery_derived(self, raw: bytearray) -> None:
         settle(self._worker)
         self._worker = None
         self._set_busy(False)
@@ -456,8 +456,8 @@ class UnlockDialog(QDialog):
         else:
             self._show_failure(recovery=True)
 
-    @Slot(bytes)
-    def _on_derived(self, raw: bytes) -> None:
+    @Slot(object)
+    def _on_derived(self, raw: bytearray) -> None:
         settle(self._worker)
         self._worker = None
         self._set_busy(False)
