@@ -129,3 +129,7 @@ screenshot*.png
 # Grows in any project that dispatches agents; the figures that mattered are
 # quoted in docs/reviews/<gate-id>.md.
 docs/reviews/agent-costs.jsonl
+
+# Full-codebase review reports (user 2026-11-28): kept off GitHub; the
+# roadmap carries the findings until their fixes land.
+docs/reviews/full-review-*/
