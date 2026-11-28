@@ -1580,7 +1580,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
 49. Session 49: FIBR-0542 — tab refreshes and Home (measure first)
 50. Session 50: FIBR-0543 — unlock, backup and update (measure first)
 
-- 📋 [FIBR-0493] **Harden how update notes and account names are displayed.**
+- ✅ [FIBR-0493] **Harden how update notes and account names are displayed.**
   Review type: Codebase
   - src/finbreak/ui/update_dialog.py:71 — harden how release notes
     are displayed (HIGH) — render the notes so they load no
@@ -1595,6 +1595,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     Qt.AutoText in QMessageBox/QLabel — set PlainText.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-04, lane-07, lane-12).
+  Shipped 2026-11-28 in 214cc03. Release notes: images stripped
+  before layout, HTML off (strace: the old dialog opened a linked
+  file, the new one opens nothing). PowerShell quoting doubles all
+  five quote characters (live wintest test red, then green). Account
+  names show as text in the confirms, error labels and wizard box.
   **Layman:** Tightens how the app shows release notes and names it did not write itself, so they are always shown as plain text.
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
