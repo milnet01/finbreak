@@ -1717,7 +1717,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 🚧 [FIBR-0498] **Main window: connect worker signals to bound methods and fix quit and lock state.**
+- ✅ [FIBR-0498] **Main window: connect worker signals to bound methods and fix quit and lock state.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py:2008 — DownloadWorker signals go
     to lambdas; filed HIGH, calibrated LOW (did not reproduce on
@@ -1737,6 +1737,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-10); review-readability/message1.md (13-F09) and
   message2.md § 3.
+  Shipped 2026-11-28 in 78f3a2c. Quit mid-derivation is a no-op
+  (INV-2f); _lock clears the owed D5 offer; Recurring sets its status
+  line; download signals use bound methods. The HIGH's premise was
+  refuted by a probe: on PySide6 6.11.1 a lambda slot is queued to the
+  GUI thread. _worker.py's docstring and list comment corrected.
   **Layman:** Makes the update download, quitting and locking behave correctly in a few rare timing cases.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -2939,7 +2944,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: review-fix.
   Source: review-code-2026-11-23 (FIBR-0087 sweep).
 
-- 🚧 [FIBR-0491] **Reset layout can stop early when a temporary file cannot be created.**
+- ✅ [FIBR-0491] **Reset layout can stop early when a temporary file cannot be created.**
   Found by review-code 2026-11-23 (lane 10). ui/main_window.py
   `_center_kwin` says any failure leaves the window where it is, but its
   `tempfile.NamedTemporaryFile` call sits inside a try/finally with no
@@ -2950,6 +2955,8 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   lane 09): _center_kwin lets an OSError from its write escape.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message2.md § 3.
+  Shipped 2026-11-28 in 78f3a2c (with FIBR-0498): _center_kwin catches
+  the OSError, so Reset layout finishes.
   **Layman:** On KDE, if finbreak cannot write a small temporary file, the Reset layout command can fail partway instead of finishing.
   Kind: review-fix.
   Source: review-code-2026-11-23 (FIBR-0087 sweep).
