@@ -1786,7 +1786,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0500] **Update download, install and log file: error handling.**
+- ✅ [FIBR-0500] **Update download, install and log file: error handling.**
   Review type: Codebase
   - src/finbreak/services/update_installer.py:426 — log.write before
     the spawn is unguarded, and main_window.py:2064-2066 catches only
@@ -1805,6 +1805,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     adds a second handler — compare resolved paths.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-04); review-readability/message1.md (08-F01, 08-F02).
+  Shipped 2026-11-28 in 20aa7e1. All five fixed. The _get_json half of
+  the deadline finding was already correct; only download() started
+  late. Header trickle stays bounded by the socket timeout alone (no
+  socket before urlopen returns; INV-12 bans socket), as the comment now
+  says.
   **Layman:** Makes the optional updater report disk and network problems correctly instead of failing with a confusing error.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
