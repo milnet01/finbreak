@@ -1690,7 +1690,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 🚧 [FIBR-0497] **Harden how secrets are shown, copied and exported.**
+- ✅ [FIBR-0497] **Harden how secrets are shown, copied and exported.**
   Review type: Codebase
   - src/finbreak/ui/_clipboard.py:39 — text is written before the
     timeout is read, so a failed read arms no clear — read the
@@ -1709,6 +1709,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     raw cell — mask it.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-05, lane-09, lane-11); review-readability/message2.md § 3.
+  Shipped 2026-11-28 in 1ddbccb. All six fixed, each with a test seen
+  red then green. The in-session password throttle also covers the
+  Set-hint check (main_window), which had the same gap. The user chose
+  masking PDF descriptions over rewording T10.
   **Layman:** Tightens the recovery-code box, the clipboard wipe and the PDF report so private numbers are hidden or cleared as promised.
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
