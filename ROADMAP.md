@@ -1604,7 +1604,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0494] **Harden resource limits when reading imported files.**
+- ✅ [FIBR-0494] **Harden resource limits when reading imported files.**
   Review type: Codebase
   - src/finbreak/importers/pdf_importer.py:364 — decode budget
     charges some stream filters at encoded size (HIGH) — charge the
@@ -1625,6 +1625,15 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     regular file first.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-05, lane-06).
+  Shipped in ac4e904 (2026-11-28). All six findings fixed, each test seen
+  red then green, each part of the fix mutation-checked: LZW/RunLength
+  decoded and charged at decoded size; ASCII filters decoded as qpdf and
+  pdfminer do, undecodable chains and image-then-filter refused; per-page
+  (100 000) and per-document (2 000 000) text caps, pages released after
+  reading; CSV row cap 100 000; batch drops text once parsed and caps
+  held text at 256 MiB; non-regular files refused without blocking.
+  Left for later: security-model.md T5 row still calls the PDF
+  decompressed-size vector "not bounded", stale since FIBR-0405.
   **Layman:** Makes sure every limit the app sets on how much of a statement file it will read is actually enforced.
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
@@ -2247,6 +2256,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-03, lane-04, lane-08); review-readability/message1.md
   (07-F02).
+  Also (found by the FIBR-0494 sweep, 2026-11-28): docs/security-model.md
+  T5 row still says the PDF decompressed-size vector is "assessed +
+  accepted, not bounded". FIBR-0405 and FIBR-0494 bound it; only qpdf's
+  own decoding during pikepdf.open stays the residual (INV-5b).
   **Layman:** Brings design documents and code comments back in line with what the code now does.
   Kind: doc-fix.
   Source: full-review-2026-11-28 (review-code).
