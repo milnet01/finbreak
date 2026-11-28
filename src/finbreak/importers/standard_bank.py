@@ -166,6 +166,12 @@ _MISPARSE = UserMessage(
 # D8: how far outside the printed period a Family A row may be dated. A chosen
 # slack, not a measurement (FIBR-0424).
 _YEAR_SLACK = timedelta(days=31)
+# Letters of text whose pages stay cached after this reader, so the generic
+# table reader that follows on a non-Standard-Bank PDF reuses their layout:
+# releasing each page made a 20-page read 1.6 s -> 2.8 s (measured 2026-11-28).
+# Past this many, each page is released once read, so a file heavy with text
+# cannot hold every page's objects at once (FIBR-0494).
+_CACHE_PAGES_UP_TO = 200_000
 _UNPLACED_YEAR = UserMessage(
     QT_TRANSLATE_NOOP(
         "Refusal",
@@ -1336,9 +1342,19 @@ class StandardBankImporter:
     def parse_document(self, pdf: PDF, exponent: int) -> ParseResult | None:
         """``parse`` on an already-opened PDF, so a caller that falls back to the
         generic reader on ``None`` hands it the same document (FIBR-0470)."""
-        pages = read_untrusted(
-            lambda: [(page.extract_text() or "").splitlines() for page in pdf.pages]
-        )
+
+        def read_lines() -> list[list[str]]:
+            lines = []
+            cached = 0
+            for page in pdf.pages:
+                text = page.extract_text() or ""
+                lines.append(text.splitlines())
+                cached += len(text)
+                if cached > _CACHE_PAGES_UP_TO:
+                    page.close()
+            return lines
+
+        pages = read_untrusted(read_lines)
         full_text = "\n".join("\n".join(p) for p in pages)
 
         family = detect_standard_bank(full_text)

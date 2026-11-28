@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
+import stat
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
@@ -48,8 +50,24 @@ _SIGNATURE_DELIMITER = "\x1f"  # unit separator — cannot occur in a CSV header
 # — refused BEFORE the bytes are read into memory (read_file_bytes). Shared by
 # OFX and PDF, both byte-read imports. Orders of magnitude above any real
 # personal statement (KB–low-MB); one-line-tunable. The per-format count caps
-# (_MAX_OFX_TRANSACTIONS, _MAX_PDF_ROWS) live on their importers.
+# (_MAX_OFX_TRANSACTIONS, _MAX_PDF_ROWS, _MAX_CSV_ROWS) live on their importers.
 _MAX_IMPORT_BYTES = 16 * 1024 * 1024  # 16 MiB
+
+
+def _open_regular_file(path: str, flags: int) -> int:
+    """An ``open()`` opener that never waits and opens only a regular file.
+    ``O_NONBLOCK`` (absent on Windows, which has no named pipes on disk) makes
+    opening a FIFO return at once; the check is on the descriptor, so the file
+    cannot be swapped between the check and the read."""
+    descriptor = os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError("not a regular file")
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
 
 # Every strptime directive that reads a YEAR from the input (FIBR-0273).
 # %y is the 2-digit year, %G the ISO-8601 week-based year, and %x/%c the
@@ -240,13 +258,17 @@ class ImportService:
         convention). Shared by the text (CSV) and bytes (OFX/PDF) read paths so the
         cap + error mapping have one definition.
 
-        Reads ``cap + 1`` bytes rather than trusting ``stat().st_size``: a symlink
-        to an endless source (``/dev/zero``) reports size 0 and a file that grows
-        between the stat and the read would both slip an unbounded read past a
-        stat-only cap — the bounded read caps memory regardless. (indie-review
-        H-F/H-G, hardened after the loop-2 review)"""
+        Reads ``cap + 1`` bytes rather than trusting ``stat().st_size``: a file
+        that grows between the stat and the read would slip an unbounded read
+        past a stat-only cap — the bounded read caps memory regardless.
+        (indie-review H-F/H-G, hardened after the loop-2 review)
+
+        Anything but a regular file is refused before it is read: a device such
+        as ``/dev/zero``, and a named pipe, which would block ``open()`` on the
+        GUI thread until something wrote to it. So the file is opened without
+        waiting and checked on its descriptor (FIBR-0494)."""
         try:
-            with open(path, "rb") as handle:
+            with open(path, "rb", opener=_open_regular_file) as handle:
                 data = handle.read(_MAX_IMPORT_BYTES + 1)
         except OSError as exc:
             raise ValueError(

@@ -2280,6 +2280,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>le fichier n&apos;a pas de ligne d&apos;en-tête</translation>
     </message>
     <message>
+        <source>this file has too many rows to import</source>
+        <translation>ce fichier a trop de lignes pour être importé</translation>
+    </message>
+    <message>
         <source>row has fewer columns than the header</source>
         <translation>la ligne a moins de colonnes que l&apos;en-tête</translation>
     </message>
@@ -2354,6 +2358,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
     <message>
         <source>couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export</source>
         <translation>impossible de lire ce PDF — essayez l&apos;export CSV ou OFX de votre banque</translation>
+    </message>
+    <message>
+        <source>this PDF holds far more text than a bank statement — try your bank&apos;s CSV or OFX export</source>
+        <translation>ce PDF contient bien plus de texte qu&apos;un relevé bancaire — essayez l&apos;export CSV ou OFX de votre banque</translation>
     </message>
     <message>
         <source>this statement didn&apos;t parse cleanly — try your bank&apos;s CSV or OFX export</source>

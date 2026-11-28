@@ -2280,6 +2280,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>el archivo no tiene fila de encabezado</translation>
     </message>
     <message>
+        <source>this file has too many rows to import</source>
+        <translation>este archivo tiene demasiadas filas para importarlo</translation>
+    </message>
+    <message>
         <source>row has fewer columns than the header</source>
         <translation>la fila tiene menos columnas que el encabezado</translation>
     </message>
@@ -2354,6 +2358,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
     <message>
         <source>couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export</source>
         <translation>no se pudo leer este PDF — prueba con la exportación CSV u OFX de tu banco</translation>
+    </message>
+    <message>
+        <source>this PDF holds far more text than a bank statement — try your bank&apos;s CSV or OFX export</source>
+        <translation>este PDF contiene mucho más texto que un extracto bancario — prueba con la exportación CSV u OFX de tu banco</translation>
     </message>
     <message>
         <source>this statement didn&apos;t parse cleanly — try your bank&apos;s CSV or OFX export</source>

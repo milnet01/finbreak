@@ -55,9 +55,10 @@ same reason: that spec's INV-4 is a different invariant from this one's.
   `already_imported` once either half stops holding. Source: FIBR-0085 § 5
   INV-10 / § 4.3 REVIEW.
 - **INV-11**: The batch refuses more than 200 **selected files** before reading
-  anything, and stops the scan once 200,000 drafts are held. Neither cap
-  raises: the refused or unscanned records are `not_attempted` and say which
-  cap stopped them. Source: FIBR-0085 § 5 INV-11.
+  anything, and stops the scan once 200,000 drafts, or 256 MiB of waiting text
+  and decrypted PDFs, are held. No cap raises: the refused or unscanned records
+  are `not_attempted` and say a cap stopped them. A parsed record lets go of
+  its text (FIBR-0494). Source: FIBR-0085 § 5 INV-11.
 - **INV-12**: No real statement data enters the repository with this work —
   every fixture under this directory is synthetic. Enforced by the corpus-number
   guard, not here — see *Out of scope*. Source: FIBR-0085 § 5 INV-12.

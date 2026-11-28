@@ -173,7 +173,8 @@ SCAN   refuse the batch before reading anything, if
            len(selected_files) > _MAX_BATCH_FILES                  (INV-11)
        every record starts `waiting`; the table is already on screen (§6)
        for each file, in path order:
-         if drafts held so far >= _MAX_BATCH_DRAFTS                (INV-11)
+         if drafts held so far >= _MAX_BATCH_DRAFTS, or text and
+            decrypted PDFs held >= _MAX_BATCH_HELD_BYTES           (INV-11)
              -> this and every later record become `not_attempted`; stop
          classify by extension/sniff  (importers/sniff.py: looks_like_ofx /
                                        looks_like_pdf — §4.1)
@@ -205,8 +206,8 @@ ASK    passwords and mappings ONLY (§3 decision 5), one file at a time:
          needs_mapping  -> the existing _STEP_MAP page for that file
        an answered file re-enters SCAN at the step that stopped it — a
        password resumes at decrypt, a mapping at CsvImporter().parse — and
-       runs the rest of the ladder, INCLUDING the draft-cap check;
-       tripping the cap here makes ONLY that record `not_attempted`
+       runs the rest of the ladder, INCLUDING the memory-cap checks;
+       tripping a cap here makes ONLY that record `not_attempted`
        (cap wording), and ASK carries on to the next question
        a declined or exhausted file becomes `skipped`
 
@@ -504,9 +505,9 @@ restated here.
   form is the shortest rule that avoids them.
 
 - **INV-11** — The batch refuses more than 200 **selected files** before
-  reading anything, and stops the scan once 200,000 drafts are held. Neither
-  cap raises: the refused or unscanned records are `not_attempted` and say
-  which cap stopped them.
+  reading anything, and stops the scan once 200,000 drafts, or 256 MiB of
+  waiting text and decrypted PDFs, are held (§10). No cap raises: the refused
+  or unscanned records are `not_attempted` and say a cap stopped them.
   *Test:* `tests/features/batch_import/test_batch_import.py::test_INV11_batch_caps`
   — 201 synthetic paths are refused before any file is read; a scan crossing
   the draft cap stops with the records scanned so far marked and the rest

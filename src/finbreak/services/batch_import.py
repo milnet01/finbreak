@@ -55,12 +55,15 @@ from finbreak.services.import_ import ImportPreview, ImportResult, ImportService
 from finbreak.services.transactions import read_minor_unit_exponent
 from finbreak.vault import Vault
 
-# Both caps refuse rather than raise (INV-11). The file cap counts SELECTED
+# Every cap refuses rather than raises (INV-11). The file cap counts SELECTED
 # FILES — not the statements a multi-statement OFX fans out into — because that
 # is the number the user chose. The draft cap bounds what is held in memory at
-# once: every scanned file keeps its drafts until the run ends (§ 10).
+# once: every scanned file keeps its drafts until the run ends (§ 10). The held
+# cap bounds the rest: the text of each file still waiting for a mapping and
+# each decrypted PDF waiting to be read, which hold no drafts (FIBR-0494).
 _MAX_BATCH_FILES = 200
 _MAX_BATCH_DRAFTS = 200_000
+_MAX_BATCH_HELD_BYTES = 256 * 1024 * 1024
 
 # The two `not_attempted` wordings (§ 4.8). One outcome reached from two passes
 # means two different things to the user, and "the batch was cancelled" is
@@ -371,6 +374,21 @@ class BatchImportService:
         fanned-out OFX statement's drafts individually (§ 4.2)."""
         return sum(len(r.parsed.drafts) for r in files if r.parsed is not None)
 
+    @staticmethod
+    def held_bytes(files: Sequence[BatchFile]) -> int:
+        """Text and decrypted PDFs held by the batch so far — the held cap's
+        meter. A parsed record has let go of its text, so this counts the
+        files still waiting for a mapping or a worker read."""
+        return sum(len(r.source_text or "") + len(r.plaintext or b"") for r in files)
+
+    def at_cap(self, files: Sequence[BatchFile]) -> bool:
+        """Whether the batch holds as much as either memory cap allows, checked
+        at every door into the scan ladder (§ 4.3)."""
+        return (
+            self.draft_total(files) >= _MAX_BATCH_DRAFTS
+            or self.held_bytes(files) >= _MAX_BATCH_HELD_BYTES
+        )
+
     # -- SCAN -----------------------------------------------------------------
     def scan_step(self, files: list[BatchFile], index: int) -> int:
         """Scan ``files[index]`` and return the index to resume at — one
@@ -391,7 +409,7 @@ class BatchImportService:
         # than re-parsing a file and re-fanning-out an OFX.
         if record.outcome in _TERMINAL:
             return index + 1
-        if self.draft_total(files) >= _MAX_BATCH_DRAFTS:
+        if self.at_cap(files):
             self.stop_from(files, index, CAP_REACHED)
             return len(files)
         extras = self.scan(record)
@@ -404,7 +422,7 @@ class BatchImportService:
         Returns the ADDITIONAL records created by an OFX fan-out (empty for
         every other format, and for OFX after the first statement).
         """
-        with self._scan_net(record):
+        with self._scan_net(record), self._let_go_once_settled(record):
             if looks_like_ofx(record.path):
                 return self._scan_ofx(record)
             if looks_like_pdf(record.path):
@@ -412,6 +430,18 @@ class BatchImportService:
             else:
                 self._scan_csv(record)
         return []
+
+    @staticmethod
+    @contextmanager
+    def _let_go_once_settled(record: BatchFile) -> Iterator[None]:
+        """Drop ``record``'s text once it is no longer waiting for a mapping:
+        nothing reads it after the parse, and a failed file has no use for it
+        (FIBR-0494). The text is what ASK shows and parses on an answer."""
+        try:
+            yield
+        finally:
+            if record.outcome != "needs_mapping":
+                record.source_text = None
 
     @contextmanager
     def _scan_net(self, record: BatchFile) -> Iterator[None]:
@@ -508,7 +538,7 @@ class BatchImportService:
     ) -> None:
         """Finish ``record`` from its worker's result, or fail it from the
         exception the read raised, as an inline scan would have (FIBR-0468)."""
-        with self._scan_net(record):
+        with self._scan_net(record), self._let_go_once_settled(record):
             if isinstance(read, BaseException):
                 raise read
             self._settle_pdf(record, read)
@@ -650,7 +680,7 @@ class BatchImportService:
         ``None`` declines (the record becomes ``skipped``); otherwise the record
         re-enters SCAN at the step that stopped it — a password resumes at
         decrypt, a mapping at ``CsvImporter().parse`` — and runs the rest of the
-        ladder, **including the draft-cap check** (§ 4.3). ASK is a second door
+        ladder, **including the memory-cap checks** (§ 4.3). ASK is a second door
         into the ladder, and a cap enforced only on the scan step is one an
         unmapped batch walks past by one file per question answered.
 
@@ -661,7 +691,7 @@ class BatchImportService:
         """
         if record.outcome in _TERMINAL:
             return
-        if value is not None and self.draft_total(files) >= _MAX_BATCH_DRAFTS:
+        if value is not None and self.at_cap(files):
             record.outcome = "not_attempted"
             record.reason = CAP_REACHED
             return
@@ -677,10 +707,14 @@ class BatchImportService:
             record.outcome = "skipped"
             return
         if isinstance(value, ColumnMapping):
+            # Read before the scan, which lets go of the text once it parses.
+            header = (
+                None if record.source_text is None else read_header(record.source_text)
+            )
             record.mapping = value
             record.outcome = "waiting"
             self.scan(record)
-            self._retry_blocked_on_mapping(files, answered=record)
+            self._retry_blocked_on_mapping(files, answered=record, header=header)
             return
         record.pending_password = value
         if value not in self._run_passwords:
@@ -714,12 +748,16 @@ class BatchImportService:
         returns to ``needs_password`` and is asked about as before.
 
         Each re-scan is a door into the ladder like ``answer`` is, so it checks
-        the draft cap first (§ 4.3; audit 2026-09-27 row 21).
+        the memory caps first (§ 4.3; audit 2026-09-27 row 21).
         """
         self._rescan_blocked(files, answered, "needs_password")
 
     def _retry_blocked_on_mapping(
-        self, files: Sequence[BatchFile], *, answered: BatchFile
+        self,
+        files: Sequence[BatchFile],
+        *,
+        answered: BatchFile,
+        header: list[str] | None,
     ) -> None:
         """Re-run the ladder for every OTHER record still blocked on a mapping.
 
@@ -742,12 +780,11 @@ class BatchImportService:
         ``match_profile`` with its OWN header, and is asked about as before.
         Nothing is saved for a later batch unless the layout was named.
 
-        Each re-scan checks the draft cap first, as the password twin does.
+        Each re-scan checks the memory caps first, as the password twin does.
         """
-        if answered.source_text is None:
+        if header is None:
             self._rescan_blocked(files, answered, "needs_mapping")
             return
-        header = read_header(answered.source_text)
         for other in files:
             if (
                 other is not answered
@@ -775,7 +812,7 @@ class BatchImportService:
         The wizard calls this once per event-loop turn before it hands out the
         next question (§ 4.7), so a record a new password or profile unlocks
         settles without being asked about. Each re-scan is a door into the
-        ladder, so it checks the draft cap first (§ 4.3; audit row 21).
+        ladder, so it checks the memory caps first (§ 4.3; audit row 21).
         """
         for other in files:
             if not other.rescan:
@@ -783,7 +820,7 @@ class BatchImportService:
             other.rescan = False
             if other.outcome not in _BLOCKING:
                 return True  # settled some other way since it was queued
-            if self.draft_total(files) >= _MAX_BATCH_DRAFTS:
+            if self.at_cap(files):
                 other.outcome = "not_attempted"
                 other.reason = CAP_REACHED
                 return True

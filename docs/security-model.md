@@ -399,7 +399,10 @@ be checkable. Enforcement arrives in step with the code:
   on a cross-platform desktop app. **Narrowed by FIBR-0405 (2026-09-29):**
   before `pdfplumber` sees a file, every stream is measured with a capped
   decompressor and the file is refused once they would inflate past
-  `_MAX_DECODED_BYTES` (64 MiB) in total. What stays unbounded is the
+  `_MAX_DECODED_BYTES` (64 MiB) in total. **And by FIBR-0494
+  (2026-11-28):** every filter is charged at its decoded size, and a page or
+  document showing more text than a statement does is refused, since the
+  reader builds one object per letter. What stays unbounded is the
   decoding `pikepdf.open` itself performs while parsing (object and
   cross-reference streams). **Revisit if finbreak ever ingests PDFs from an
   untrusted channel** (a shared inbox, a sync folder, a server). That

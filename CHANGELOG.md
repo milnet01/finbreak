@@ -49,6 +49,12 @@ signaling per
 - **Account names in the Accounts screen's questions and the import wizard's
   "Already imported" question show exactly as typed** (FIBR-0493). A name
   containing text such as `<b>` was drawn as formatting.
+- **Every limit on how much of an imported file finbreak reads is now
+  enforced** (FIBR-0494). A small PDF built to expand hugely, or to show
+  millions of letters, is refused instead of using gigabytes of memory. A CSV
+  of more than 100,000 rows is refused, as the security model promised. A
+  batch import stops once its waiting files hold 256 MiB. Picking a named pipe
+  or a device no longer freezes the app.
 
 ## [1.1.0] - 2026-11-18
 

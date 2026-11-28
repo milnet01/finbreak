@@ -2273,6 +2273,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>该文件没有标题行</translation>
     </message>
     <message>
+        <source>this file has too many rows to import</source>
+        <translation>此文件行数过多，无法导入</translation>
+    </message>
+    <message>
         <source>row has fewer columns than the header</source>
         <translation>该行的列数少于标题行</translation>
     </message>
@@ -2347,6 +2351,10 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export</source>
         <translation>无法读取此 PDF——请尝试使用银行导出的 CSV 或 OFX 文件</translation>
+    </message>
+    <message>
+        <source>this PDF holds far more text than a bank statement — try your bank&apos;s CSV or OFX export</source>
+        <translation>此 PDF 包含的文字远超银行对账单——请尝试使用银行导出的 CSV 或 OFX 文件</translation>
     </message>
     <message>
         <source>this statement didn&apos;t parse cleanly — try your bank&apos;s CSV or OFX export</source>

@@ -357,6 +357,9 @@ def test_INV6_header_only_candidate_dropped(monkeypatch):
         def extract_tables(self) -> list[list[list[str | None]]]:
             return tables
 
+        def close(self) -> None:
+            return None
+
     class _Pdf:
         pages = [_Page()]
 
@@ -1547,3 +1550,319 @@ def test_FIBR0408_the_password_dialog_says_when_the_last_one_failed(qtbot, retry
         if "didn't work" in lbl.text() and not lbl.isHidden()
     ]
     assert bool(notes) is retry
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0494 — every stream is charged at what it decodes to, and a page may
+# not show more text than a statement does
+# --------------------------------------------------------------------------- #
+def _pdf_with_contents(streams: list[tuple[bytes, list[str]]]) -> bytes:
+    """One page whose content is ``streams``, each stored as given with its
+    filters, so the test controls exactly what the reader has to decode."""
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(612, 792))
+    parts = []
+    for data, filters in streams:
+        stream = pikepdf.Stream(pdf, data)
+        names = [pikepdf.Name(name) for name in filters]
+        stream.Filter = names[0] if len(names) == 1 else pikepdf.Array(names)
+        parts.append(pdf.make_indirect(stream))
+    pdf.pages[0].Contents = parts[0] if len(parts) == 1 else pikepdf.Array(parts)
+    out = io.BytesIO()
+    pdf.save(
+        out, compress_streams=False, stream_decode_level=pikepdf.StreamDecodeLevel.none
+    )
+    return out.getvalue()
+
+
+def _lzw_encode(data: bytes, early_change: int = 1) -> bytes:
+    """A plain PDF LZW encoder, for building test streams; qpdf is the oracle
+    that says whether it and the reader's decoder agree."""
+
+    def width(next_code: int) -> int:
+        size = next_code - 1 + early_change
+        return 9 if size < 512 else 10 if size < 1024 else 11 if size < 2048 else 12
+
+    table = {bytes([i]): i for i in range(256)}
+    next_code = 258
+    codes = [(256, 9)]
+    word = b""
+    for value in data:
+        grown = word + bytes([value])
+        if grown in table:
+            word = grown
+            continue
+        codes.append((table[word], width(next_code)))
+        table[grown] = next_code
+        next_code += 1
+        word = bytes([value])
+        if next_code >= 4094:
+            codes.append((256, width(next_code)))
+            table = {bytes([i]): i for i in range(256)}
+            next_code = 258
+    if word:
+        codes.append((table[word], width(next_code)))
+        next_code += 1
+    codes.append((257, width(next_code)))
+    bits = "".join(format(code, f"0{size}b") for code, size in codes)
+    bits += "0" * (-len(bits) % 8)
+    return int(bits, 2).to_bytes(len(bits) // 8, "big")
+
+
+def _rl_encode(data: bytes) -> bytes:
+    out = bytearray()
+    index = 0
+    while index < len(data):
+        run = 1
+        while (
+            index + run < len(data) and run < 128 and data[index + run] == data[index]
+        ):
+            run += 1
+        if run > 1:
+            out += bytes([257 - run, data[index]])
+        else:
+            out += bytes([0, data[index]])
+        index += run
+    return bytes(out + b"\x80")
+
+
+@pytest.mark.parametrize("early_change", [1, 0])
+def test_FIBR0494_the_lzw_decoder_agrees_with_qpdf(early_change):
+    """The decoded-size check now decodes LZW itself. Measured against qpdf,
+    which decodes the same stream while saving, on data long enough to reach
+    12-bit codes and a table reset."""
+    import random
+
+    from finbreak.importers.pdf_importer import _lzw_capped
+
+    rng = random.Random(494)
+    data = bytes(rng.choice(b"abcdefgh ") for _ in range(30_000))
+    pdf = pikepdf.new()
+    stream = pikepdf.Stream(pdf, _lzw_encode(data, early_change))
+    stream.Filter = pikepdf.Name.LZWDecode
+    stream.DecodeParms = pikepdf.Dictionary(EarlyChange=early_change)
+    assert stream.read_bytes() == data, "precondition: qpdf reads the test encoder"
+    assert _lzw_capped(stream.read_raw_bytes(), 10**9, early_change) == data
+
+
+def test_FIBR0494_the_run_length_decoder_agrees_with_qpdf():
+    from finbreak.importers.pdf_importer import _run_length_capped
+
+    data = b"aaaaabcd" * 300 + b"z" * 1000
+    pdf = pikepdf.new()
+    stream = pikepdf.Stream(pdf, _rl_encode(data))
+    stream.Filter = pikepdf.Name.RunLengthDecode
+    decoded = stream.read_bytes(decode_level=pikepdf.StreamDecodeLevel.specialized)
+    assert decoded == data, "precondition: qpdf reads the test encoder"
+    assert _run_length_capped(stream.read_raw_bytes(), 10**9) == data
+
+
+@pytest.mark.parametrize("encode", [_lzw_encode, _rl_encode], ids=["lzw", "runlength"])
+def test_FIBR0494_lzw_and_runlength_are_charged_what_they_decode_to(encode):
+    """Each LZW or RunLength stream passed a worst-case check against the
+    budget, then was charged at its ENCODED size, so many small streams
+    inflated far past it."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    name = "/LZWDecode" if encode is _lzw_encode else "/RunLengthDecode"
+    one = encode(b" " * (1024 * 1024))
+    bomb = _pdf_with_contents([(one, [name])] * 80)
+    assert len(bomb) < 2 * 1024 * 1024, "precondition: the file itself is small"
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(bomb)
+
+
+def test_FIBR0494_odd_ascii_hex_before_flate_is_measured():
+    """``bytes.fromhex`` refused an odd last digit, the check skipped the
+    stream, and qpdf, which pads it as the PDF spec says, inflated it."""
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    digits = zlib.compress(b" " * (80 * 1024 * 1024), 9).hex().encode()[:-1] + b">"
+    bomb = _pdf_with_contents([(digits, ["/ASCIIHexDecode", "/FlateDecode"])])
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(bomb)
+
+
+def test_FIBR0494_an_ordinary_odd_ascii_hex_stream_still_opens():
+    """The PDF spec reads an odd last hex digit as if a 0 followed it, and so
+    does every other reader; refusing it would refuse a file they all open."""
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    content = zlib.compress(b"q Q " * 64)
+    digits = content.hex().encode() + b"7>"
+    PdfImporter.decrypt_to_plaintext(
+        _pdf_with_contents([(digits, ["/ASCIIHexDecode", "/FlateDecode"])])
+    )
+
+
+def test_FIBR0494_a_stream_that_will_not_decode_before_flate_is_refused():
+    """A filter that fails part-way through a chain hides what the filters
+    after it would inflate, so the file is refused rather than charged at its
+    stored size. ``w`` is not an ASCII85 digit."""
+    import base64
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    packed = base64.a85encode(zlib.compress(b" " * (80 * 1024 * 1024), 9))
+    broken = packed[:100] + b"w" + packed[100:] + b"~>"
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(
+            _pdf_with_contents([(broken, ["/ASCII85Decode", "/FlateDecode"])])
+        )
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [["/DCTDecode", "/FlateDecode"], ["/CCITTFaxDecode"]],
+    ids=["image-then-flate", "ccitt-page-content"],
+)
+def test_FIBR0494_an_image_filter_cannot_hide_a_stream_pdfminer_decodes(filters):
+    """pdfminer passes DCT through and inflates the Flate after it, and it
+    decodes CCITT on page content; the check stopped at both."""
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    packed = zlib.compress(b" " * (80 * 1024 * 1024), 9)
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(_pdf_with_contents([(packed, filters)]))
+
+
+def test_FIBR0494_a_jpeg_image_still_opens():
+    """The image rule must not refuse an ordinary scanned-image statement."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(612, 792))
+    image = pikepdf.Stream(pdf, b"\xff\xd8 not really a jpeg \xff\xd9")
+    image.Type, image.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    image.Width = image.Height = 1
+    image.ColorSpace, image.BitsPerComponent = pikepdf.Name.DeviceGray, 8
+    image.Filter = pikepdf.Name.DCTDecode
+    pdf.pages[0].Resources = pikepdf.Dictionary(
+        XObject=pikepdf.Dictionary(Im0=pdf.make_indirect(image))
+    )
+    pdf.pages[0].Contents = pdf.make_indirect(pikepdf.Stream(pdf, b"q /Im0 Do Q"))
+    out = io.BytesIO()
+    pdf.save(out)
+    PdfImporter.decrypt_to_plaintext(out.getvalue())
+
+
+def _text_pdf(pages: list[bytes], form: bytes | None = None) -> bytes:
+    """Pages of ``pages`` content, each able to draw ``form`` as ``/Fm0``."""
+    pdf = pikepdf.new()
+    font = pdf.make_indirect(
+        pikepdf.Dictionary(
+            Type=pikepdf.Name.Font,
+            Subtype=pikepdf.Name.Type1,
+            BaseFont=pikepdf.Name.Helvetica,
+        )
+    )
+    xobjects = pikepdf.Dictionary()
+    if form is not None:
+        stream = pikepdf.Stream(pdf, form)
+        stream.Type, stream.Subtype = pikepdf.Name.XObject, pikepdf.Name.Form
+        stream.BBox = [0, 0, 612, 792]
+        stream.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+        indirect = pdf.make_indirect(stream)
+        xobjects.Fm0 = indirect
+        if b"/Fm0 Do" in form:
+            stream.Resources.XObject = pikepdf.Dictionary(Fm0=indirect)
+    for content in pages:
+        pdf.add_blank_page(page_size=(612, 792))
+        page = pdf.pages[-1]
+        page.Resources = pikepdf.Dictionary(
+            Font=pikepdf.Dictionary(F1=font), XObject=xobjects
+        )
+        page.Contents = pdf.make_indirect(pikepdf.Stream(pdf, content))
+    out = io.BytesIO()
+    pdf.save(out)
+    return out.getvalue()
+
+
+def _shows(glyphs: int) -> bytes:
+    return b"BT /F1 1 Tf 10 700 Td (" + b"a" * glyphs + b") Tj ET"
+
+
+@pytest.mark.parametrize(
+    "case", ["one-page", "form-drawn-often", "whole-document", "form-draws-itself"]
+)
+def test_FIBR0494_a_pdf_showing_more_text_than_a_statement_is_refused(case):
+    """pdfminer builds about 2 KB per letter it reads: a 1 KB file showing
+    400 000 letters on one page took 817 MB (measured 2026-11-28), inside
+    every byte budget."""
+    from finbreak.importers.pdf_importer import (
+        _MAX_PAGE_GLYPHS,
+        _MAX_PDF_GLYPHS,
+        PdfImporter,
+    )
+
+    if case == "one-page":
+        pdf = _text_pdf([_shows(_MAX_PAGE_GLYPHS + 1)])
+    elif case == "form-drawn-often":
+        pdf = _text_pdf([b"/Fm0 Do " * 200], form=_shows(1000))
+    elif case == "whole-document":
+        pages = _MAX_PDF_GLYPHS // _MAX_PAGE_GLYPHS + 1
+        pdf = _text_pdf([_shows(_MAX_PAGE_GLYPHS)] * pages)
+    else:
+        pdf = _text_pdf([b"/Fm0 Do"], form=_shows(10) + b" /Fm0 Do")
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(pdf)
+
+
+def test_FIBR0494_a_page_at_the_text_limit_still_opens():
+    from finbreak.importers.pdf_importer import _MAX_PAGE_GLYPHS, PdfImporter
+
+    PdfImporter.decrypt_to_plaintext(
+        _text_pdf([_shows(_MAX_PAGE_GLYPHS)], form=_shows(10))
+    )
+
+
+@pytest.mark.parametrize("route", ["generic", "standard_bank"])
+def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
+    """Every page pdfplumber built stayed cached on the document until it
+    closed, so memory grew with the page count. The memory itself is the harm
+    and is not measured here; what is locked is that a page is let go before
+    the next one is read, not only when the document closes. The Standard
+    Bank pass keeps pages cached up to a letter count, for the generic reader
+    after it; set to 0 here so its release is tested too."""
+    from contextlib import suppress
+
+    import pdfplumber.page
+
+    from finbreak.importers.standard_bank import StandardBankImporter
+
+    closed: set[int] = set()
+    still_open: list[int] = []
+    real_close = pdfplumber.page.Page.close
+    method = "extract_tables" if route == "generic" else "extract_text"
+    real_read = getattr(pdfplumber.page.Page, method)
+
+    def close(self):
+        closed.add(self.page_number)
+        real_close(self)
+
+    def read(self, *args, **kwargs):
+        still_open.extend(n for n in range(1, self.page_number) if n not in closed)
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(pdfplumber.page.Page, "close", close)
+    monkeypatch.setattr(pdfplumber.page.Page, method, read)
+    monkeypatch.setattr(
+        "finbreak.importers.standard_bank._CACHE_PAGES_UP_TO", 0, raising=True
+    )
+    pdf = _text_pdf([_shows(5)] * 3)
+    with suppress(ValueError):
+        if route == "generic":
+            PdfImporter().candidate_tables(pdf)
+        else:
+            StandardBankImporter().parse(pdf, 2)
+    assert closed, "precondition: the pages were read"
+    assert still_open == [], (
+        f"pages {still_open} were still cached when a later one was read"
+    )

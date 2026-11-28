@@ -29,6 +29,10 @@ from finbreak.services.transactions import parse_transaction
 # ParseResult`` call-sites keep working unchanged (INV-9).
 __all__ = ["CsvImporter", "ParseResult", "RowError", "read_header"]
 
+# Data rows one file may hold (security-model INV-5b): the PDF and OFX caps'
+# number. Strict (``>``), like them.
+_MAX_CSV_ROWS = 100_000
+
 
 def read_header(text: str) -> list[str]:
     """The CSV header fieldnames (for the signature + the mapping UI). Raises
@@ -84,7 +88,18 @@ def read_rows(text: str) -> list[dict[str, Any]]:
     try:
         # strict: an unclosed quote at end of file is csv.Error, not a partial
         # field that swallowed every row after it (audit 2026-09-27 row 18).
-        return list(csv.DictReader(io.StringIO(text), strict=True))
+        rows: list[dict[str, Any]] = []
+        for row in csv.DictReader(io.StringIO(text), strict=True):
+            if len(rows) == _MAX_CSV_ROWS:
+                raise ValueError(
+                    UserMessage(
+                        QT_TRANSLATE_NOOP(
+                            "Refusal", "this file has too many rows to import"
+                        )
+                    )
+                )
+            rows.append(row)
+        return rows
     except csv.Error as exc:
         raise ValueError(
             UserMessage(

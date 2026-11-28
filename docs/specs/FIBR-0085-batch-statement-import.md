@@ -526,23 +526,22 @@ the loose one**:
 |---|---|---|
 | PDF | `_MAX_PDF_ROWS = 100_000` | 100,000 |
 | OFX | `_MAX_OFX_TRANSACTIONS = 100_000` (per file, before fan-out) | 100,000 |
-| CSV | **none** — only the 16 MiB byte cap | ~335,000 at ~50 bytes/row |
+| CSV | `_MAX_CSV_ROWS = 100_000` (FIBR-0494) | 100,000 |
 
-So the peak is ≈ 300,000 drafts (≈ 64 MiB) for a PDF or OFX tail file, and
-≈ 535,000 (≈ 114 MiB) for a pathological CSV one. Verified 2026-08-06: the
-only `_MAX_*` constant on the CSV path is `_MAX_IMPORT_BYTES`
-(`grep -n "_MAX_" services/import_.py importers/csv_importer.py`), so no row
-count is derived for it anywhere.
+So the peak is ≈ 300,000 drafts (≈ 64 MiB) whatever the tail file's format.
+Checking mid-parse instead would mean tearing down a half-built `ParseResult`;
+the pre-file check is the right trade, stated rather than hidden.
 
-That CSV figure is a **bound, not an expectation** — a real statement is tens
-of rows, and the 16 MiB cap already refuses the file sizes that would approach
-it. It is stated because §10's job is the honest ceiling, and quoting 64 MiB
-while one format can reach 114 MiB would be a number that reads as measured and
-is not. Checking mid-parse instead would mean tearing down a half-built
-`ParseResult`; the pre-file check is the right trade, stated rather than hidden.
+**Drafts are not all a batch holds.** A CSV waiting for a mapping holds its
+whole decoded text and no drafts, and so does a decrypted PDF waiting for its
+worker read (FIBR-0468). Neither counts toward the draft cap, so 200 unmapped
+16 MiB CSVs would hold about 3.2 GiB. **`_MAX_BATCH_HELD_BYTES` (256 MiB)
+bounds them**, checked at the same doors and in the same way as the draft cap
+(FIBR-0494). A record lets go of its text once it leaves `needs_mapping`,
+since nothing reads it after the parse, so only waiting files count.
 
-Both are named constants in `services/batch_import.py`
-(`_MAX_BATCH_FILES`, `_MAX_BATCH_DRAFTS`), matching the existing
+They are named constants in `services/batch_import.py`
+(`_MAX_BATCH_FILES`, `_MAX_BATCH_DRAFTS`, `_MAX_BATCH_HELD_BYTES`), matching the existing
 `_MAX_IMPORT_BYTES` / `_MAX_PDF_ROWS` convention — both of those are
 module-level constants in `services/import_.py` and `importers/pdf_importer.py`
 respectively, not class attributes, and the new pair follows suit. The per-file
@@ -642,6 +641,7 @@ read as "these nine things nothing will catch for you".
 
 | Loop | Date | Lanes | CRIT | HIGH | MED | LOW | Outcome |
 |------|------|-------|------|------|-----|-----|---------|
+| impl | 2026-11-28 | **none — no reviewer dispatched** | — | — | — | — | Not a review loop. FIBR-0494: §10's CSV row bound is now `_MAX_CSV_ROWS`, and `_MAX_BATCH_HELD_BYTES` bounds the text and decrypted PDFs the draft cap never counted; INV-11 in the service half states it. |
 | impl | 2026-11-18 | **none — no reviewer dispatched** | — | — | — | — | Not a review loop. FIBR-0474 amended the service half: `BatchFile.hint` is now the Create prefill, set only on `no_match` / `wrong_bank`, because the review screen offered Create on masked, matched and ambiguous rows against FIBR-0086 §4.6. |
 | 7 | 2026-10-07 | 2, cold — identical brief, packet and scrubbed copy rebuilt from disk; every lane held every question | — | — | — | — | **Q2 x1 · Q4 x1 · verified 2 / fixed 2.** Run 3, loop 2. Q2, both lanes: loop 6 put the password write "outside the caught set", which lets a failed write escape `run_step` — INV-1's own breach; the write now has its own handler for `(ValueError, FinbreakError)`, logs, leaves the record `committed`, and RUN continues. Q4: INV-16's abandoned leg passed against the old code unless the account was settled through `set_account` — now stated. Both landed on loop 6's own fixes (2 of 2 own collateral), closed by the 4b sweep rather than a third dispatch, so **converged** (Phase 5) one loop under the cap; the two fixes are read by no lane, the build reads them. Open questions resolved clean: the `discard_passwords` docstring goes with the build; a run-local password typed for one file is written only to that file's account, which the builder settles. Second share: 3 of the run's 4 verified findings fell inside the armed span (d259e51). |
 | 6 | 2026-10-07 | 2, cold — `review-contract`, genre `spec`, subject `FIBR-0085-batch-import-service.md`, neutral-lane dispatch, every lane held every question; re-arm for FIBR-0427 (§4.4 writes a remembered password only for a file RUN commits; INV-16; this file's §11 row and its locked-and-unmappable reason) | — | — | — | — | **Q3 x1 · Q4 x1 · verified 2 / fixed 2**, one dismissed. Run 3, loop 1. Q4: INV-16's second leg, "a second batch, abandoned before RUN, stores nothing", could not fail — a record that never settled an account stores nothing under the old code too; it now holds a ticked password and a settled account and is abandoned as Cancel does it (`stop_from`, then `discard_passwords`). Q3: §4.3's RUN block did not say where the write sits against the caught `(ValueError, FinbreakError)` set, which decides whether a failed write reports committed rows as `failed` — the block now writes after `committed`, outside the caught set. Dismissed, corrected by narrowing: §5's "The eight this half owns", made false by INV-16. Open questions resolved clean: the `_settle_password` and `discard_passwords` docstrings go with the build; the INV-16 test is the build's to write. Neither lane read this log. Loop 2 dispatched. |

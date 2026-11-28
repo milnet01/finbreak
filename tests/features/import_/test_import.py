@@ -1027,14 +1027,15 @@ def test_validate_mapping_rejects_duplicate_column_roles():
 def test_read_capped_bounds_read_against_endless_symlink(
     service, tmp_path, monkeypatch
 ):
-    """The size cap is enforced by a bounded read, so an endless source (a
-    symlink to /dev/zero, say) is refused as 'too large' rather than read
-    unbounded into memory — a stat-only cap sees st_size 0 and would slip
-    through. (indie-review hardening of the FIBR-0041 cap)
+    """The size cap is enforced by a bounded read, so an endless source is
+    refused as 'too large' rather than read unbounded into memory — a
+    stat-only cap sees st_size 0 and would slip through. (indie-review
+    hardening of the FIBR-0041 cap)
 
-    The endless source is a fake handle, not /dev/zero: a regression to an
-    unbounded read must FAIL here, not allocate until the machine runs out of
-    memory. The file on disk is empty, so its size says 0 as /dev/zero's does.
+    The endless source is a fake handle: a regression to an unbounded read
+    must FAIL here, not allocate until the machine runs out of memory. The file
+    on disk is empty, so its size says 0. (A real /dev/zero is now refused
+    sooner, as not a regular file — FIBR-0494.)
     """
     import finbreak.services.import_ as import_module
 
@@ -1528,3 +1529,46 @@ def test_FIBR0406_a_non_utf8_file_is_refused_in_plain_words(service, tmp_path):
     message = str(excinfo.value)
     assert "codec" not in message and "0xe9" not in message, message
     assert "UTF-8" in message, message
+
+
+def test_FIBR0494_a_csv_over_the_row_cap_is_refused():
+    """security-model INV-5b promises a 100 000-row cap; the CSV reader had
+    none, so a 16 MiB file of short rows became millions of dicts."""
+    from finbreak.importers.csv_importer import read_rows
+
+    header = "Date,Details,Amount\n"
+    at_cap = header + "2026-01-01,x,1.00\n" * 100_000
+    assert len(read_rows(at_cap)) == 100_000, "exactly the cap is allowed"
+    with pytest.raises(ValueError, match="too many rows"):
+        read_rows(at_cap + "2026-01-01,x,1.00\n")
+
+
+def test_FIBR0494_a_picked_named_pipe_is_refused_not_waited_on(service, tmp_path):
+    """``open()`` on a named pipe waits for a writer, forever, on the GUI
+    thread. It is refused as unreadable instead."""
+    import os
+    import threading
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("no named pipes on this platform")
+    fifo = tmp_path / "statement.csv"
+    os.mkfifo(fifo)
+    outcome: list[BaseException | bytes] = []
+
+    def read() -> None:
+        try:
+            outcome.append(ImportService(service.vault).read_file_bytes(str(fifo)))
+        except BaseException as exc:  # handed to the assertion below
+            outcome.append(exc)
+
+    worker = threading.Thread(target=read, daemon=True)
+    worker.start()
+    worker.join(timeout=5)
+    if worker.is_alive():
+        # Release the blocked open() so the thread ends, then fail.
+        with open(fifo, "wb"):
+            pass
+        worker.join(timeout=5)
+        pytest.fail("reading a named pipe blocked waiting for a writer")
+    assert len(outcome) == 1 and isinstance(outcome[0], ValueError), outcome
+    assert "could not be read" in str(outcome[0])

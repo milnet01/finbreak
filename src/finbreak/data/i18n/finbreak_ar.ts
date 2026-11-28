@@ -2308,6 +2308,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>لا يحتوي الملف على صف رأس</translation>
     </message>
     <message>
+        <source>this file has too many rows to import</source>
+        <translation>يحتوي هذا الملف على صفوف أكثر من أن تُستورد</translation>
+    </message>
+    <message>
         <source>row has fewer columns than the header</source>
         <translation>الصف يحتوي على أعمدة أقل من صف الرأس</translation>
     </message>
@@ -2382,6 +2386,10 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export</source>
         <translation>تعذّرت قراءة ملف PDF هذا — جرّب ملف CSV أو OFX الذي يصدّره بنكك</translation>
+    </message>
+    <message>
+        <source>this PDF holds far more text than a bank statement — try your bank&apos;s CSV or OFX export</source>
+        <translation>يحتوي ملف PDF هذا على نص أكثر بكثير من كشف حساب بنكي — جرّب ملف CSV أو OFX الذي يصدّره بنكك</translation>
     </message>
     <message>
         <source>this statement didn&apos;t parse cleanly — try your bank&apos;s CSV or OFX export</source>

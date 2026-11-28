@@ -1448,3 +1448,89 @@ def test_FIBR0483_statement_contents_stay_out_of_the_record_s_printed_form():
         "hint-FIBR0483",
     ):
         assert marker not in printed, f"{marker} is in the record's repr"
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0494 — the batch's held text is bounded
+# --------------------------------------------------------------------------- #
+def _unmapped(tmp_path: Path, count: int, body_rows: int = 1) -> list[str]:
+    paths = []
+    for n in range(count):
+        p = tmp_path / f"odd{n}.csv"
+        rows = "".join(
+            f"2026-01-0{n + 1},shop{n}x{r},-1{n}.00\n" for r in range(body_rows)
+        )
+        p.write_text("When,What,How much\n" + rows, encoding="utf-8")
+        paths.append(str(p))
+    return paths
+
+
+def test_FIBR0494_a_parsed_record_lets_go_of_its_text(batch, service, tmp_path):
+    """Every record kept its whole decoded file for the rest of the run, held
+    by neither batch cap; once parsed, nothing reads it again."""
+    ImportService(service.vault).save_profile("plain", _HEADER, _MAPPING)
+    files = batch.build([_write(tmp_path, "a.csv", _rows(3))])
+    _scan_all(batch, files)
+    assert files[0].parsed is not None, "precondition: the file was parsed"
+    assert files[0].source_text is None
+
+
+def test_FIBR0494_an_unnamed_answer_still_maps_the_same_layout(batch, tmp_path):
+    """The answered record's text now goes once it parses, and the same-layout
+    retry reads its header: the header must be taken before the text goes."""
+    files = batch.build(_unmapped(tmp_path, 3))
+    _scan_all(batch, files)
+    asked = next_question(files)
+    assert asked is not None
+    batch.answer(
+        files,
+        asked,
+        ColumnMapping("When", "What", "How much", None, None, "%Y-%m-%d", False),
+    )
+    _drain_rescans(batch, files)
+    assert next_question(files) is None, "a same-layout file was asked about again"
+
+
+def test_FIBR0494_the_batch_stops_once_its_held_text_reaches_the_cap(
+    batch, tmp_path, monkeypatch
+):
+    """200 unmapped 16 MiB CSVs passed both caps and held about 3.2 GiB at
+    once: a file with no drafts adds nothing to the draft cap."""
+    paths = _unmapped(tmp_path, 3, body_rows=20)
+    one_file = len(Path(paths[0]).read_text(encoding="utf-8"))
+    monkeypatch.setattr(
+        "finbreak.services.batch_import._MAX_BATCH_HELD_BYTES",
+        2 * one_file,
+        raising=False,
+    )
+    files = batch.build(paths)
+    _scan_all(batch, files)
+    assert [f.outcome for f in files[:2]] == ["needs_mapping"] * 2
+    assert files[2].outcome == "not_attempted", (
+        f"outcome = {files[2].outcome}: the scan read a file past the held-text cap"
+    )
+    assert "limit" in str(files[2].reason)
+
+
+def test_FIBR0494_an_answer_honours_the_held_text_cap(batch, tmp_path, monkeypatch):
+    """ASK is a second door into the ladder (§ 4.3), and each door checks
+    every memory cap, not only the draft cap."""
+    first = tmp_path / "a.csv"
+    first.write_text("When,What,How much\n2026-01-01,shop,-1.00\n", encoding="utf-8")
+    second = tmp_path / "b.csv"
+    second.write_text("On,Item,Sum\n2026-01-02,shop,-2.00\n", encoding="utf-8")
+    held = len(first.read_text(encoding="utf-8")) + len(
+        second.read_text(encoding="utf-8")
+    )
+    monkeypatch.setattr(
+        "finbreak.services.batch_import._MAX_BATCH_HELD_BYTES", held, raising=False
+    )
+    files = batch.build([str(first), str(second)])
+    _scan_all(batch, files)
+    assert [f.outcome for f in files] == ["needs_mapping"] * 2, "precondition"
+    batch.answer(
+        files,
+        files[0],
+        ColumnMapping("When", "What", "How much", None, None, "%Y-%m-%d", False),
+    )
+    assert files[0].outcome == "not_attempted", files[0].outcome

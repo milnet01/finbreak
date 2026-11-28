@@ -2280,6 +2280,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>फ़ाइल में हेडर पंक्ति नहीं है</translation>
     </message>
     <message>
+        <source>this file has too many rows to import</source>
+        <translation>इस फ़ाइल में इम्पोर्ट करने के लिए बहुत ज़्यादा पंक्तियाँ हैं</translation>
+    </message>
+    <message>
         <source>row has fewer columns than the header</source>
         <translation>पंक्ति में हेडर से कम कॉलम हैं</translation>
     </message>
@@ -2354,6 +2358,10 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export</source>
         <translation>यह PDF पढ़ी नहीं जा सकी — अपने बैंक का CSV या OFX एक्सपोर्ट आज़माएँ</translation>
+    </message>
+    <message>
+        <source>this PDF holds far more text than a bank statement — try your bank&apos;s CSV or OFX export</source>
+        <translation>इस PDF में किसी बैंक स्टेटमेंट से कहीं ज़्यादा टेक्स्ट है — अपने बैंक का CSV या OFX एक्सपोर्ट आज़माएँ</translation>
     </message>
     <message>
         <source>this statement didn&apos;t parse cleanly — try your bank&apos;s CSV or OFX export</source>
