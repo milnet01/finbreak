@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=543 -->
+<!-- ants-roadmap-id-high-water: FIBR=544 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -1746,7 +1746,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0499] **Vault, backup and migration: error paths and edge cases.**
+- 🚧 [FIBR-0499] **Vault, backup and migration: error paths and edge cases.**
   Review type: Codebase
   - src/finbreak/services/backup.py:769 — _read_fbk misses
     ValueError and EOFError, which escape verify and restore — map
@@ -3218,6 +3218,23 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** One automated check crashed once for no clear reason and then passed every time after; it needs a closer look so it doesn't hide a real problem.
   Kind: investigate.
   Source: in-session-2026-09-29 (FIBR-0405 gate run).
+
+- 📋 [FIBR-0544] **Give each sidecar write its own temp file, so two writers cannot mix their bytes.**
+  crypto.write_sidecar_json writes through one fixed `<sidecar>.tmp`
+  with O_TRUNC, so two writers (single_instance fails open) can mix
+  their bytes into the only copy of the wrapped data key.
+  Not fixed in FIBR-0499 because a unique name changes two cleanup
+  contracts that find the leftover by its fixed name:
+  vault_migration.migration_artefacts (start-over, FIBR-0030 / INV-12,
+  and the post-restore prune, FIBR-0403), and the INV-7 test that
+  plants a symlink at the fixed `.tmp` path. The fix: a random name in
+  the same directory (O_CREAT|O_EXCL|O_NOFOLLOW), the cleanup lists
+  matching a pattern, and INV-7 restated for the random name.
+  Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
+  lane-01.
+  **Layman:** Stops two copies of finbreak, writing the key file at the same moment, from leaving it unreadable.
+  Kind: fix.
+  Source: full-review-2026-11-28 (review-code lane-01, crypto.py:480), queued from FIBR-0499.
 
 ## v1.0.x — patch stream
 

@@ -236,3 +236,27 @@ def test_INV7_reimport_after_v16_is_all_duplicates(service) -> None:
 
     assert preview.new_count == 0
     assert preview.duplicate_count == len(old_amounts)
+
+
+def test_FIBR0499_v16_does_nothing_once_another_migrator_has_run_it(v15) -> None:
+    """``run_migrations`` reads the version once, outside any lock. Two unlocks
+    past a failed single-instance guard can both read 15; the one that steps
+    in second finds v16 already applied. Negating again would succeed and
+    put every Family B amount back at the wrong sign, with the version at 16.
+
+    The second migrator is played here by calling the step again after the
+    first finished, which is the state it meets once it holds the lock."""
+    from finbreak.migrations import _migrate_to_v16
+
+    svc, rows, _ = v15
+    conn = svc.vault.connection
+    _migrate_to_v16(conn)  # the first migrator
+    after_first = {name: _amount(svc, txn) for name, txn in rows.items()}
+    assert _version(svc) == 16, "precondition: v16 applied once"
+
+    _migrate_to_v16(conn)  # the second, with its stale read of 15
+
+    assert {name: _amount(svc, txn) for name, txn in rows.items()} == after_first, (
+        "v16 ran twice and negated the Family B rows back to the wrong sign"
+    )
+    assert _version(svc) == 16

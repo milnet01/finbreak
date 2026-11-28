@@ -169,6 +169,9 @@ class BackupVerifyDialog(QDialog):
 
     @Slot()
     def _sync_ok(self) -> None:
+        # A verdict belongs to the file and password it was given. Once either
+        # changes it would sit beside a file nobody checked, so it is cleared.
+        self._result.clear()
         self._ok.setEnabled(self._is_valid())
 
     @Slot()

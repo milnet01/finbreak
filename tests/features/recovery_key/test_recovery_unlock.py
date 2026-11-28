@@ -896,3 +896,42 @@ def test_FIBR0423_offer_names_the_date_and_the_loss(
         )
     else:
         assert shown_date not in text and "None" not in text, text
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0499 — a missing recovery slot is not a wrong code
+# --------------------------------------------------------------------------- #
+def test_FIBR0499_a_missing_recovery_slot_is_not_a_failed_attempt(
+    service: AuthService,
+) -> None:
+    """``complete_recovery_unlock`` answered a vault with no recovery slot with
+    ``False``, the wrong-code answer the screen charges to the throttle.
+    ``recovery_params`` answers the same state with "no recovery key"."""
+    from finbreak.errors import NoRecoveryKeyError
+
+    create_vault(service)  # Decline: no recovery slot
+    service.lock()
+    raw = bytearray(b"\x01" * 32)
+    with pytest.raises(NoRecoveryKeyError):
+        service.complete_recovery_unlock(raw)
+    assert raw == bytearray(32), "the key it was handed must still be wiped"
+
+
+def test_FIBR0499_the_screen_does_not_charge_a_missing_slot(
+    qtbot: Any, service: AuthService
+) -> None:
+    """The slot going between ``recovery_params`` and the derived step: the
+    screen says the vault has no recovery code and records no failure."""
+    dialog = _dialog(qtbot, service)
+    create_vault(service)
+    service.lock()
+    failed: list[int] = []
+    dialog.unlock_failed.connect(lambda: failed.append(1))
+
+    dialog._on_recovery_derived(bytearray(32))
+
+    assert failed == [1], "the route ended in a refusal"
+    assert "no recovery code" in dialog._error.text(), dialog._error.text()
+    assert UnlockThrottle().remaining(datetime.now(UTC)) == 0, (
+        "a vault with no recovery slot was charged as a failed attempt"
+    )

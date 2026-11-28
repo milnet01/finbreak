@@ -1199,13 +1199,16 @@ def test_a_symlink_at_the_copy_path_does_not_redirect_the_vault(
 
     # The race, made deterministic: the symlink is already in place when the
     # copy runs, which is the state the unlink/copy window can produce.
+    # The bytes go through `<copy>.tmp` before one rename puts them in place
+    # (FIBR-0499), so that is the path the unlink/open window is at.
     copy_vault, _copy_sidecar = rollback_copy_paths(vault_path, sidecar_path)
+    copy_tmp = copy_vault.with_name(copy_vault.name + ".tmp")
 
     real_unlink = Path.unlink
 
     def relink(self: Path, *args: Any, **kwargs: Any) -> None:
         real_unlink(self, *args, **kwargs)
-        if self == copy_vault:
+        if self == copy_tmp:
             self.symlink_to(elsewhere)  # planted in the window
 
     with pytest.MonkeyPatch.context() as patch:
@@ -1213,7 +1216,7 @@ def test_a_symlink_at_the_copy_path_does_not_redirect_the_vault(
         with pytest.raises(OSError) as excinfo:
             write_rollback_copy(vault_path, sidecar_path)
 
-    assert copy_vault.is_symlink(), (
+    assert copy_tmp.is_symlink(), (
         "precondition: the symlink must have been planted at the copy path, or "
         "the refusal below is to some other failure."
     )
@@ -2673,12 +2676,15 @@ def test_the_rollback_copys_wal_sibling_is_fsynced_like_its_database_half(
         "asserts nothing about flushing it."
     )
     # -shm is deliberately not asserted: SQLite rebuilds it, so it carries no
-    # rows and its durability buys nothing.
-    assert copied_wal in fsynced, (
+    # rows and its durability buys nothing. The bytes are flushed under the
+    # temp name the copy is written through, before it is renamed into place
+    # (FIBR-0499).
+    copied_wal_tmp = copied_wal.with_name(copied_wal.name + ".tmp")
+    assert copied_wal_tmp in fsynced, (
         "INV-13: the rollback copy's -wal reached disk unflushed while its "
         "database half was fsynced, so a copy that opens can still be missing "
         "recent rows.\n"
-        f"  expected: {copied_wal.name} fsynced\n"
+        f"  expected: {copied_wal_tmp.name} fsynced\n"
         f"  actual:   fsynced {[p.name for p in fsynced]}"
     )
 
@@ -2948,5 +2954,47 @@ def test_FIBR0403_migration_artefacts_names_the_temp_and_journal_files(
         migrating_sidecar.with_name(migrating_sidecar.name + ".tmp"),
         migrating_db.with_name(migrating_db.name + "-journal"),
         rollback_db.with_name(rollback_db.name + "-journal"),
+        # `_copy_owner_only`'s temp files, one per copied file (FIBR-0499).
+        rollback_db.with_name(rollback_db.name + ".tmp"),
+        rollback_db.with_name(rollback_db.name + "-wal.tmp"),
+        rollback_db.with_name(rollback_db.name + "-shm.tmp"),
     ):
         assert expected in listed, expected.name
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0499 — a retake that fails part-way keeps the copy it was replacing
+# --------------------------------------------------------------------------- #
+def test_a_copy_that_fails_part_way_leaves_the_previous_copy_intact(
+    tmp_path: Path,
+) -> None:
+    """§ 13.3's branch-3 retake runs when the S0 copy failed its verify, and a
+    disk-full error can cause that failure with the copy itself intact. The
+    same full disk then fails the retake part-way. The copy used to be deleted
+    before the new one was written, so that sequence lost the one good
+    rollback route."""
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "retake")
+    copy_vault, copy_sidecar = write_rollback_copy(vault_path, sidecar_path)
+    before = (copy_vault.read_bytes(), copy_sidecar.read_bytes())
+
+    def disk_full_part_way(source: Any, dest: Any, *args: Any) -> None:
+        dest.write(source.read(4096))
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(vault_migration.shutil, "copyfileobj", disk_full_part_way)
+        with pytest.raises(OSError) as excinfo:
+            write_rollback_copy(vault_path, sidecar_path)
+    assert excinfo.value.errno == errno.ENOSPC, (
+        f"precondition: the copy failed on the injected error, got {excinfo.value!r}"
+    )
+
+    after = (copy_vault.read_bytes(), copy_sidecar.read_bytes())
+    assert after == before, (
+        "a copy that failed part-way destroyed the rollback copy it was about "
+        "to replace.\n"
+        f"  expected: {len(before[0])} database bytes, unchanged\n"
+        f"  actual:   {len(after[0])} bytes"
+    )
+    leftovers = sorted(p.name for p in copy_vault.parent.glob("*.tmp"))
+    assert leftovers == [], f"the failed copy left its temp file behind: {leftovers}"

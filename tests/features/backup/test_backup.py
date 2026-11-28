@@ -15,6 +15,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -2350,3 +2351,81 @@ def test_FIBR0441_a_crashed_verifys_leftover_is_swept(tmp_path):
         (leftover / "vault.db").write_bytes(b"a backup's ciphertext")
         sweep()
         assert not leftover.exists(), sweep
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0499 — two crafted-input exceptions _read_fbk did not normalise
+# --------------------------------------------------------------------------- #
+def _fbk_with_huge_int_manifest(tmp_path: Path) -> Callable[[], Path]:
+    """A manifest holding an integer past CPython's 4,300-digit conversion
+    limit, where json.loads raises a plain ValueError, not JSONDecodeError."""
+    fbk, _snap = _export_from_seed(tmp_path)
+    with zipfile.ZipFile(fbk) as zf:
+        params, db = zf.read("params.json"), zf.read("vault.db")
+    bad = tmp_path / "huge-int.fbk"
+    with zipfile.ZipFile(bad, "w") as zf:
+        zf.writestr("manifest.json", '{"format_version": ' + "9" * 5000 + "}")
+        zf.writestr("params.json", params)
+        zf.writestr("vault.db", db, compress_type=zipfile.ZIP_STORED)
+    return lambda: bad
+
+
+def _fbk_that_shrinks_while_read(tmp_path: Path, monkeypatch) -> Callable[[], Path]:
+    """A ``.fbk`` cut short after its directory was read, as a file on a
+    pulled USB drive or one being overwritten is: reading ``vault.db`` then
+    meets the end of the file, and ZipExtFile raises EOFError. A crafted size
+    cannot get there, since zipfile refuses one that overruns the next entry.
+
+    Each call returns a fresh whole copy, because each read shrinks it."""
+    fbk, _snap = _export_from_seed(tmp_path)
+    bad = tmp_path / "shrinking.fbk"
+    real_open = zipfile.ZipFile.open
+
+    def open_then_shrink(self, name, *args, **kwargs):
+        entry = real_open(self, name, *args, **kwargs)
+        info = name if isinstance(name, zipfile.ZipInfo) else self.getinfo(name)
+        if info.filename == "vault.db":
+            os.truncate(bad, info.header_offset + 100)
+        return entry
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", open_then_shrink)
+
+    def fresh() -> Path:
+        shutil.copyfile(fbk, bad)
+        return bad
+
+    return fresh
+
+
+def test_FIBR0499_a_huge_integer_manifest_is_refused_not_raised(tmp_path):
+    _assert_refused_on_both_paths(
+        tmp_path, _fbk_with_huge_int_manifest(tmp_path), ValueError
+    )
+
+
+def test_FIBR0499_a_backup_cut_short_while_read_is_refused(tmp_path, monkeypatch):
+    _assert_refused_on_both_paths(
+        tmp_path, _fbk_that_shrinks_while_read(tmp_path, monkeypatch), EOFError
+    )
+
+
+def _assert_refused_on_both_paths(
+    tmp_path: Path, bad: Callable[[], Path], cause: type
+) -> None:
+    """Restore refuses with ``cause`` as the reason and the disk unchanged,
+    and verify answers "invalid" rather than raising out of its Qt slot."""
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    with pytest.raises(BackupError, match="unreadable backup") as excinfo:
+        BackupService(auth.vault, auth).restore_backup(bad(), _BACKUP_PW, _M2)
+    assert type(excinfo.value.__cause__) is cause, (
+        "the refusal must come from the damaged file, not another error.\n"
+        f"  expected: __cause__ is exactly {cause.__name__}\n"
+        f"  actual:   {excinfo.value.__cause__!r}"
+    )
+    _assert_unchanged(d, vb, sb)
+
+    res = _verify_service(tmp_path).verify_backup(bad(), _BACKUP_PW)
+    assert res == VerifyResult(False, None, None, "invalid"), (
+        "verify must answer 'invalid' for a damaged file, not raise.\n"
+        f"  actual: {res!r}"
+    )

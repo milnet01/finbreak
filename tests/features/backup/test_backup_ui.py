@@ -1004,3 +1004,26 @@ def test_the_recovered_original_pair_is_made_durable(qtbot, tmp_path, monkeypatc
         f"  expected: a data-directory fsync after index {last_replace}\n"
         f"  actual event order: {events}"
     )
+
+
+@pytest.mark.parametrize("field", ["_source_field", "_backup_password"])
+def test_FIBR0499_a_verdict_is_cleared_when_its_inputs_change(qtbot, field):
+    """A verdict sat on after the user picked another file, so the dialog said
+    "Backup is readable" beside a file nobody had checked."""
+    from finbreak.ui.backup_verify import BackupVerifyDialog
+
+    dialog = BackupVerifyDialog()
+    qtbot.addWidget(dialog)
+    dialog._source_field.setText("/backups/a.fbk")
+    dialog._backup_password.setText(_BACKUP_PW)
+    dialog.show_result(
+        VerifyResult(ok=True, schema_version=10, table_counts={}, reason=None)
+    )
+    assert dialog._result.text(), "precondition: a verdict is showing"
+
+    getattr(dialog, field).setText("something else")
+
+    assert dialog._result.text() == "", (
+        f"changing {field} left the previous verdict showing.\n"
+        f"  actual: {dialog._result.text()!r}"
+    )

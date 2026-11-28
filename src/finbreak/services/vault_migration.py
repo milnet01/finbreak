@@ -114,15 +114,29 @@ def _copy_owner_only(source: Path, dest: Path) -> None:
     ``O_NOFOLLOW`` says so explicitly and is absent on Windows, where
     ``getattr`` makes it a no-op — the same idiom ``crypto.write_sidecar_json``
     uses.
+
+    **The bytes go to ``<dest>.tmp`` and are flushed before one rename puts
+    them over ``dest``**, so an existing ``dest`` survives a copy that fails
+    part-way. That matters on § 13.3's branch-3 retake: a disk-full error can
+    make an intact S0 copy fail its verify, and the same full disk then fails
+    the retake. Deleting first lost the good copy there. ``os.replace`` swaps
+    a link planted at ``dest`` without following it.
     """
-    dest.unlink(missing_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.unlink(missing_ok=True)
     fd = os.open(
-        dest,
+        tmp,
         os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
         0o600,
     )
-    with os.fdopen(fd, "wb") as out, open(source, "rb") as handle:
-        shutil.copyfileobj(handle, out)
+    try:
+        with os.fdopen(fd, "wb") as out, open(source, "rb") as handle:
+            shutil.copyfileobj(handle, out)
+        _fsync(tmp)
+        os.replace(tmp, dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def _drop_wal_siblings(db_path: Path) -> None:
@@ -373,11 +387,11 @@ def write_rollback_copy(
     for source in (vault_path, sidecar_path):
         dest = _suffixed(source, ROLLBACK_SUFFIX)
         if source is sidecar_path and sidecar_payload is not None:
-            dest.unlink(missing_ok=True)
+            # Written over the old copy, never after deleting it, for the
+            # reason `_copy_owner_only` gives.
             write_sidecar_json(dest, sidecar_payload)  # already fsynced + 0o600
         else:
-            _copy_owner_only(source, dest)
-            _fsync(dest)
+            _copy_owner_only(source, dest)  # fsynced before it lands
         copies.append(dest)
     # Clear the copy's OWN stale siblings before copying the live ones, in that
     # order. A `-wal` left beside the copy by an earlier aborted run would
@@ -392,12 +406,11 @@ def write_rollback_copy(
             # belongs to, so copying it at the umask leaks exactly what copying
             # the database at the umask would (FIBR-0310 P3).
             copied_sibling = _suffixed(copies[0], suffix)
+            # Flushed like the database half, inside the helper. A `-wal` holds
+            # the frames no checkpoint has folded in yet, which is why the copy
+            # takes one at all — leaving it unflushed makes a rollback copy that
+            # opens and is missing the user's most recent rows.
             _copy_owner_only(sibling, copied_sibling)
-            # Flushed like the database half. A `-wal` holds the frames no
-            # checkpoint has folded in yet, which is why the copy takes one at
-            # all — leaving it unflushed makes a rollback copy that opens and
-            # is missing the user's most recent rows.
-            _fsync(copied_sibling)
     # The BYTES being durable does not make the directory ENTRIES durable, and
     # S1 is the first write to the live database. INV-13 says no byte of the
     # live pair moves until a verified copy exists; a copy whose entry a crash
@@ -694,6 +707,12 @@ def migration_artefacts(vault_path: Path, sidecar_path: Path) -> list[Path]:
     for base in (rollback_db, migrating_db):
         paths.append(base)
         paths.extend(_suffixed(base, sfx) for sfx in _WAL_SIBLINGS)
+        if base is rollback_db:
+            # `_copy_owner_only`'s temp files, left by a crash mid-copy.
+            paths.extend(
+                p.with_name(p.name + ".tmp")
+                for p in (base, *(_suffixed(base, sfx) for sfx in _WAL_SIBLINGS))
+            )
         # A rollback journal too: these databases are opened outside WAL. Safe
         # here only because the database it belongs to goes in the same sweep;
         # _WAL_SIBLINGS stays without it, since a live database's -journal is

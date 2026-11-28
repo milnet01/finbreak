@@ -24,11 +24,16 @@ from sqlcipher3 import dbapi2
 
 
 @contextmanager
-def owned_transaction(conn: dbapi2.Connection) -> Iterator[dbapi2.Connection]:
+def owned_transaction(
+    conn: dbapi2.Connection, *, immediate: bool = False
+) -> Iterator[dbapi2.Connection]:
     """Run the ``with`` body as one owned ``BEGIN … COMMIT``; ``ROLLBACK`` and
     re-raise on any exception. The ``BEGIN`` is the block's first statement, so
-    the caller must not ``execute`` on ``conn`` before entering the block."""
-    conn.execute("BEGIN")
+    the caller must not ``execute`` on ``conn`` before entering the block.
+
+    ``immediate`` takes the write lock at ``BEGIN``, so a value the body reads
+    cannot be changed by another connection before the body writes."""
+    conn.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
     try:
         yield conn
         conn.commit()

@@ -8,7 +8,9 @@ starts holding a WRAPPED DEK -- which falsifies FIBR-0004 INV-7's "only the salt
 
 from __future__ import annotations
 
+import errno
 import json
+import os
 import stat
 from collections.abc import Iterator
 from pathlib import Path
@@ -919,3 +921,42 @@ def test_FIBR0401_a_sidecar_number_or_flag_of_the_wrong_type_is_refused(
 
     with pytest.raises(KdfPolicyError):
         getattr(crypto, reader)(sidecar_path)
+
+
+@pytest.mark.parametrize("failing", ["fchmod", "fsync"])
+def test_FIBR0499_a_failed_sidecar_write_closes_and_removes_its_temp_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    """A failure between the open and the rename leaked the descriptor (when
+    ``fchmod`` raised before the ``with``) and left a part-written ``.tmp``
+    beside the sidecar. The sidecar itself must be untouched either way."""
+    from finbreak.crypto import write_sidecar_json
+
+    if failing == "fchmod" and not hasattr(os, "fchmod"):
+        pytest.skip("fchmod is Unix-only")
+    sidecar_path = tmp_path / "vault.kdf.json"
+    sidecar_path.write_text('{"old": true}', encoding="utf-8")
+    opened: list[int] = []
+    real_open = os.open
+
+    def recording_open(*args: Any, **kwargs: Any) -> int:
+        fd = real_open(*args, **kwargs)
+        opened.append(fd)
+        return fd
+
+    def fail(*_args: Any) -> None:
+        raise OSError(errno.EIO, "injected")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "open", recording_open)
+        patch.setattr(os, failing, fail)
+        with pytest.raises(OSError, match="injected"):
+            write_sidecar_json(sidecar_path, {"new": True})
+
+    assert opened, "precondition: the temp file was opened"
+    with pytest.raises(OSError) as closed:
+        os.fstat(opened[0])
+    assert closed.value.errno == errno.EBADF, "the temp file's descriptor leaked"
+    leftovers = sorted(p.name for p in tmp_path.glob("*.tmp"))
+    assert leftovers == [], f"a failed write left its temp file behind: {leftovers}"
+    assert sidecar_path.read_text(encoding="utf-8") == '{"old": true}'

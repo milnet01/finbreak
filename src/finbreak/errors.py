@@ -101,6 +101,15 @@ class InterruptedRestoreError(VaultStateError):
         self.directory = directory
 
 
+class NoRecoveryKeyError(VaultStateError):
+    """The vault has no recovery slot, so the recovery route does not apply
+    (FIBR-0019 § 6). Not a failed attempt: nothing was tried against a key, so
+    the unlock throttle must not count it."""
+
+    def __init__(self) -> None:
+        super().__init__("this vault has no recovery key")
+
+
 class RollbackAvailableError(VaultStateError):
     """§ 13.3's terminal branch, with D8's pre-upgrade copy verified beside it.
 

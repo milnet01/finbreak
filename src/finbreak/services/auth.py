@@ -41,6 +41,7 @@ from finbreak.errors import (
     VAULT_LOCKED,
     KdfPolicyError,
     KeyUnwrapError,
+    NoRecoveryKeyError,
     PasswordEmptyError,
     PasswordMismatchError,
     VaultLockedError,
@@ -365,7 +366,7 @@ class AuthService:
         against ``slots.recovery``'s own salt."""
         sidecar = self.read_sidecar()
         if SLOT_RECOVERY not in sidecar.slots:
-            raise VaultStateError("this vault has no recovery key")
+            raise NoRecoveryKeyError
         # `read_sidecar_v2` hard-fails on `master` alone, so a damaged recovery
         # slot loads (FIBR-0310 R5) and this is the recovery route's first look
         # at it. Refusing HERE rather than after the derive is what keeps the
@@ -511,7 +512,11 @@ class AuthService:
         try:
             sidecar = read_sidecar_v2(self._sidecar_path)
             if slot not in sidecar.slots:
-                return False
+                # Only the recovery slot can be absent (`read_sidecar_v2`
+                # requires `master`), and only if it went between
+                # `recovery_params` and here. Not a wrong code, so not False,
+                # which the throttle would charge.
+                raise NoRecoveryKeyError
             validate_slot(sidecar, slot)
             # Before the resume ladder below, which opens databases with this
             # level: an edited one must be refused, not steer its verdicts.

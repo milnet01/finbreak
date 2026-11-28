@@ -343,6 +343,9 @@ def test_INV1_footprint_includes_the_migration_artefacts(paths):
         d / "vault.db.migrating-wal",
         d / "vault.db.migrating-shm",
         d / "vault.kdf.json.migrating",
+        # A crash mid-copy leaves the rollback copy's temp files (FIBR-0499).
+        d / "vault.db.pre-v2.tmp",
+        d / "vault.db.pre-v2-wal.tmp",
     ]
     for p in artefacts:
         p.write_bytes(b"an encrypted copy of the user's old vault")

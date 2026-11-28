@@ -514,10 +514,19 @@ def _migrate_to_v16(conn: dbapi2.Connection) -> None:
     pair would display wrongly. Both its rows return to the totals and to the
     suggestions. A rejected pair stays; it only hides one suggestion.
 
-    Data-only, one atomic unit like every sibling step."""
+    Data-only, one atomic unit like every sibling step.
+
+    **The only step that re-reads the version under the write lock.** Every
+    other step's DDL fails loudly if a second connection already ran it, but
+    negating twice succeeds and silently undoes the fix. ``run_migrations``
+    reads the version outside any lock, so two unlocks racing past a failed
+    single-instance guard could both start here."""
     # The f-strings splice in only the module constant above; no input reaches them.
     rows = _FAMILY_B_ROWS_SQL
-    with owned_transaction(conn):
+    with owned_transaction(conn, immediate=True):
+        (version,) = conn.execute("SELECT version FROM schema_version").fetchone()
+        if version >= 16:
+            return
         conn.execute(
             f"UPDATE transactions SET amount_minor = -amount_minor WHERE id IN ({rows})"  # nosec B608
         )

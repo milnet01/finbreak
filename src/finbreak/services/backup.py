@@ -771,6 +771,15 @@ class BackupService:
             OSError,
             json.JSONDecodeError,
             UnicodeDecodeError,  # a non-UTF-8 manifest.json (json.loads raises this)
+            # An integer literal past CPython's 4,300-digit conversion limit:
+            # json.loads raises a plain ValueError, not JSONDecodeError, and such
+            # a manifest fits well under MAX_MANIFEST_BYTES.
+            ValueError,
+            # An entry whose bytes end before its declared size, as when the
+            # file shrinks while it is read: ZipExtFile raises EOFError, which
+            # is not an OSError. (zipfile refuses a crafted size that overruns
+            # the next entry as overlapped, a BadZipFile.)
+            EOFError,
             # A deeply nested manifest. json.loads raises RecursionError, which
             # is NOT a ValueError, so JSONDecodeError above does not cover it —
             # measured 2026-08-25 on 200k nested brackets. Same class of hostile

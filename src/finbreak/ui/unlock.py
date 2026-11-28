@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from finbreak.datetime_format import format_timestamp
 from finbreak.errors import (
     KdfPolicyError,
+    NoRecoveryKeyError,
     RollbackAvailableError,
     SchemaVersionError,
     VaultStateError,
@@ -82,6 +83,16 @@ def _recovery_slot_damaged() -> str:
         "finbreak's record of your recovery code is damaged, so it cannot be "
         "used. Your master password still opens this vault — use that, then set "
         "a new recovery code in Settings.",
+    )
+
+
+def _no_recovery_code() -> str:
+    """The vault has no recovery slot. Single-homed: the check before the code
+    is derived and the one after it render the same words."""
+    return QCoreApplication.translate(
+        "UnlockDialog",
+        "This vault has no recovery code set, so it can only be "
+        "unlocked with its master password.",
     )
 
 
@@ -407,12 +418,7 @@ class UnlockDialog(QDialog):
             self.unlock_failed.emit()
             return
         except VaultStateError:
-            self._error.setText(
-                self.tr(
-                    "This vault has no recovery code set, so it can only be "
-                    "unlocked with its master password."
-                )
-            )
+            self._error.setText(_no_recovery_code())
             self.unlock_failed.emit()
             return
 
@@ -443,6 +449,12 @@ class UnlockDialog(QDialog):
             # the same: letting it out of a Qt slot is the crash class FIBR-0065
             # exists to stop.
             self._error.setText(_recovery_slot_damaged())
+            self.unlock_failed.emit()
+            return
+        except NoRecoveryKeyError:
+            # The recovery slot went between `recovery_params` and here. Not a
+            # wrong code, so the throttle is not charged (FIBR-0499).
+            self._error.setText(_no_recovery_code())
             self.unlock_failed.emit()
             return
         except SchemaVersionError:

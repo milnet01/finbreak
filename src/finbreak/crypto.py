@@ -47,6 +47,11 @@ ARGON2_PARALLELISM = 1
 ARGON2_MEMORY_CEILING_KIB = 1048576  # 1 GiB
 ARGON2_TIME_COST_CEILING = 16
 ARGON2_PARALLELISM_CEILING = 16
+# What the Argon2 reference implementation can run at all (argon2.h): its
+# fields are uint32, lanes stop at 2**24 - 1, and each lane needs 8 KiB.
+_ARGON2_UINT32_MAX = 0xFFFFFFFF
+_ARGON2_MAX_LANES = 0xFFFFFF
+_ARGON2_MIN_KIB_PER_LANE = 8
 KEY_LEN = 32
 SALT_LEN = 16
 
@@ -149,8 +154,11 @@ def validate_params(params: KdfParams) -> None:
     ``memory_kib`` stays at-or-above the unchanged floor).
     ``time_cost`` and ``parallelism`` are floored at 1, Argon2id's own minimum,
     so a recorded 0 is refused here instead of escaping ``derive_key`` as a
-    ``HashingError`` no caller catches (FIBR-0341). No ceiling, as for memory:
-    an inflated cost is bounded at the trust boundary by
+    ``HashingError`` no caller catches (FIBR-0341). The same holds for a record
+    past what Argon2id can run: a field over 32 bits, too many lanes, or under
+    8 KiB of memory per lane. Those are the algorithm's limits, not a cost
+    policy. No cost ceiling, as for memory: an inflated cost is bounded at the
+    trust boundary by
     ``validate_untrusted_params``.
     The salt exists on disk, so both its real length and the recorded
     ``salt_len`` must equal ``SALT_LEN``; the key is never on disk, so only its
@@ -180,6 +188,24 @@ def validate_params(params: KdfParams) -> None:
         value = getattr(params, name)
         if value < 1:
             raise KdfPolicyError(f"{name} {value} is below Argon2id's minimum of 1")
+    # What Argon2id itself can run, which is not a cost ceiling: past these it
+    # raises HashingError or OverflowError, and a damaged record must read as
+    # one rather than as an unexpected derivation failure.
+    for name in ("memory_kib", "time_cost"):
+        value = getattr(params, name)
+        if value > _ARGON2_UINT32_MAX:
+            raise KdfPolicyError(f"{name} {value} is past Argon2id's 32-bit limit")
+    if params.parallelism > _ARGON2_MAX_LANES:
+        raise KdfPolicyError(
+            f"parallelism {params.parallelism} is past Argon2id's maximum of "
+            f"{_ARGON2_MAX_LANES}"
+        )
+    if params.memory_kib < _ARGON2_MIN_KIB_PER_LANE * params.parallelism:
+        raise KdfPolicyError(
+            f"memory_kib {params.memory_kib} is below Argon2id's "
+            f"{_ARGON2_MIN_KIB_PER_LANE} KiB per lane for parallelism "
+            f"{params.parallelism}"
+        )
 
 
 def validate_untrusted_params(params: KdfParams) -> None:
@@ -493,13 +519,25 @@ def write_sidecar_json(sidecar_path: Path, payload: Mapping[str, object]) -> Non
     # a symlink planted here instead of refusing it, and O_NOFOLLOW refusing is
     # what INV-7 locks. The data directory is 0o700, so the reachable case is
     # our own leftover, and setting the mode on the descriptor settles it.
-    if hasattr(os, "fchmod"):  # Unix-only, like O_NOFOLLOW above
-        os.fchmod(fd, 0o600)
-    with os.fdopen(fd, "w") as handle:
-        handle.write(text)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(tmp_path, sidecar_path)
+    try:
+        if hasattr(os, "fchmod"):  # Unix-only, like O_NOFOLLOW above
+            os.fchmod(fd, 0o600)
+        handle = os.fdopen(fd, "w")
+    except BaseException:
+        os.close(fd)  # fdopen never took it over
+        tmp_path.unlink(missing_ok=True)
+        raise
+    try:
+        with handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, sidecar_path)
+    except BaseException:
+        # A part-written temp file is never left behind. By now it holds only
+        # our bytes: the open above truncated whatever was there.
+        tmp_path.unlink(missing_ok=True)
+        raise
     # The rename itself is atomic, but its directory entry is not durable until
     # the parent is flushed -- without this a crash can silently revert a new
     # master password or recovery key back to the old sidecar (FIBR-0327).

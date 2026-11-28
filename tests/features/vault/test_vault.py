@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from argon2.exceptions import HashingError
 from PySide6.QtWidgets import QStackedWidget, QTabWidget
 from sqlcipher3.dbapi2 import DatabaseError
 
@@ -182,9 +183,41 @@ def test_INV2b_cost_floor_refuses_below_one_as_policy_error(field):
         with pytest.raises(KdfPolicyError):
             validate_params(params)
 
-    for good in (1, 10_000):
+    # Far above 1, but still a record Argon2id can run: parallelism is bounded
+    # by its 8 KiB of memory per lane (FIBR-0499).
+    far_above = 10_000 if field == "time_cost" else ARGON2_MEMORY_KIB // 8
+    for good in (1, far_above):
         params = _params(bytes(SALT_LEN))
         setattr(params, field, good)
+        validate_params(params)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "memory_kib"),
+    [
+        ("memory_kib", 2**32, 2**32),
+        ("time_cost", 2**32, ARGON2_MEMORY_KIB),
+        # Under 8 KiB per lane.
+        ("parallelism", ARGON2_MEMORY_KIB // 8 + 1, ARGON2_MEMORY_KIB),
+        # Past Argon2's lane limit, with the memory those lanes would need, so
+        # the per-lane check above cannot be what refuses it.
+        ("parallelism", 2**24, 8 * 2**24),
+    ],
+)
+def test_FIBR0499_a_record_argon2id_cannot_run_is_a_policy_error(
+    field, value, memory_kib
+):
+    """``validate_params`` refused only the low side, so a damaged record
+    Argon2id cannot run passed it and escaped ``derive_key`` as HashingError
+    or OverflowError, which the unlock worker reports as an unexpected
+    failure rather than as damaged settings."""
+    params = _params(bytes(SALT_LEN))
+    params.memory_kib = memory_kib
+    setattr(params, field, value)
+    if value != 2**24:  # cheap to prove; deriving 128 GiB is not
+        with pytest.raises((HashingError, OverflowError)):
+            derive_key(bytearray(b"pw"), params.salt, params)  # really unrunnable
+    with pytest.raises(KdfPolicyError):
         validate_params(params)
 
 

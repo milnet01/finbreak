@@ -33,6 +33,16 @@ signaling per
 
 ### Fixed
 
+- **Damaged backups, odd security settings and interrupted steps give the right answer** (FIBR-0499)
+  Checking or restoring a damaged backup, or one cut short while it was
+  read, now says the file is not a valid backup instead of stopping with an
+  error. The check screen clears its last verdict when you pick another file
+  or type another password. A vault with no recovery code now says so on the
+  recovery route instead of counting a wrong attempt. Security settings
+  Argon2id cannot run are reported as damaged. And the safety copy of an
+  older vault is no longer lost if the disk fills while it is being
+  refreshed.
+
 - **A computer set to Chinese in Singapore opens finbreak in Simplified Chinese** (FIBR-0485)
   It opened in English before. Taiwan and Hong Kong use Traditional
   Chinese, which finbreak does not have yet, so they still open in English.
