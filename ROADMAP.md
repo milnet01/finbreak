@@ -1656,7 +1656,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0496] **Harden key handling and parameter checks in sign-in and the vault.**
+- ✅ [FIBR-0496] **Harden key handling and parameter checks in sign-in and the vault.**
   Review type: Codebase
   - src/finbreak/services/auth.py:190 — key derivation leaves a copy
     that cannot be wiped, outside INV-3's listed residuals — derive
@@ -1678,6 +1678,14 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     short repr, as BatchFile has.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-01, lane-06, lane-07); review-readability/message2.md § 3.
+  Shipped 2026-11-28 (caa283c). All six findings fixed, each seen red
+  first. derive_raw now hands back its own buffer, which crosses threads
+  as that object. A second unlock locks first. verify_password wipes on
+  a params failure. The cipher level is checked before resume.
+  clear_rows drops the preview state and closes the already-imported
+  question. The ImportSource and ImportPreview reprs are short. Not in
+  this item: auth.py:498, where a missing slot counts as a failed
+  attempt (review-code lane-01, dim 2); FIBR-0499 holds it.
   **Layman:** Makes sure keys are wiped when no longer needed and vault settings are checked before they are used.
   Kind: security.
   Source: full-review-2026-11-28 (review-code).
