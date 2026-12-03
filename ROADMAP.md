@@ -1943,6 +1943,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     in-session password check is titled "Wrong password" though the
     password was never checked — use another title when refused_for is
     set.
+  Also (user decision 2026-12-03): add a show/hide (eye) button to
+  the masked recovery-code field, hidden by default, so a user can
+  check what they typed (review-code RCQ-08, ui/unlock.py:403-407).
+  The reveal must not copy the code anywhere or log it.
   **Layman:** Fixes the wrong-password countdown and a few error messages on the sign-in and settings windows.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -3689,6 +3693,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     or drop the link.
   Detail: docs/reviews/full-review-2026-12-03/review-readme/report.md
   (F4, F5, F8, F9, F18, F19, F22; set-aside badge).
+  Also (user decision 2026-12-03): the README "For maintainers" and
+  "Documentation" sections are the author's own working notes. Label
+  them as such (one line under each heading); do not rewrite them for
+  strangers. Settles review-readme RM-F1, F2, F3, F7 (README.md
+  229-230, 266, 294).
   **Layman:** Fills gaps in the install instructions, such as which folder to use and where the desktop icon comes from.
   Kind: doc-fix.
   Source: full-review-2026-12-03 (review-readme).
