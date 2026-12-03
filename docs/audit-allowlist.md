@@ -279,6 +279,96 @@ Do not delete revoked entries — the history is the value.
 - **Confirmed by phase:** FIBR-0328 (audit tail)
 
 
+## allowlist-007 — ruff:S101 assert in the test suite
+
+- **Status:** active
+- **Tool / rule:** ruff:S101 (run only with `--isolated --select S`; the project selects no S rules)
+- **Location:** every `assert` under `tests/` (about 5,900 hits) and `scripts/`
+- **Why this is a false positive:** pytest asserts are how this suite checks outcomes, and the rule exists for production code run with `python -O`. The project's ruff config selects no S rules; the hit appears only in check-code's supplementary `--isolated --select E,F,B,S` pass. One class, not a per-site judgement.
+- **Suppression applied:** none
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-008 — ruff:S608 on SQL built from placeholders, fixed fragments or sqlite_master names
+
+- **Status:** active
+- **Tool / rule:** ruff:S608
+- **Location:** `src/finbreak/migrations.py` (the v16 step), `repositories/recurring.py`, `repositories/transactions.py` (`_hand_off_sql`, `_split_counts_sql`, the chunked id query), `services/vault_migration.py` (the table row count)
+- **Why this is a false positive:** Each interpolated piece is either a run of `?` or `:name` placeholders sized by the caller's list (every value is bound), a module constant (`_FAMILY_B_ROWS_SQL`), or a table name read from `sqlite_master`, which SQLite cannot bind and which the code double-quotes. No caller text reaches the SQL. Read 2026-12-03 at each site. A new S608 hit elsewhere is not covered by this entry.
+- **Suppression applied:** inline `# nosec B608` (bandit only; ruff does not read it). FIBR-0559 tidies the markers bandit no longer needs; that does not change this verdict.
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-009 — ruff:S310 on the update fetcher's urlopen calls
+
+- **Status:** active
+- **Tool / rule:** ruff:S310
+- **Location:** `src/finbreak/services/update_fetch.py` — the `urllib.request.urlopen` calls in `_get_json` and `download`
+- **Why this is a false positive:** The same sites as allowlist-001, for the same reason: every URL passes `_require_https` first, and `_HttpsOnlyRedirectHandler` re-checks every redirect hop, so no non-https scheme can be opened; the bundled certifi CA set and the Ed25519 check over the downloaded bytes stand behind it.
+- **Suppression applied:** inline `# nosec B310` (bandit)
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-010 — ruff:S103 and semgrep insecure-file-permissions on the staged AppImage
+
+- **Status:** active
+- **Tool / rule:** ruff:S103; semgrep insecure-file-permissions (p/security-audit, p/python)
+- **Location:** `src/finbreak/services/update_installer.py` — `os.chmod(new_file, 0o755)` in the AppImage swap
+- **Why this is a false positive:** 0o755 is the mode an AppImage needs to launch, and the file replaces a `$APPIMAGE` that was already 0o755. The comment above the call says so.
+- **Suppression applied:** inline `# nosec B103` (bandit)
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-011 — ruff:S603 on subprocess calls with a fixed argv
+
+- **Status:** active
+- **Tool / rule:** ruff:S603
+- **Location:** `src/finbreak/services/update_installer.py` — the two `subprocess.Popen` relaunch waiters; `scripts/build-windows-exe.py` — `_pip` and the PyInstaller `subprocess.run`
+- **Why this is a false positive:** Every call passes a list argv built by the project (a fixed `/bin/sh` or PowerShell waiter with our own paths; `sys.executable -m pip` and PyInstaller with repository paths), never `shell=True` and never user text.
+- **Suppression applied:** inline `# nosec B603` on the update_installer sites; none in the script
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-012 — semgrep insecure-file-permissions on the owner-only data folder
+
+- **Status:** active
+- **Tool / rule:** semgrep insecure-file-permissions (p/security-audit, p/python)
+- **Location:** `src/finbreak/paths.py` — `os.chmod(directory, 0o700)`
+- **Why this is a false positive:** 0o700 is the most restrictive useful mode for a folder: owner only. The rule matches any literal `os.chmod` mode; this call tightens permissions, which is the point of it (security-model INV-7).
+- **Suppression applied:** none
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-013 — semgrep python-logger-credential-disclosure on a password-save warning
+
+- **Status:** active
+- **Tool / rule:** semgrep python-logger-credential-disclosure
+- **Location:** `src/finbreak/services/batch_import.py` — `log.warning("batch import: a remembered password was not saved (%s)", type(exc).__name__)`
+- **Why this is a false positive:** The rule keys on the word "password" in the message. The only value logged is the exception's class name; neither the password nor the exception text is formatted in.
+- **Suppression applied:** none
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-014 — security rules on test code: subprocess, fixed test passwords, /tmp strings, XML parsing of our own files
+
+- **Status:** active
+- **Tool / rule:** ruff:S603, S607, S105, S106, S107, S108, S608, S311, S314; semgrep:use-defused-xml, use-defused-xml-parse, hardcoded-password-default-argument
+- **Location:** `tests/` and `tests/fixtures/` (about 135 ruff hits; semgrep at tests/conftest.py, tests/features/i18n/test_catalog_placeholders.py, tests/features/batch_import/test_batch_import.py, tests/features/recovery_key/_recovery_helpers.py)
+- **Why this is a false positive:** Test code runs project tools by argv, uses synthetic passwords for throwaway vaults, names fixed /tmp-style paths in assertions, and parses the repository's own tracked `.ts` translation files. None of it ships or reads untrusted input. A hit in `src/` or `scripts/` is not covered.
+- **Suppression applied:** none
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
+## allowlist-015 — typos: domain terms and quoted text
+
+- **Status:** active
+- **Tool / rule:** typos (default dictionary)
+- **Location:** tree-wide; the words: unparseable, certifi, PN, Flate/flate, SELEC, datas, Nd, parms/Parms, unparented, criticals, UPDAT, Hed, ba, empted, COLUM, caf, DELET, OT, ND, Ue, IZ, makro, VAS, invokable, ded, restor, mis, and "ambiguious" (CPython's own strptime DeprecationWarning, quoted)
+- **Why this is a false positive:** Each is a PDF, library, bank-statement or test-fixture term, a deliberate substring (`"restor" in message`), or a verbatim quote of another program's text. Read 2026-12-03; an earlier prose dismissal (`.ants_review_falsepos.jsonl`) found the same. Misspellings found in the same run (verifys, copys) are filed in FIBR-0559, not covered here.
+- **Suppression applied:** none
+- **Logged:** 2026-12-03
+- **Confirmed by phase:** full-review-2026-12-03 (close-findings; check-code.md)
+
 ## What does NOT belong here
 
 - **Findings that are real but blocked by a missing feature.**

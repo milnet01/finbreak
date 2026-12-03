@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=544 -->
+<!-- ants-roadmap-id-high-water: FIBR=561 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -1859,6 +1859,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-06, lane-07); review-readability/message1.md (10-F01,
   10-F02, 04-F10) and message2.md § 3.
+  Also (full-review-2026-12-03, review-code lane-04 open question):
+  - src/finbreak/ui/import_wizard.py:1852 clear_rows — disconnects the
+    already-imported box only when isVisible(), so a hidden live box
+    keeps the callback holding the file's bytes past a lock — disconnect
+    whenever the box is valid.
   **Layman:** Fixes how importing several files behaves when one file fails or is stopped, so the summary is always right.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -1932,6 +1937,12 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-11); review-readability/message1.md (11-F03, 11-F15) and
   message2.md § 3.
+  Also (full-review-2026-12-03, review-code lane-07;
+  review-readability lane 2 lead):
+  - src/finbreak/ui/recovery_key.py:652-658 — a backoff-refused
+    in-session password check is titled "Wrong password" though the
+    password was never checked — use another title when refused_for is
+    set.
   **Layman:** Fixes the wrong-password countdown and a few error messages on the sign-in and settings windows.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -2003,6 +2014,19 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-14); review-readability/message1.md (14-F03) and
   message2.md § 3.
+  Also (full-review-2026-12-03, review-code lane-08, P3;
+  review-readability lane 5 lead):
+  - scripts/build-smoke.sh:87 — the 0700 mktemp export folder is
+    unreadable where container root is not the host owner (userns-remap,
+    non-root image) — chmod 755; it holds tracked files only.
+  - build-smoke.sh:88 — the export copy in build/ leaks on SIGKILL —
+    prune stale build/smoke-src.* at start.
+  - scripts/_export-tracked-tree.sh:23-31 — a relative dest passes the
+    -d check, then extracts under the repo root — make it absolute
+    first.
+  - build-smoke.sh:89 (perf, UNMEASURED: measure first) — copies the
+    whole tracked tree, though the container reads only pyproject, src
+    and one script — limit the export if it measures large.
   **Layman:** Fixes small gaps in the scripts that build, check and publish a release.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -2024,6 +2048,20 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     on failure — kill and wait in finally.
   Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
   (L03).
+  Also (full-review-2026-12-03, review-tests T1, A3; review-code
+  lane-05):
+  - tests/features/auto_update/test_auto_update.py:2585 — `assert
+    on_progress is not None` runs on the worker thread; a failure opens
+    an unpatched QMessageBox.warning and hangs to the 300 s timeout —
+    patch warning, and record and assert on the GUI thread.
+  - test_auto_update.py:1888
+    test_FIBR0493_release_notes_load_no_local_image —
+    document().resource() is answered by the _NoResourceDocument
+    override, so the test cannot see the image-removal loop — assert no
+    image fragments remain.
+  - update_dialog.py:47-52 assumes setMarkdown lays out no image; a
+    probe shows it holds on this Qt — add a test that spies
+    loadResource.
   **Layman:** Makes the updater's tests prove what they claim, and stops them passing by luck on a busy machine.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-tests).
@@ -2050,6 +2088,14 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     says five suites; _READS_PROSE holds four — correct it.
   Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
   (L03, L12).
+  Also (full-review-2026-12-03, review-tests T8, A3):
+  - tests/features/bundling/test_bundling.py:810-820, :854 —
+    _sandbox_git passes os.environ on, so GIT_DIR or GIT_INDEX_FILE set
+    by a git hook would point git at the outer repo (not confirmed under
+    the hook) — strip the repo-locating GIT_* variables.
+  - test_bundling.py:874-877 — asserts only that /src is not $ROOT —
+    assert it is $SRC_EXPORT and that the export call names the same
+    variable.
   **Layman:** Makes the checks on the release and build scripts test the real behaviour, and run faster.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-tests).
@@ -2093,6 +2139,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     read after the code is made — read it before.
   Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
   (L10, L11).
+  Also (full-review-2026-12-03, review-tests T2):
+  - tests/features/recovery_key/test_sidecar_v2.py:957-959 — checks
+    the fd is closed by its number, so a reused number fails it on
+    correct code — compare the (st_dev, st_ino) recorded at open.
   **Layman:** Makes the recovery-code and upgrade tests check the thing their names promise.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-tests).
@@ -2122,6 +2172,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     literal — delete, or compare to pyproject.toml.
   Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
   (L01, L02).
+  Also (full-review-2026-12-03, review-tests T7):
+  - tests/features/clipboard/test_clipboard.py:266-267 — checks only
+    that the timer is armed — fire timeout and assert the clipboard is
+    cleared.
   **Layman:** Stops several start-up and locking tests from passing for the wrong reason or depending on the date and language.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-tests).
@@ -2147,6 +2201,18 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Schedule with FIBR-0334 (flaky batch-import UI test).
   Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
   (L05, L06).
+  Also (full-review-2026-12-03, review-tests T5, T6, A1):
+  - tests/features/pdf_import/test_pdf_import.py:1814 — "CSV or OFX"
+    fits every PDF refusal — match "far more text" for the three cap
+    cases.
+  - test_pdf_import.py:1684 — the same — match "far more data", as
+    :1671 does.
+  - test_pdf_import.py:1875-1881 — passes if parsing stops after page
+    1 — record the pages read and assert all three.
+  - tests/features/statements/test_statements.py:596 — nothing shows
+    the OSError stub ran — record and assert one call.
+  - tests/features/batch_import/test_batch_import.py:1491 — also
+    assert the settled outcomes.
   **Layman:** Makes the import tests wait for the file to be read before checking, and removes ones that test code that no longer exists.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-tests).
@@ -2207,6 +2273,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     with no assertion left — skipif win32.
   Detail: docs/reviews/full-review-2026-11-28/review-tests/message1.md
   (L09, L12).
+  Also (full-review-2026-12-03, review-tests T3):
+  - tests/features/log_file/test_log_file.py:80 — installs through the
+    link twice, so the link-then-real mix is untested — install once
+    each way and assert one handler.
   **Layman:** Stops these tests leaving files behind, patching the wrong thing, or waiting seconds for nothing.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-tests).
@@ -2260,6 +2330,15 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     the pre-filled column question (FIBR-0085) — say that.
   Detail: docs/reviews/full-review-2026-11-28/verify-delivery/
   report.md (Promises that are not true).
+  Also (full-review-2026-12-03, review-ledger; review-readme
+  set-aside):
+  - README.md:66 vs :16 — per-account currency (FIBR-0087, still
+    [Unreleased]) is stated as current under "Current version: 1.1.0" —
+    mark it upcoming until the release.
+  - README.md:36 — "finbreak 1.0 is the first stable release" — reword
+    for 1.x.
+  - README.md:84 "a new Recurring tab" and :155 "now also runs on
+    Windows" — drop "new" and "now".
   **Layman:** Fixes three sentences in the README that describe the app slightly wrongly.
   Kind: doc-fix.
   Source: full-review-2026-11-28 (verify-delivery).
@@ -2352,6 +2431,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     it once.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (02-F01..F10, 09-F07).
+  Also (full-review-2026-12-03, review-readability lane 1 lead):
+  - src/finbreak/migrations.py:528-529 — the v16 step returns early
+    when already at 16, yet run_migrations (:77) still logs "migrated
+    schema to version 16" — have the step report whether it ran.
   **Layman:** Tidies the upgrade and backup code so a future safety fix cannot be made in one copy and missed in the others.
   Kind: refactor.
   Source: full-review-2026-11-28 (review-readability).
@@ -2399,6 +2482,19 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     — describe crypto.py and keywrap.py as they are.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (01-F01..F05, 01-F08..F14).
+  Also (full-review-2026-12-03, review-readability lane 1; review-code
+  lane-01):
+  - src/finbreak/vault.py:354-356 — the rewritten comment still says a
+    caller that read the level from a file checked it;
+    vault_migration.resume (:975) does not, and is safe only because
+    auth.py:523 checked — say so in resume's docstring, or check there
+    (same problem as the vault.py:351 bullet above).
+  - src/finbreak/errors.py:89-90 — VaultStateError's docstring says "a
+    mixed presence state"; NoRecoveryKeyError (:104) and other
+    subclasses are not — reword it, and say subclasses are caught first.
+  - src/finbreak/services/auth.py:695-696 _open_with — locks the
+    current session before the new open, so a failed open loses it;
+    reached only while locked today — document it, or open first.
   **Layman:** Tidies the encryption code's comments and repeated lists so they say what the code does.
   Kind: refactor.
   Source: full-review-2026-11-28 (review-readability).
@@ -2427,6 +2523,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     with the rule.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (03-F01..F09).
+  Also (full-review-2026-12-03, review-readability lane 3):
+  - src/finbreak/importers/standard_bank.py:174 _CACHE_PAGES_UP_TO —
+    counts letters, not pages (`cached += len(text)`, :1350) — put the
+    unit in the name. Its size is measured under FIBR-0538.
   **Layman:** Tidies the Standard Bank statement reader so its four copies of the same calculation cannot drift apart.
   Kind: refactor.
   Source: full-review-2026-11-28 (review-readability).
@@ -2453,6 +2553,19 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     module — move it beside the import service.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (04-F01..F09).
+  Also (full-review-2026-12-03, review-readability lane 3):
+  - src/finbreak/importers/csv_importer.py:66 read_rows — says "Every
+    data row" but refuses past _MAX_CSV_ROWS (:94) — say so (with the
+    :40-52 bullet above).
+  - csv_importer.py:33-35 — a third hand-typed 100_000
+    (pdf_importer.py:55, ofx_importer.py:43) called "the PDF and OFX
+    caps' number" — derive it or reword.
+  - src/finbreak/services/batch_import.py:8 — "the two caps"; there
+    are three — drop the count.
+  - batch_import.py:785 — what header None means is unsaid — one
+    docstring line.
+  - src/finbreak/services/import_.py:254-255 — "a benign TOCTOU"
+    contradicts :60-61 (checked on the descriptor) — delete it.
   **Layman:** Corrects comments in the import code and makes shared helpers look shared.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-readability).
@@ -2568,6 +2681,14 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     — keep one, drop the history.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (08-F03..F15).
+  Also (full-review-2026-12-03, review-readability lane 5):
+  - src/finbreak/services/update.py:425 — the comment stops
+    mid-sentence ("unless a write") — finish it (DownloadWriteError).
+  - update.py:491 — tests update_fetch.DownloadWriteError though the
+    fetcher is injected (:277) — say a fetcher must raise it.
+  - src/finbreak/ui/update_dialog.py:34 _NoResourceDocument — says
+    neither what it blocks nor how it relates to the image removal,
+    which is the real defence — one line.
   **Layman:** Corrects comments in the start-up, self-test and updater code that describe older behaviour.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-readability).
@@ -2604,6 +2725,12 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     the rule.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (09-F01..F06, 09-F08..F15).
+  Also (full-review-2026-12-03, review-readability lane 5):
+  - src/finbreak/ui/main_window.py:2101 _install_failure_text — now
+    also explains download save failures (:2151) — rename it, e.g.
+    _update_failure_text.
+  - main_window.py:2154 — a second, separately translated generic
+    failure sentence beside :2121 — reuse one.
   **Layman:** Tidies the main window code so the list of tabs and repeated steps live in one place.
   Kind: refactor.
   Source: full-review-2026-11-28 (review-readability).
@@ -2623,6 +2750,13 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     document it.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (10-F03..F09).
+  Also (full-review-2026-12-03, review-readability lane 4):
+  - src/finbreak/ui/import_wizard.py:172-174 — calls _import_again_box
+    "the open" question, but nothing resets it when it closes normally —
+    say it may be closed or deleted.
+  - import_wizard.py:1838-1842 clear_rows docstring — omits the newly
+    dropped source path, hash and open question — list them, or say
+    "everything held for the picked file".
   **Layman:** Renames a few confusing names in the import screens and fixes comments that point at the wrong function.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-readability).
@@ -2658,6 +2792,17 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     writes window.ini — rename.
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (11-F01, 11-F02, 11-F04..F14).
+  Also (full-review-2026-12-03, review-readability lane 4; review-code
+  lane-07):
+  - src/finbreak/ui/unlock.py:52 — the count is now eight message
+    functions (the :51 bullet above) — drop the count.
+  - unlock.py:310-324 and first_run.py:177-188 — is_deriving was
+    added, but reject and closeEvent still repeat `self._worker is not
+    None` — call is_deriving().
+  - unlock.py:440 and :482 — raw is now the one live key buffer —
+    comment that every path hands it on or wipes it.
+  - unlock.py:311-312 is_deriving docstring — says Quit "asks";
+    main_window.py:1038 silently does nothing — correct it.
   **Layman:** Tidies the sign-in, recovery-code and settings windows so repeated code cannot drift apart.
   Kind: refactor.
   Source: full-review-2026-11-28 (review-readability).
@@ -2732,6 +2877,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-readability/
   message1.md (12-F07..F09, 12-F13, 12-F17, 12-F18, 13-F02..F07,
   13-F10).
+  Also (full-review-2026-12-03, review-readability lane 4):
+  - src/finbreak/ui/accounts.py:66-70 _as_typed — a third way to
+    escape user text for Qt beside alerts_dialog.py:139 and
+    import_batch.py:296 — one shared UI helper that names its whitespace
+    mode.
   **Layman:** Corrects comments and names on the accounts, statements, transfers, recurring, forecast and report screens.
   Kind: review-fix.
   Source: full-review-2026-11-28 (review-readability).
@@ -2784,6 +2934,13 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     D14) is unprofiled (info).
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (P1).
+  Also (full-review-2026-12-03, review-code lane-03, P1), UNMEASURED:
+  measure first:
+  - src/finbreak/importers/standard_bank.py:174 _CACHE_PAGES_UP_TO =
+    200_000 letters — about 400 MB of pdfminer pages by the module's own
+    2 KB-per-letter figure (an extrapolation, not a measurement) — GNU
+    time -v peak RSS on a 20-page non-Standard-Bank PDF at 0, 50k, 100k
+    and 200k; the comment records 1.6 s vs 2.8 s.
   **Layman:** Checks whether importing a large file is slower than it needs to be, and speeds up only what proves slow.
   Kind: perf.
   Source: full-review-2026-11-28 (review-code).
@@ -2806,6 +2963,15 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     thread.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (P2).
+  Also (full-review-2026-12-03, review-code P1), UNMEASURED: measure
+  first:
+  - src/finbreak/importers/pdf_importer.py:297 _refuse_too_much_text —
+    a per-token count now runs inside the decrypt on the UI thread
+    (import_wizard.py:1040, batch_import.py:558), then again on the
+    worker — py-spy on the GUI thread, and decrypt_to_plaintext timed at
+    ecb6671 vs HEAD.
+  - pdf_importer.py:382 _lzw_capped — pure-Python LZW on the same
+    UI-thread path.
   **Layman:** Checks whether the import window freezes on big files, and moves only the slow parts off the screen's thread.
   Kind: perf.
   Source: full-review-2026-11-28 (review-code).
@@ -2912,6 +3078,12 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     update check off.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (P5).
+  Also (full-review-2026-12-03, review-code P2), UNMEASURED: measure
+  first:
+  - src/finbreak/ui/update_dialog.py:48-61 — a fragment walk and
+    per-image removal with undo entries on the UI thread, for notes up
+    to 4 MiB — time UpdateDialog with 5 KB vs 4 MiB notes;
+    setUndoRedoEnabled(False) is the cheap change.
   **Layman:** Checks whether unlocking, upgrading, restoring a backup or updating freezes the window, and moves only the slow parts.
   Kind: perf.
   Source: full-review-2026-11-28 (review-code).
@@ -3247,9 +3419,403 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   matching a pattern, and INV-7 restated for the random name.
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   lane-01.
+  Also (full-review-2026-12-03, review-code lane-02;
+  review-readability lane 2), the same cleanup contract:
+  - src/finbreak/services/vault_migration.py:682-685 _finish — never
+    removes _copy_owner_only's `.pre-v2` `.tmp` debris, so a crash-left
+    `-wal.tmp` can outlive the migration — unlink the rollback `.tmp`
+    paths migration_artefacts lists.
+  - docs/security-model.md INV-12 — names only the sidecars' `.tmp`
+    files; reset also removes the `.pre-v2` database and WAL `.tmp`
+    files — say so.
+  - vault_migration.py:710-715 — the `.tmp` suffix is hand-kept beside
+    _copy_owner_only's — one module constant, covering the rollback
+    sidecar too.
+  - vault_migration.py:125-139 — a fourth guarded temp-write;
+    backup.py:834, recovery_key.py:343 and crypto.py:512 each differ —
+    share one helper when this item moves the sidecar write to
+    O_EXCL|O_NOFOLLOW.
+  - vault_migration.py:110-113 — the docstring credits O_EXCL with
+    more than the temp path it now guards, and tells history — rewrite
+    it.
+  - vault_migration.py:135 — _fsync reopens the temp file by path
+    after close — fsync the open handle.
+  Two copies writing one sidecar is not a supported case
+  (single_instance.py guards it), but the guard fails open by design,
+  so this item stays.
   **Layman:** Stops two copies of finbreak, writing the key file at the same moment, from leaving it unreadable.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code lane-01, crypto.py:480), queued from FIBR-0499.
+
+- 📋 [FIBR-0545] **PDF import: close the routes a crafted file takes past the FIBR-0494 caps.**
+  Review type: Codebase
+  - src/finbreak/importers/pdf_importer.py — the FIBR-0494 text cap
+    and decoded-size measure can each be got past by a crafted PDF
+    (resource exhaustion, security-model INV-5b). Eight routes:
+    3 HIGH, 4 MEDIUM and one unrated lead. All are confirmed except
+    one HIGH, whose qpdf side was not run. Write a red test for each before its fix.
+  - Details stay out of this public bullet. They are in the gitignored
+    review files below, rows RC-06..RC-10, RC-12, RC-13 and RDL-08 of
+    dispositions.md.
+  Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
+  (lane-03); message2.md part 3; dispositions.md.
+  **Layman:** Stops a specially made PDF from slipping past finbreak's size limits and exhausting memory.
+  Kind: security.
+  Source: full-review-2026-12-03 (review-code lane-03, P1; review-readability lane 3 lead).
+
+- 📋 [FIBR-0546] **Sign-in: wipe key buffers on every exit, including a window closed mid-derive.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py:2287 closeEvent — one exit path can
+    drop a derived key buffer unwiped (security-model INV-3).
+    Investigate whether it is reachable, then fix it.
+  - src/finbreak/services/auth.py:292-294 complete_first_run — the key
+    and code are generated before the try whose finally wipes the
+    caller's buffer, so the promised wipe on every exit can be skipped —
+    move them inside it.
+  - src/finbreak/crypto.py:196-214 — a damaged local cost record can
+    still end as an unhandled error or a very long derive — map it to
+    KdfPolicyError, or narrow the comment to what holds.
+  Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
+  (lane-01; P2 and P3 open questions); dispositions.md rows RC-01,
+  RC-02, RCQ-13.
+  **Layman:** Makes sure secret keys are wiped from memory on every path, including closing the window while it unlocks.
+  Kind: security.
+  Source: full-review-2026-12-03 (review-code lane-01, P2, P3).
+
+- 📋 [FIBR-0547] **Masking long numbers: cover dot, slash and other separators, and spare dates.**
+  Review type: Codebase
+  - src/finbreak/text.py:43 _LONG_NUMBER — numbers grouped with dots,
+    slashes, tabs, NBSP or double spaces reach a plain exported PDF and
+    import errors unmasked (security-model T10) — widen the separator
+    set.
+  - text.py:43 — a dash or compact date (2024-01-15, 20240115) is
+    masked to "•••• 0115", so a date-parse error hides the bad date.
+    FIBR-0146 INV-3 says "six or more digits", so the code matches the
+    spec: amend INV-3 to exempt date-shaped values, then exempt them.
+  - text.py:44 _NUMBER_MASK — a second copy of ui/accounts.py:86 _MASK
+    — take one from the other, or name the copy.
+  - tests/features/pdf_export/test_pdf_export.py:297 — no dashed card
+    and no exactly-six-digit case — add both, each with a not-in-output
+    check.
+  Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
+  (lane-03, lane-04); review-readability/message-1.md (lane 1);
+  review-tests/message1.md (T8).
+  **Layman:** Hides card and account numbers written with dots or slashes in reports, and stops dates being hidden by mistake.
+  Kind: security.
+  Source: full-review-2026-12-03 (review-code lane-03, lane-04; review-readability lane 1; review-tests T8).
+
+- 📋 [FIBR-0548] **Batch import: fix the held-text cap and the named-pipe freeze in scan.**
+  Review type: Codebase
+  - src/finbreak/services/batch_import.py:700-712 answer — a record
+    leaving needs_mapping by decline or cap refusal keeps source_text,
+    so the held meter stays at the cap and every later answer is refused
+    — release its text and plaintext there.
+  - docs/specs/FIBR-0085-batch-import-service.md § 4.3 — says a cap
+    trip "makes ONLY that record not_attempted"; the code meets the
+    words, not the intent. Decided 2026-12-03: fix the code as above,
+    add to § 4.3 that a record leaving the wait releases its held text,
+    and update test_FIBR0494_an_answer_honours_the_held_text_cap.
+  - batch_import.py:378-382 held_bytes — counts str characters, not
+    bytes, so astral text lets the 256 MiB cap reach about 1 GiB — count
+    the encoded length, and say so in the docstring.
+  - src/finbreak/importers/sniff.py:31 — batch scan sniffs by path
+    with a blocking open, so a FIFO still freezes the GUI thread before
+    the FIBR-0494 regular-file check — check the file type first.
+  Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
+  (lane-04, P1); message2.md part 3; review-readability/message-1.md
+  (lane 3).
+  **Layman:** Stops one large batch file from blocking every later file, and stops a special file from freezing the window.
+  Kind: fix.
+  Source: full-review-2026-12-03 (review-code lane-04, P1; review-readability lane 3).
+
+- 📋 [FIBR-0549] **Backup: refuse a damaged params.json as not a backup, and tidy the check screen.**
+  Review type: Codebase
+  - src/finbreak/services/backup.py:777 and crypto.py:111 — a huge
+    integer in params.json raises a plain ValueError that
+    _MALFORMED_SIDECAR does not catch, so verify stops with an error and
+    restore skips its normalisation (the unfinished half of FIBR-0499) —
+    catch it; red test first.
+  - backup.py:784-785 — the RecursionError comment credits
+    "JSONDecodeError above"; ValueError now covers both — correct it.
+  - src/finbreak/ui/backup_verify.py:171-175 _sync_ok — also clears
+    the verdict, unlike its five sibling _sync_ok methods — move the
+    clearing to its own slot.
+  Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
+  (lane-02); message2.md part 3; review-readability/message-1.md (lane
+  2).
+  **Layman:** Makes checking or restoring a damaged backup show a clear message instead of an error.
+  Kind: fix.
+  Source: full-review-2026-12-03 (review-code lane-02; review-readability lane 2).
+
+- 📋 [FIBR-0550] **Updater: a stale download must not act on a newer prompt, and disk errors must say disk.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py:2028-2049 — one shared
+    _download_prompt: an old DownloadWorker's ready, failed or progress
+    passes _download_prompt_live() against a newer prompt (FIBR-0054
+    INV-9) — capture the prompt per worker and compare it.
+  - src/finbreak/services/update_fetch.py:236, :262 — the file close
+    and the cleanup unlink sit outside _disk_errors, so a disk failure
+    reads as a dropped connection — wrap the close; suppress OSError on
+    the unlink.
+  - src/finbreak/services/update_installer.py:461 — an unguarded
+    log.close() re-raises a swallowed flush OSError and replaces
+    UpdateError (probed on /dev/full) — suppress OSError, as
+    _run_before_exec does.
+  - update_fetch.py:36-39 — says the header phase is bounded by the
+    socket timeout; that bound is per read only — correct the comment.
+  Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
+  (lane-05, lane-06); review-readability/message-1.md (lane 5).
+  **Layman:** Fixes two rare update mix-ups: an old download answering a new prompt, and a full disk reported as a network fault.
+  Kind: fix.
+  Source: full-review-2026-12-03 (review-code lane-05, lane-06; review-readability lane 5 lead).
+
+- 📋 [FIBR-0551] **Unlock backoff: stamp a failure after the password check, and take the clock out of its two tests.**
+  Review type: Test
+  - src/finbreak/ui/recovery_key.py:638 and main_window.py:1511 — read
+    datetime.now(UTC) before UnlockThrottle.check runs the Argon2id
+    verify, and record_failure (_unlock_throttle.py:110) stamps that
+    earlier time, so the derive eats into the one-failure delay
+    (BASE_DELAY_SECONDS 1.0) — stamp the time after the verify.
+  - tests/features/recovery_key/test_settings_flows.py:138 and
+    tests/features/password_hint/test_password_hint.py:148 (both HIGH) —
+    rely on the second try landing inside that 1 s delay, so a slow
+    derive under xdist fails them on correct code — freeze the clock the
+    module reads, or seed failures, and assert fail_count.
+  Detail: docs/reviews/full-review-2026-12-03/review-tests/message1.md
+  (T2, T3, A3).
+  **Layman:** Makes the wait after a wrong password last its full time, and stops two tests failing at random on slow machines.
+  Kind: fix.
+  Source: full-review-2026-12-03 (review-tests T2, T3, A3).
+
+- 📋 [FIBR-0552] **Add regression tests for the changed import, batch and PDF hunks.**
+  Review type: Test
+  Each change below passes the whole suite if reverted:
+  - src/finbreak/ui/accounts.py:476 — _as_typed on the Forget
+    statement password question.
+  - src/finbreak/ui/manual_entry.py:68 — the error label's PlainText
+    format.
+  - src/finbreak/ui/import_wizard.py:1847-1850 — clear_rows resetting
+    _pending_hint, _source_path, _source_sha256 and _header.
+  - src/finbreak/services/batch_import.py:541 — text dropped after the
+    PDF worker read.
+  - batch_import.py:382 — held_bytes counting decrypted PDF bytes.
+  - batch_import.py:823 — the held cap on the rescan path.
+  - src/finbreak/importers/standard_bank.py:1353 — pages kept cached
+    under _CACHE_PAGES_UP_TO.
+  - src/finbreak/importers/pdf_importer.py:303, :426 — /DecodeParms
+    reaching _early_change.
+  - pdf_importer.py:396 — an optional leading `<~` on ASCII85.
+  Detail: docs/reviews/full-review-2026-12-03/review-tests/message1.md
+  (A1, MISSING-TEST).
+  **Layman:** Adds tests so recent import fixes cannot be undone without a test noticing.
+  Kind: test.
+  Source: full-review-2026-12-03 (review-tests A1).
+
+- 📋 [FIBR-0553] **Add regression tests for the changed vault, sign-in and key-wipe hunks.**
+  Review type: Test
+  Each change below passes the whole suite if reverted:
+  - src/finbreak/db.py:36 and migrations.py _migrate_to_v16 — BEGIN
+    IMMEDIATE, so a second migrator waits (needs two connections).
+  - src/finbreak/vault.py Vault.open — closing the old connection.
+  - src/finbreak/services/auth.py complete_unlock — wiping raw when
+    sidecar_version raises.
+  - auth.py complete_first_run — zeroing the caller's buffer
+    (kek_master = raw).
+  - src/finbreak/ui/first_run.py _on_derived — wiping raw when params
+    is None.
+  - src/finbreak/ui/_unlock_throttle.py check — reset on success, and
+    nothing recorded when verify raises.
+  - src/finbreak/services/vault_migration.py write_rollback_copy — the
+    old sidecar copy surviving a failed retake.
+  - ui/unlock.py and ui/first_run.py @Slot(object) — no test drives a
+    real DeriveWorker into _on_derived and checks the buffer is wiped.
+  Detail: docs/reviews/full-review-2026-12-03/review-tests/message1.md
+  (A2, A3, MISSING-TEST).
+  **Layman:** Adds tests so recent sign-in and key-wiping fixes cannot be undone without a test noticing.
+  Kind: test.
+  Source: full-review-2026-12-03 (review-tests A2, A3).
+
+- 📋 [FIBR-0554] **Add regression tests for the changed updater and build-smoke hunks.**
+  Review type: Test
+  Each change below passes the whole suite if reverted:
+  - src/finbreak/services/update_fetch.py download — open(dest)
+    failing is blamed on the disk.
+  - update_fetch.py — the final flush failing is blamed on the disk.
+  - scripts/_export-tracked-tree.sh — a tracked (dangling) symlink is
+    exported.
+  - _export-tracked-tree.sh — a wrong argument count and a
+    non-directory dest exit 2.
+  - scripts/build-smoke.sh — the EXIT trap removes the export copy.
+  Detail: docs/reviews/full-review-2026-12-03/review-tests/message1.md
+  (A3, MISSING-TEST).
+  **Layman:** Adds tests so recent updater and build-check fixes cannot be undone without a test noticing.
+  Kind: test.
+  Source: full-review-2026-12-03 (review-tests A3).
+
+- 📋 [FIBR-0555] **CHANGELOG: add the missing [Unreleased] entries and correct the FIBR-0499 restore wording.**
+  Review type: Document
+  - CHANGELOG.md [Unreleased] — no entry for FIBR-0497 (recovery-code
+    field masked; PDF export masks long numbers) or FIBR-0500 (a full
+    disk during an update download is named as such) — add them.
+  - FIBR-0496 and FIBR-0498 (with FIBR-0491) — shipped with no entry
+    and no recorded decision — add an entry, or record "No CHANGELOG
+    entry" and why in each item.
+  - FIBR-0495 — a build-container change only — record "No CHANGELOG
+    entry" in the item.
+  - CHANGELOG.md:37-38 FIBR-0499 — says checking or restoring a
+    damaged backup "says the file is not a valid backup"; restore says
+    "That backup couldn't be restored…" (main_window.py:1762) — reword.
+  Detail: docs/reviews/full-review-2026-12-03/review-ledger.md (Q2);
+  verify-delivery/report.md (FIBR-0499).
+  **Layman:** Lists recent fixes in the change log and corrects one sentence about damaged backups.
+  Kind: doc-fix.
+  Source: full-review-2026-12-03 (review-ledger; verify-delivery).
+
+- 📋 [FIBR-0556] **README install steps: answer what a new user is left asking.**
+  Review type: Document
+  - README.md:171, :174 — which folder the AppImage commands run in —
+    say it.
+  - README.md:176-185 — the .desktop example has no Exec= line, and
+    the AppImage installs no icon — give both.
+  - README.md:191-208 — nothing on an existing AppImage install, the
+    vault carrying over, or the update check — add a short note.
+  - README.md:205 — wget and gpg assumed — name them.
+  - README.md:210, :223 — where to keep finbreak.exe and how to get a
+    Start-menu shortcut — say it.
+  - README.md:213-214 — "testers" and the on-demand CI build — say who
+    runs it and where the artefact is.
+  - README.md:221 — how to find one's version — Help → About.
+  - README.md:13 — the Status badge links to an empty target — link it
+    or drop the link.
+  Detail: docs/reviews/full-review-2026-12-03/review-readme/report.md
+  (F4, F5, F8, F9, F18, F19, F22; set-aside badge).
+  **Layman:** Fills gaps in the install instructions, such as which folder to use and where the desktop icon comes from.
+  Kind: doc-fix.
+  Source: full-review-2026-12-03 (review-readme).
+
+- 📋 [FIBR-0557] **README usage and glossary: where data lives, how to lock, and stale glossary entries.**
+  Review type: Document
+  - README.md:36 — "Your vault" before vault is explained (:40) — say
+    "your encrypted vault".
+  - README.md:40, :234 — nowhere says where the vault lives — add
+    where data lives, backing up and uninstalling.
+  - README.md:42-47 and :136-140 — the recovery code is described
+    twice — keep one.
+  - README.md:64 vs :74 — account "Type" and category "Type" read as
+    one — say "account type".
+  - README.md:241 — "current account" is ambiguous, and where to add
+    one is unsaid (the Accounts tab, or let the import create it).
+  - README.md:250 — how to lock by hand (File → Lock).
+  - README.md:283-285 — Phase A and Phase B; the glossary has no Phase
+    B — add it or drop the labels.
+  - README.md:296-297 — "created on first use" is stale; docs/ideas.md
+    exists — reword.
+  - docs/glossary.md:37 — Category tree says sub-category is
+    "optional, future" with two levels; the app shows three (FIBR-0154)
+    — correct.
+  - docs/glossary.md:36 — Base currency is per profile; currency is
+    per account since FIBR-0087 — correct.
+  - docs/glossary.md:42 — a Flatpak / Flathub entry, dropped by
+    FIBR-0159 — remove it or mark it historical.
+  Detail: docs/reviews/full-review-2026-12-03/review-readme/report.md
+  (F6, F11-F17, F20, F21, F23; set-aside glossary).
+  **Layman:** Explains where your data is kept and how to lock the app, and corrects three out-of-date glossary entries.
+  Kind: doc-fix.
+  Source: full-review-2026-12-03 (review-readme).
+
+- 📋 [FIBR-0558] **Specs and audit allowlist: two broken tables and drifted citations.**
+  Review type: Document
+  - docs/specs/FIBR-0019-master-password-recovery-key.md:1049 — an
+    unescaped pipe in `str | None` splits the loop-11 row — escape it.
+  - docs/specs/FIBR-0032.md:507 — the same, in `QTableWidgetItem |
+    None`.
+  - docs/specs/FIBR-0050.md:344 — cites the test by its old name at
+    :317; it is now test_INV6_preview_result_feeds_pipeline… at :310 —
+    update it.
+  - docs/specs/FIBR-0050.md:348, :1100 — cite `.claude/workflow.md`,
+    which is not in this repository — name the global workflow instead.
+  - docs/specs/FIBR-0146.md:359-384 — nine line citations have drifted
+    (import_wizard.py, csv_importer.py, services/import_.py) — refresh
+    them or cite by symbol.
+  - docs/audit-allowlist.md:179 — select_combo_data is now at
+    _widgets.py:32 — drop the line number.
+  - docs/audit-allowlist.md:163-164 — cite the generated ROADMAP.md by
+    line — cite FIBR-0068 and FIBR-0069 by id.
+  - docs/standards/spec-format-overrides.md does not exist, so
+    spec_lint reports missing_section on every spec written to this
+    project's layout — record the layout there.
+  Detail: docs/reviews/full-review-2026-12-03/check-doc-facts.md
+  (findings 1, 2, 4; candidates C, D; observations).
+  **Layman:** Repairs two broken tables and out-of-date references in the design documents.
+  Kind: doc-fix.
+  Source: full-review-2026-12-03 (check-doc-facts).
+
+- 📋 [FIBR-0559] **check-code tidy: stale bandit nosec markers and two misspelt test names.**
+  Review type: Debt
+  - src/finbreak/migrations.py:531, :539;
+    repositories/recurring.py:46; repositories/transactions.py:70, :74,
+    :89, :92, :93, :167; services/vault_migration.py:165 — bandit
+    reports each `# nosec B608` there matches no finding on its line
+    (re-run 2026-12-03) — drop each marker bandit no longer needs,
+    re-running bandit after each, so none hides a later real hit.
+  - tests/features/backup/test_backup.py:2340 (verifys) and
+    tests/features/recovery_key/test_migration.py:2646 (copys) —
+    misspelt possessives in test names — rename; nothing else cites
+    them.
+  - No typos config: generated ROADMAP.md and
+    .ants_review_falsepos.jsonl give 74 of 238 hits, and
+    tests/fixtures/windows_build/vault.db reaches it as text — add
+    excludes and treat .db as binary.
+  Detail: docs/reviews/full-review-2026-12-03/check-code.md.
+  **Layman:** Removes leftover tool markers that could hide a future warning, and fixes two misspelt test names.
+  Kind: audit-fix.
+  Source: full-review-2026-12-03 (check-code).
+
+- 📋 [FIBR-0560] **Bump dependencies to latest and pin the build-smoke test image by digest.**
+  Review type: Debt
+  - pyproject.toml — behind with no recorded hold
+    (docs/standards/dependencies.md): PySide6 and its
+    Essentials/Addons/shiboken6 6.11.1 (6.12.1), cryptography 50.0.0
+    (51.0.0, a major), pikepdf 10.9.1 (10.18.3), pdfplumber 0.11.10,
+    ruff 0.15.11 (0.17.6), mypy 2.1.0 (2.4.1), pytest 9.0.3 (9.2.0),
+    pip-audit 2.10.0, PyYAML 6.0.3, types-PyYAML, pyinstaller 6.21.0
+    (6.22.3). Versions as read 2026-12-03; re-read at bump time.
+  - scripts/_build-smoke-in-container.sh:95, :112, :114 — pip-audit
+    and pyinstaller pins copied from pyproject.toml — bump both
+    together, or read them from pyproject.
+  - scripts/ci-setup.sh — shellcheck 0.11.0 (0.12.0), zizmor 1.29.0
+    (1.33.1).
+  - .github/workflows/ci.yml:52 and scripts/build-smoke.sh:22 — the
+    python:3.12-slim-bookworm digest is older than the tag — refresh
+    both (bookworm stays held, ci.yml:39); Dependabot has no docker
+    entry.
+  - scripts/build-smoke.sh:23 — debian:13-slim by tag only — pin it by
+    digest like the build image.
+  Detail: docs/reviews/full-review-2026-12-03/check-dependencies.md.
+  **Layman:** Updates the libraries and tools finbreak is built with to their newest versions, as the project's policy asks.
+  Kind: fix.
+  Source: full-review-2026-12-03 (check-dependencies).
+
+- 📋 [FIBR-0561] **PDF importer: named LZW codes, one refusal message and accurate docstrings.**
+  Review type: Debt
+  Do after FIBR-0545, which changes the same file.
+  - src/finbreak/importers/pdf_importer.py:345 _UNREADABLE —
+    read_untrusted (:284) still builds the same text inline — raise with
+    the constant.
+  - pdf_importer.py:77 _TooBig — no code treats it apart any more —
+    reword its docstring or fold it into PdfRefusal.
+  - pdf_importer.py:365 — the docstring omits its three refusals — say
+    when it refuses, and make :330 say "any filter after the failure".
+  - pdf_importer.py:451 — LZW codes 256, 257 and 258 are bare numbers,
+    and `code != 256` at :457 is dead — name them and drop it.
+  - pdf_importer.py:590 — a form is wrapped as a pikepdf.Page with no
+    reason given — one comment.
+  Detail:
+  docs/reviews/full-review-2026-12-03/review-readability/message-1.md
+  (lane 3).
+  **Layman:** Tidies the PDF reader's code so its limits are easier to follow and change safely.
+  Kind: refactor.
+  Source: full-review-2026-12-03 (review-readability lane 3).
 
 ## v1.0.x — patch stream
 
