@@ -65,6 +65,10 @@ signaling per
   of more than 100,000 rows is refused, as the security model promised. A
   batch import stops once its waiting files hold 256 MiB. Picking a named pipe
   or a device no longer freezes the app.
+- **Specially built PDFs can no longer get past those limits** (FIBR-0545).
+  A PDF built to slip around the size checks of the last change, or to draw
+  millions of shapes instead of letters, is now refused before it can use up
+  memory.
 
 ## [1.1.0] - 2026-11-18
 

@@ -402,7 +402,10 @@ be checkable. Enforcement arrives in step with the code:
   `_MAX_DECODED_BYTES` (64 MiB) in total. **And by FIBR-0494
   (2026-11-28):** every filter is charged at its decoded size, and a page or
   document showing more text than a statement does is refused, since the
-  reader builds one object per letter. What stays unbounded is the
+  reader builds one object per letter. **And by FIBR-0545
+  (2026-12-03):** a page or document whose shapes, drawn forms and
+  operands would make the reader build far more than a statement does is
+  refused too. What stays unbounded is the
   decoding `pikepdf.open` itself performs while parsing (object and
   cross-reference streams). **Revisit if finbreak ever ingests PDFs from an
   untrusted channel** (a shared inbox, a sync folder, a server). That

@@ -3451,7 +3451,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code lane-01, crypto.py:480), queued from FIBR-0499.
 
-- 📋 [FIBR-0545] **PDF import: close the routes a crafted file takes past the FIBR-0494 caps.**
+- 🚧 [FIBR-0545] **PDF import: close the routes a crafted file takes past the FIBR-0494 caps.**
   Review type: Codebase
   - src/finbreak/importers/pdf_importer.py — the FIBR-0494 text cap
     and decoded-size measure can each be got past by a crafted PDF

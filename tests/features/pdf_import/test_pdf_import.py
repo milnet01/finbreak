@@ -1866,3 +1866,262 @@ def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
     assert still_open == [], (
         f"pages {still_open} were still cached when a later one was read"
     )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0545 — the routes a crafted file took past the FIBR-0494 caps
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    "between", [b"q", b"xyz"], ids=["known-operator", "unknown-word"]
+)
+def test_FIBR0545_text_left_on_the_operand_stack_is_still_counted(between):
+    """pdfminer pops only as many operands as an operator takes and ignores a
+    word it does not know, so in ``(text) q Tj`` the string waits on its stack
+    for ``Tj``. The counter forgot it at ``q``."""
+    from finbreak.importers.pdf_importer import _MAX_PAGE_GLYPHS, PdfImporter
+
+    content = (
+        b"BT /F1 1 Tf 10 700 Td ("
+        + b"a" * (_MAX_PAGE_GLYPHS + 1)
+        + b") "
+        + between
+        + b" Tj ET"
+    )
+    with pytest.raises(ValueError, match="far more text"):
+        PdfImporter.decrypt_to_plaintext(_text_pdf([content]))
+
+
+def test_FIBR0545_a_form_named_with_an_escape_is_counted():
+    """``/F#6d0`` is the name ``/Fm0``. pdfminer decodes the escape and draws
+    the form; the counter looked up the escaped spelling and skipped it."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    with pytest.raises(ValueError, match="far more text"):
+        PdfImporter.decrypt_to_plaintext(
+            _text_pdf([b"/F#6d0 Do " * 200], form=_shows(1000))
+        )
+
+
+def _ccitt_pdf(*, as_content: bool, as_image: bool) -> bytes:
+    """A CCITT stream marked ``/Subtype /Image``, used as the page's content,
+    as an image XObject, or both."""
+    import zlib
+
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(612, 792))
+    stream = pikepdf.Stream(pdf, zlib.compress(b" " * (80 * 1024 * 1024), 9))
+    stream.Type, stream.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    stream.Width = stream.Height = 1
+    stream.ColorSpace, stream.BitsPerComponent = pikepdf.Name.DeviceGray, 1
+    stream.Filter = pikepdf.Name.CCITTFaxDecode
+    indirect = pdf.make_indirect(stream)
+    page = pdf.pages[0]
+    if as_image:
+        page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im0=indirect))
+        drawn = pdf.make_indirect(pikepdf.Stream(pdf, b"q /Im0 Do Q"))
+        page.Contents = pikepdf.Array([drawn, indirect]) if as_content else drawn
+    else:
+        page.Contents = indirect
+    out = io.BytesIO()
+    pdf.save(
+        out, compress_streams=False, stream_decode_level=pikepdf.StreamDecodeLevel.none
+    )
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "as_image", [False, True], ids=["content", "content-and-image"]
+)
+def test_FIBR0545_an_image_subtype_does_not_exempt_page_content(as_image):
+    """``/Subtype /Image`` is whatever the file says. pdfminer decodes CCITT on
+    any stream it reads as content, so only a stream reached as an image and
+    nothing else may stay at its stored size."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(_ccitt_pdf(as_content=True, as_image=as_image))
+
+
+def test_FIBR0545_a_ccitt_image_still_opens():
+    """A scanned statement's CCITT image is read only as an image: the table
+    reader never decodes it, so it must still open."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    PdfImporter.decrypt_to_plaintext(_ccitt_pdf(as_content=False, as_image=True))
+
+
+def test_FIBR0545_one_decode_parms_dictionary_applies_to_every_filter():
+    """With an array of filters and one ``/DecodeParms`` dictionary, qpdf and
+    pdfminer apply it to every filter. The check ignored it, decoded
+    ``EarlyChange 0`` data as ``EarlyChange 1``, stopped at a bad code, and
+    charged the stream far less than qpdf inflates it to."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    data = b" " * (1024 * 1024)
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(612, 792))
+    encoded = _lzw_encode(data, early_change=0)
+    parts = []
+    for _ in range(80):
+        stream = pikepdf.Stream(pdf, encoded)
+        stream.Filter = pikepdf.Array([pikepdf.Name.LZWDecode])
+        stream.DecodeParms = pikepdf.Dictionary(EarlyChange=0)
+        parts.append(pdf.make_indirect(stream))
+    assert parts[0].read_bytes() == data, "precondition: qpdf applies the dictionary"
+    pdf.pages[0].Contents = pikepdf.Array(parts)
+    out = io.BytesIO()
+    pdf.save(
+        out, compress_streams=False, stream_decode_level=pikepdf.StreamDecodeLevel.none
+    )
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(out.getvalue())
+
+
+def test_FIBR0545_a_form_without_resources_is_counted_on_each_page():
+    """A form with no ``/Resources`` of its own draws from the page's, so the
+    same form draws a different ``/X`` on each page. Its count was cached
+    from the first page and reused on the second."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = pikepdf.new()
+    font = pdf.make_indirect(
+        pikepdf.Dictionary(
+            Type=pikepdf.Name.Font,
+            Subtype=pikepdf.Name.Type1,
+            BaseFont=pikepdf.Name.Helvetica,
+        )
+    )
+
+    def form(content: bytes, *, own_resources: bool) -> pikepdf.Object:
+        stream = pikepdf.Stream(pdf, content)
+        stream.Type, stream.Subtype = pikepdf.Name.XObject, pikepdf.Name.Form
+        stream.BBox = [0, 0, 612, 792]
+        if own_resources:
+            stream.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+        return pdf.make_indirect(stream)
+
+    shared = form(b"/X Do", own_resources=False)
+    small = form(b"", own_resources=True)
+    large = form(_shows(1000), own_resources=True)
+    for content, inner in ((b"/F Do", small), (b"/F Do " * 200, large)):
+        pdf.add_blank_page(page_size=(612, 792))
+        page = pdf.pages[-1]
+        page.Resources = pikepdf.Dictionary(
+            Font=pikepdf.Dictionary(F1=font),
+            XObject=pikepdf.Dictionary(F=shared, X=inner),
+        )
+        page.Contents = pdf.make_indirect(pikepdf.Stream(pdf, content))
+    out = io.BytesIO()
+    pdf.save(out)
+    with pytest.raises(ValueError, match="far more text"):
+        PdfImporter.decrypt_to_plaintext(out.getvalue())
+
+
+def test_FIBR0545_a_flate_stream_with_a_bad_checksum_is_charged_what_it_inflates_to():
+    """A bad checksum makes ``zlib`` raise at the very end, after inflating
+    everything. qpdf reads the whole output and pdfminer keeps it too
+    (``decompress_corrupted``), so charging the stored size let each such
+    stream inflate unmeasured (measured 2026-12-03: 50 MB each)."""
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    packed = zlib.compress(b" " * (40 * 1024 * 1024), 9)
+    broken = packed[:-4] + bytes(b ^ 0xFF for b in packed[-4:])
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(
+            _pdf_with_contents([(broken, ["/FlateDecode"])] * 2)
+        )
+
+
+def _raw_pdf(content_dict: bytes, content: bytes) -> bytes:
+    """A one-page PDF written by hand, for a stream dictionary pikepdf will
+    not write itself."""
+    head = (
+        b"%PDF-1.5\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
+        b" /Contents [4 0 R 5 0 R] >> endobj\n"
+    )
+    objects = b"".join(
+        b"%d 0 obj << /Length %d " % (number, len(content))
+        + content_dict
+        + b" >> stream\n"
+        + content
+        + b"\nendstream endobj\n"
+        for number in (4, 5)
+    )
+    return head + objects + b"trailer << /Root 1 0 R /Size 6 >>\n%%EOF"
+
+
+@pytest.mark.parametrize(
+    ("first", "parms"),
+    [(b"/Crypt", b"<< /Name /Identity >> null"), (b"/NoSuchFilter", b"null null")],
+    ids=["crypt", "unknown"],
+)
+def test_FIBR0545_a_filter_the_check_does_not_know_cannot_hide_flate(first, parms):
+    """qpdf decodes ``[/Crypt /FlateDecode]`` and inflates the Flate behind it
+    (measured 2026-12-03: 50 MB from one stream); the check stopped at the
+    filter it did not know and charged the stored size."""
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    packed = zlib.compress(b" " * (40 * 1024 * 1024), 9)
+    pdf = _raw_pdf(
+        b"/Filter [" + first + b" /FlateDecode] /DecodeParms [" + parms + b"]", packed
+    )
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(pdf)
+
+
+def test_FIBR0545_shapes_are_bounded_like_text():
+    """pdfminer builds an object for each shape a page paints, about 12 KB for
+    a rectangle (measured 2026-12-03), so 50 000 rectangles took 589 MB. Only
+    text was counted."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(_text_pdf([b"0 0 1 1 re f\n" * 20_000]))
+
+
+def test_FIBR0545_long_operand_lists_are_bounded(monkeypatch):
+    """pdfminer keeps every number in an array as an object, about 118 bytes
+    each (measured 2026-12-03), so 64 MiB of them would take gigabytes.
+    The page limit is lowered so the test stays fast."""
+    from finbreak.importers import pdf_importer
+
+    monkeypatch.setattr(pdf_importer, "_MAX_PAGE_LAYOUT_BYTES", 1024 * 1024)
+    content = b"[" + b"1 " * 20_000 + b"] pop"
+    with pytest.raises(ValueError, match="far more data"):
+        pdf_importer.PdfImporter.decrypt_to_plaintext(_text_pdf([content]))
+
+
+def test_FIBR0545_an_ordinary_page_of_ruled_text_still_opens():
+    """A dense statement page: a few thousand runs of text, each in a ruled
+    cell."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    row = (
+        b"BT /F1 8 Tf 40 700 Td (12 Jan  Card purchase  -123.45) Tj ET"
+        b" 40 698 500 12 re S\n"
+    )
+    PdfImporter.decrypt_to_plaintext(_text_pdf([row * 3000]))
+
+
+def test_FIBR0545_operand_counts_match_pdfminer():
+    """The counter pops what pdfminer pops; a count that differs reopens the
+    leftover-operand route. pdfminer's table is its ``do_<operator>`` methods."""
+    from pdfminer.pdfinterp import PDFPageInterpreter
+
+    from finbreak.importers.pdf_importer import _OPERAND_COUNTS
+
+    spelled = {"_q": "'", "_w": '"'}
+    expected = {}
+    for attr in dir(PDFPageInterpreter):
+        if attr.startswith("do_"):
+            name = attr[3:]
+            name = spelled.get(name, name.replace("_a", "*"))
+            method = getattr(PDFPageInterpreter, attr)
+            expected[name.encode()] = method.__code__.co_argcount - 1
+    assert _OPERAND_COUNTS == expected
