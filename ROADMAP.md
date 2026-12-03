@@ -3451,7 +3451,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code lane-01, crypto.py:480), queued from FIBR-0499.
 
-- 🚧 [FIBR-0545] **PDF import: close the routes a crafted file takes past the FIBR-0494 caps.**
+- ✅ [FIBR-0545] **PDF import: close the routes a crafted file takes past the FIBR-0494 caps.**
   Review type: Codebase
   - src/finbreak/importers/pdf_importer.py — the FIBR-0494 text cap
     and decoded-size measure can each be got past by a crafted PDF
@@ -3463,6 +3463,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     dispositions.md.
   Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
   (lane-03); message2.md part 3; dispositions.md.
+  Shipped 2026-12-03 (4de1f20, 89907bc, fbaa62e). All eight routes
+    closed, each with a test seen red first. Two cold reviews of the fix:
+    the content count now runs pdfminer's own interpreter over the saved
+    file, and a layout cap bounds shapes, forms and operands. Font
+    building, which the count does not reach, is filed as FIBR-0562.
   **Layman:** Stops a specially made PDF from slipping past finbreak's size limits and exhausting memory.
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-03, P1; review-readability lane 3 lead).
