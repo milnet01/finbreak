@@ -27,6 +27,7 @@ import base64
 import binascii
 import csv
 import io
+import itertools
 import re
 import zlib
 from collections.abc import Callable, Iterator
@@ -229,7 +230,8 @@ class PdfImporter:
         ``pikepdf.PasswordError`` on a bad/absent user password. A thin public wrapper
         over ``_normalise_to_plaintext`` so the wizard can decrypt **once** and hand
         the plaintext to both the Standard Bank reader and the generic extractor
-        (whose own normalise is then a cheap idempotent re-save)."""
+        (whose own normalise re-saves already-plaintext bytes and runs the
+        checks again)."""
         return _normalise_to_plaintext(data, password)
 
 
@@ -375,6 +377,8 @@ def _read_only_as_images(pdf: pikepdf.Pdf) -> set[tuple[int, int]]:
     for owner in (pdf.trailer, *pdf.objects):
         if not isinstance(owner, _CONTAINERS):
             continue
+        if owner.get("/Type") == pikepdf.Name.Page and owner.is_indirect:
+            used_elsewhere.add(owner.objgen)  # pdfminer may read any as a page
         pending: list[tuple[pikepdf.Object, bool, bool]] = [(owner, False, True)]
         while pending:
             node, is_map, top = pending.pop()
@@ -629,9 +633,10 @@ _TOO_MUCH_TEXT = UserMessage(
     )
 )
 # What pdfminer's other objects for one page, and for the whole document, may
-# come to, estimated by ``_pdf_count``. A page may come to what the text
-# limit allows, 200 MB. Pages are released once read, so the document limit
-# bounds the time a read takes.
+# come to, estimated by ``_pdf_count``, which also charges each byte of
+# content it reads. A page may come to what the text limit allows, 200 MB.
+# Pages are released once read, so the document limit bounds the work a whole
+# read does rather than its memory.
 _MAX_PAGE_LAYOUT_BYTES = 200 * 1024 * 1024
 _MAX_PDF_LAYOUT_BYTES = 50 * _MAX_PAGE_LAYOUT_BYTES
 
@@ -665,7 +670,8 @@ def _refuse_too_much_content(plain: bytes) -> None:
             refuse_depth=lambda: PdfRefusal(_UNREADABLE),
         )
         pages = PDFPage.create_pages(PDFDocument(PDFParser(io.BytesIO(plain))))
-        for page in pages:
+        # The reader refuses a file past the page limit without reading it.
+        for page in itertools.islice(pages, _MAX_PDF_PAGES):
             glyphs, layout = interpreter.count(page)
             document_glyphs += glyphs
             document_layout += layout

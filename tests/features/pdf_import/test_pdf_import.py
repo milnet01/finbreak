@@ -1811,6 +1811,7 @@ def test_FIBR0494_a_pdf_showing_more_text_than_a_statement_is_refused(case):
         PdfImporter.decrypt_to_plaintext(pdf)
 
 
+@pytest.mark.timeout(60)
 def test_FIBR0545_a_form_that_draws_itself_ends():
     """pdfminer skips a form it is already drawing, so a form that draws
     itself is drawn once. The count runs pdfminer itself, so it ends too."""
@@ -1969,10 +1970,13 @@ def test_FIBR0545_an_image_subtype_does_not_exempt_page_content(as_image):
     """``/Subtype /Image`` is whatever the file says. pdfminer decodes CCITT on
     any stream it reads as content, so only a stream reached as an image and
     nothing else may stay at its stored size."""
-    from finbreak.importers.pdf_importer import PdfImporter
+    from finbreak.importers.pdf_importer import PdfImporter, _read_only_as_images
 
+    raw = _ccitt_pdf(as_content=True, as_image=as_image)
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        assert not _read_only_as_images(pdf), "the content stream kept the exemption"
     with pytest.raises(ValueError, match="couldn't read"):
-        PdfImporter.decrypt_to_plaintext(_ccitt_pdf(as_content=True, as_image=as_image))
+        PdfImporter.decrypt_to_plaintext(raw)
 
 
 def test_FIBR0545_a_page_named_as_its_own_xobject_map_gains_no_exemption():
@@ -1980,7 +1984,7 @@ def test_FIBR0545_a_page_named_as_its_own_xobject_map_gains_no_exemption():
     stream look like a map's image."""
     import zlib
 
-    from finbreak.importers.pdf_importer import PdfImporter
+    from finbreak.importers.pdf_importer import PdfImporter, _read_only_as_images
 
     body = zlib.compress(b" " * (80 * 1024 * 1024), 9)
     raw = (
@@ -1994,6 +1998,8 @@ def test_FIBR0545_a_page_named_as_its_own_xobject_map_gains_no_exemption():
         + body
         + b"\nendstream endobj\ntrailer << /Root 1 0 R /Size 5 >>\n%%EOF"
     )
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        assert not _read_only_as_images(pdf), "the content stream kept the exemption"
     with pytest.raises(ValueError, match="couldn't read"):
         PdfImporter.decrypt_to_plaintext(raw)
 
@@ -2216,19 +2222,25 @@ def test_FIBR0545_an_ordinary_page_of_ruled_text_still_opens():
     PdfImporter.decrypt_to_plaintext(_text_pdf([row * 3000]))
 
 
-def test_FIBR0545_the_copied_execute_is_still_pdfminers():
-    """The count runs a copy of pdfminer's ``execute``, so its parser can
-    charge each token. An upgrade that changes the original fails here, and
-    the copy in ``_pdf_count`` is read against it again."""
+def test_FIBR0545_the_pdfminer_code_the_count_relies_on_is_unchanged():
+    """The count runs a copy of pdfminer's ``execute`` and charges through
+    hooks in its parser and interpreter. An upgrade that changes any of that
+    code fails here, and ``_pdf_count`` is read against it again."""
     import hashlib
+    import importlib
     import inspect
 
-    from pdfminer.pdfinterp import PDFPageInterpreter
+    from finbreak.importers._pdf_count import (
+        PDFMINER_RELIED_ON,
+        PDFMINER_RELIED_ON_SHA256,
+    )
 
-    from finbreak.importers._pdf_count import PDFMINER_EXECUTE_SHA256
-
-    source = inspect.getsource(PDFPageInterpreter.execute)
-    assert hashlib.sha256(source.encode()).hexdigest() == PDFMINER_EXECUTE_SHA256
+    digest = hashlib.sha256()
+    for path in PDFMINER_RELIED_ON:
+        module, owner, name = path.split(".")
+        found = importlib.import_module("pdfminer." + module)
+        digest.update(inspect.getsource(getattr(getattr(found, owner), name)).encode())
+    assert digest.hexdigest() == PDFMINER_RELIED_ON_SHA256
 
 
 _TOKENS = [
@@ -2330,3 +2342,92 @@ def test_FIBR0545_the_count_is_never_below_what_pdfminer_draws():
                 f"the count failed where the reader read {content!r}"
             )
             assert glyphs >= drawn(device.get_result()), content
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"BI /W 1 /H 1 ID " + b"x" * 300_000 + b" EI\n",
+        b"[" * 20_000,
+        b"q " * 8_000,
+    ],
+    ids=["inline-image-data", "open-arrays", "saved-states"],
+)
+def test_FIBR0545_what_pdfminer_holds_while_parsing_is_charged(monkeypatch, content):
+    """pdfminer keeps an inline image's data, each array or dictionary it has
+    opened, and each saved graphics state; the count charged a flat 128
+    bytes for each, or nothing. The page limit is lowered to 2 MB so the
+    test stays fast; each content stays well under it if not charged."""
+    from finbreak.importers import pdf_importer
+
+    monkeypatch.setattr(pdf_importer, "_MAX_PAGE_LAYOUT_BYTES", 2 * 1024 * 1024)
+    if content.startswith(b"BI"):
+        content *= 10
+    elif content.startswith(b"["):
+        content *= 2
+    with pytest.raises(ValueError, match="far more data"):
+        pdf_importer.PdfImporter.decrypt_to_plaintext(_text_pdf([content]))
+
+
+def test_FIBR0545_an_image_in_the_deepest_form_still_opens():
+    """The form limit counts forms. An image drawn by the deepest form the
+    limit allows was refused, as if it were one form more."""
+    from finbreak.importers._pdf_count import _MAX_FORM_DEPTH
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(612, 792))
+    image = pikepdf.Stream(pdf, b"\x00")
+    image.Type, image.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    image.Width = image.Height = 1
+    image.ColorSpace, image.BitsPerComponent = pikepdf.Name.DeviceGray, 8
+    inner = pikepdf.Dictionary(Im0=pdf.make_indirect(image))
+    for _ in range(_MAX_FORM_DEPTH):
+        form = pikepdf.Stream(pdf, b"/X Do" if "/X" in inner else b"/Im0 Do")
+        form.Type, form.Subtype = pikepdf.Name.XObject, pikepdf.Name.Form
+        form.BBox = [0, 0, 612, 792]
+        form.Resources = pikepdf.Dictionary(XObject=inner)
+        inner = pikepdf.Dictionary(X=pdf.make_indirect(form))
+    pdf.pages[0].Resources = pikepdf.Dictionary(XObject=inner)
+    pdf.pages[0].Contents = pdf.make_indirect(pikepdf.Stream(pdf, b"/X Do"))
+    out = io.BytesIO()
+    pdf.save(out)
+    PdfImporter.decrypt_to_plaintext(out.getvalue())
+
+
+def test_FIBR0545_a_page_reached_only_as_an_xobject_map_gains_no_exemption():
+    """pdfminer reads any ``/Type /Page`` object as a page when the page tree
+    yields none, so a page dictionary is never taken as an image map."""
+    from finbreak.importers.pdf_importer import _read_only_as_images
+
+    raw = (
+        b"%PDF-1.5\n"
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R /Foo << /XObject 3 0 R >> >>"
+        b" endobj\n2 0 obj << /Type /Pages /Kids [5 0 R] /Count 1 >> endobj\n"
+        b"5 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>"
+        b" endobj\n"
+        b"3 0 obj << /Type /Page /MediaBox [0 0 612 792] /Contents 4 0 R >>"
+        b" endobj\n4 0 obj << /Length 1 /Type /XObject /Subtype /Image"
+        b" /Width 1 /Height 1 /Filter /CCITTFaxDecode >> stream\nx\n"
+        b"endstream endobj\ntrailer << /Root 1 0 R /Size 6 >>\n%%EOF"
+    )
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        assert (4, 0) not in _read_only_as_images(pdf)
+
+
+def test_FIBR0545_pages_past_the_page_limit_are_not_counted(monkeypatch):
+    """The reader refuses a file past the page limit without reading it, so
+    the count stops there too rather than counting every page first."""
+    from finbreak.importers import _pdf_count, pdf_importer
+
+    counted: list[object] = []
+    real = _pdf_count.CountingInterpreter.count
+
+    def count(self, page):
+        counted.append(page)
+        return real(self, page)
+
+    monkeypatch.setattr(_pdf_count.CountingInterpreter, "count", count)
+    monkeypatch.setattr(pdf_importer, "_MAX_PDF_PAGES", 2)
+    pdf_importer.PdfImporter.decrypt_to_plaintext(_text_pdf([_shows(5)] * 5))
+    assert len(counted) == 2

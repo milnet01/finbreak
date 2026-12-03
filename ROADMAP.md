@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=561 -->
+<!-- ants-roadmap-id-high-water: FIBR=562 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -3825,6 +3825,18 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** Tidies the PDF reader's code so its limits are easier to follow and change safely.
   Kind: refactor.
   Source: full-review-2026-12-03 (review-readability lane 3).
+
+- 📋 [FIBR-0562] **PDF import: bound the work pdfminer does building a PDF's fonts.**
+  Review type: Codebase
+  - src/finbreak/importers/ — the reader builds every font a page lists,
+    and font data can expand far past the decoded-size budget. The
+    FIBR-0545 count does not reach it (it uses a placeholder font).
+    Unverified: found by reading pdfminer; reproduce before fixing.
+  - Details stay out of this public bullet: gitignored
+    docs/reviews/full-review-2026-12-03/fibr0545-review-rounds.md, F3.
+  **Layman:** Stops a specially made PDF from hanging finbreak or exhausting memory through its font data.
+  Kind: security.
+  Source: FIBR-0545 review round 2 (2026-12-03), finding F3.
 
 ## v1.0.x — patch stream
 

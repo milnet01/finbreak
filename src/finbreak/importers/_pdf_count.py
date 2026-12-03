@@ -12,7 +12,8 @@ operator takes it.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Any
+from io import BytesIO
+from typing import Any, cast
 
 from pdfminer import settings
 from pdfminer.pdfdevice import PDFDevice
@@ -27,10 +28,27 @@ from pdfminer.pdfpage import PDFPage
 from pdfminer.pdftypes import PDFStream, stream_value
 from pdfminer.psparser import PSEOF, PSKeyword, keyword_name
 
-# pdfminer's own ``PDFPageInterpreter.execute``, as copied below; a test fails
-# when an upgrade changes it, so the copy is read again.
-PDFMINER_EXECUTE_SHA256 = (
-    "20909827cdb83ad1c49936ad6bb640181ac2bff993267df92d946e5dfb3ae2bc"
+# The pdfminer code the count relies on: ``execute``, copied below, and what
+# the charges hook into. A test fails when an upgrade changes any of it, so
+# the copy and the hooks are read against it again.
+PDFMINER_RELIED_ON = (
+    "pdfinterp.PDFPageInterpreter.execute",
+    "pdfinterp.PDFPageInterpreter.dup",
+    "pdfinterp.PDFPageInterpreter.subinterp",
+    "pdfinterp.PDFPageInterpreter.render_contents",
+    "pdfinterp.PDFPageInterpreter.process_page",
+    "pdfinterp.PDFPageInterpreter.do_Do",
+    "pdfinterp.PDFPageInterpreter.do_q",
+    "pdfinterp.PDFPageInterpreter.do_TJ",
+    "pdfinterp.PDFPageInterpreter.do_EI",
+    "pdfinterp.PDFContentParser.fillfp",
+    "pdfinterp.PDFContentParser.do_keyword",
+    "psparser.PSStackParser.nextobject",
+    "psparser.PSStackParser.start_type",
+    "psparser.PSStackParser.push",
+)
+PDFMINER_RELIED_ON_SHA256 = (
+    "7236929fbfb0048f12f32d7bccecc91d834a79f975129fd679a7c87d449725ab"
 )
 
 
@@ -41,6 +59,8 @@ PDFMINER_EXECUTE_SHA256 = (
 _SEGMENT_COST = {"m": 5_120, "l": 2_048, "c": 2_048, "v": 2_048, "y": 2_048, "h": 1_024}
 _FIGURE_COST = 2_048
 _OPERAND_COST = 128
+# A saved graphics state (``q``), about 420 bytes (measured 2026-12-03).
+_SAVED_STATE_COST = 512
 # How deeply one form may draw another before the file is refused.
 _MAX_FORM_DEPTH = 12
 
@@ -93,14 +113,7 @@ class _CountingDevice(PDFDevice):
         self.budget.charge(sum(_SEGMENT_COST.get(segment[0], 0) for segment in path))
 
     def begin_figure(self, name: str, bbox: Any, matrix: Any) -> None:
-        budget = self.budget
-        budget.charge(_FIGURE_COST)
-        budget.depth += 1
-        if budget.depth > _MAX_FORM_DEPTH:
-            raise budget.refuse_depth()
-
-    def end_figure(self, name: str) -> None:
-        self.budget.depth -= 1
+        self.budget.charge(_FIGURE_COST)
 
 
 def _text_bytes(seq: Any) -> int:
@@ -144,8 +157,22 @@ class _ChargingParser(PDFContentParser):
         super().__init__(streams)
 
     def push(self, *objs: Any) -> None:
-        self.budget.charge(len(objs) * _OPERAND_COST)
+        cost = len(objs) * _OPERAND_COST
+        for _pos, obj in objs:
+            if isinstance(obj, PDFStream):  # an inline image, with its data
+                cost += len(obj.rawdata or b"")
+        self.budget.charge(cost)
         super().push(*objs)
+
+    def start_type(self, pos: int, type: str) -> None:
+        self.budget.charge(_OPERAND_COST)  # each open array or dictionary
+        super().start_type(pos, type)
+
+    def fillfp(self) -> bool:
+        opened = super().fillfp()
+        if opened:  # each byte read, so a stream read again costs again
+            self.budget.charge(len(cast(BytesIO, self.fp).getbuffer()))
+        return opened
 
 
 class _Interpreter(PDFPageInterpreter):
@@ -155,6 +182,20 @@ class _Interpreter(PDFPageInterpreter):
         interp = _Interpreter(self.rsrcmgr, self.device)
         interp.budget = self.budget
         return interp
+
+    def render_contents(self, *args: Any, **kwargs: Any) -> None:
+        budget = self.budget
+        budget.depth += 1  # the page is 1, each form it draws one more
+        if budget.depth > _MAX_FORM_DEPTH + 1:
+            raise budget.refuse_depth()
+        try:
+            super().render_contents(*args, **kwargs)
+        finally:
+            budget.depth -= 1
+
+    def do_q(self) -> None:
+        self.budget.charge(_SAVED_STATE_COST)
+        super().do_q()
 
     def execute(self, streams: Sequence[object]) -> None:
         # pdfminer's PDFPageInterpreter.execute, with its logging left out and
