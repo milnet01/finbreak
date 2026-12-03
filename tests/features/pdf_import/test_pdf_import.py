@@ -1789,9 +1789,7 @@ def _shows(glyphs: int) -> bytes:
     return b"BT /F1 1 Tf 10 700 Td (" + b"a" * glyphs + b") Tj ET"
 
 
-@pytest.mark.parametrize(
-    "case", ["one-page", "form-drawn-often", "whole-document", "form-draws-itself"]
-)
+@pytest.mark.parametrize("case", ["one-page", "form-drawn-often", "whole-document"])
 def test_FIBR0494_a_pdf_showing_more_text_than_a_statement_is_refused(case):
     """pdfminer builds about 2 KB per letter it reads: a 1 KB file showing
     400 000 letters on one page took 817 MB (measured 2026-11-28), inside
@@ -1809,10 +1807,18 @@ def test_FIBR0494_a_pdf_showing_more_text_than_a_statement_is_refused(case):
     elif case == "whole-document":
         pages = _MAX_PDF_GLYPHS // _MAX_PAGE_GLYPHS + 1
         pdf = _text_pdf([_shows(_MAX_PAGE_GLYPHS)] * pages)
-    else:
-        pdf = _text_pdf([b"/Fm0 Do"], form=_shows(10) + b" /Fm0 Do")
     with pytest.raises(ValueError, match="CSV or OFX"):
         PdfImporter.decrypt_to_plaintext(pdf)
+
+
+def test_FIBR0545_a_form_that_draws_itself_ends():
+    """pdfminer skips a form it is already drawing, so a form that draws
+    itself is drawn once. The count runs pdfminer itself, so it ends too."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    PdfImporter.decrypt_to_plaintext(
+        _text_pdf([b"/Fm0 Do"], form=_shows(10) + b" /Fm0 Do")
+    )
 
 
 def test_FIBR0494_a_page_at_the_text_limit_still_opens():
@@ -1872,33 +1878,60 @@ def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
 # FIBR-0545 — the routes a crafted file took past the FIBR-0494 caps
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
-    "between", [b"q", b"xyz"], ids=["known-operator", "unknown-word"]
+    ("before", "after"),
+    [
+        (b"", b"q Tj"),
+        (b"", b"xyz Tj"),
+        (b"", b"0 sc Tj"),
+        (b"", b"Tj#"),
+        (b"", b".Tj"),
+        (b"", b"'x"),
+        (b"ID ", b"Tj ET EI\n"),
+        (b"BI /W 1 /H 1 /F /ASCII85Decode ID ~> ", b"Tj ET EI\n"),
+        (b"BI /W 1 /H 1 ID x EI a1 ", b"Tj ET EI\n"),
+    ],
+    ids=[
+        "known-operator",
+        "unknown-word",
+        "colour-operand",
+        "hash-after",
+        "dot-before",
+        "quote-glued",
+        "ID-without-BI",
+        "ascii85-inline-end",
+        "EI-inside-data",
+    ],
 )
-def test_FIBR0545_text_left_on_the_operand_stack_is_still_counted(between):
-    """pdfminer pops only as many operands as an operator takes and ignores a
-    word it does not know, so in ``(text) q Tj`` the string waits on its stack
-    for ``Tj``. The counter forgot it at ``q``."""
+def test_FIBR0545_text_pdfminer_shows_is_counted(before, after):
+    """Each of these makes pdfminer show the text while the old counter,
+    which read the content with qpdf's tokenizer and a copied operand table,
+    saw none: an operand left for a later operator, ``sc`` taking as many
+    operands as the colour space has, words qpdf and pdfminer split
+    differently, and inline images whose data they end differently."""
     from finbreak.importers.pdf_importer import _MAX_PAGE_GLYPHS, PdfImporter
 
     content = (
-        b"BT /F1 1 Tf 10 700 Td ("
+        b"BT /F1 1 Tf 10 700 Td "
+        + before
+        + b"("
         + b"a" * (_MAX_PAGE_GLYPHS + 1)
         + b") "
-        + between
-        + b" Tj ET"
+        + after
+        + b" ET"
     )
     with pytest.raises(ValueError, match="far more text"):
         PdfImporter.decrypt_to_plaintext(_text_pdf([content]))
 
 
-def test_FIBR0545_a_form_named_with_an_escape_is_counted():
-    """``/F#6d0`` is the name ``/Fm0``. pdfminer decodes the escape and draws
-    the form; the counter looked up the escaped spelling and skipped it."""
+@pytest.mark.parametrize("name", [b"/F#6d0", b"/F#m0"], ids=["hex", "stray-hash"])
+def test_FIBR0545_a_form_named_with_an_escape_is_counted(name):
+    """pdfminer reads ``/F#6d0`` and ``/F#m0`` as ``/Fm0`` and draws the
+    form; the counter looked up the escaped spelling and skipped it."""
     from finbreak.importers.pdf_importer import PdfImporter
 
     with pytest.raises(ValueError, match="far more text"):
         PdfImporter.decrypt_to_plaintext(
-            _text_pdf([b"/F#6d0 Do " * 200], form=_shows(1000))
+            _text_pdf([(name + b" Do ") * 200], form=_shows(1000))
         )
 
 
@@ -1938,8 +1971,58 @@ def test_FIBR0545_an_image_subtype_does_not_exempt_page_content(as_image):
     nothing else may stay at its stored size."""
     from finbreak.importers.pdf_importer import PdfImporter
 
-    with pytest.raises(ValueError, match="CSV or OFX"):
+    with pytest.raises(ValueError, match="couldn't read"):
         PdfImporter.decrypt_to_plaintext(_ccitt_pdf(as_content=True, as_image=as_image))
+
+
+def test_FIBR0545_a_page_named_as_its_own_xobject_map_gains_no_exemption():
+    """A page whose ``/XObject`` map is the page itself made its own content
+    stream look like a map's image."""
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    body = zlib.compress(b" " * (80 * 1024 * 1024), 9)
+    raw = (
+        b"%PDF-1.5\n" + b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
+        b" /Resources << /XObject 3 0 R >> /Contents 4 0 R >> endobj\n"
+        b"4 0 obj << /Length %d /Type /XObject /Subtype /Image /Width 1 /Height 1"
+        b" /BitsPerComponent 1 /Filter /CCITTFaxDecode >> stream\n"
+        % len(body)
+        + body
+        + b"\nendstream endobj\ntrailer << /Root 1 0 R /Size 5 >>\n%%EOF"
+    )
+    with pytest.raises(ValueError, match="couldn't read"):
+        PdfImporter.decrypt_to_plaintext(raw)
+
+
+def test_FIBR0545_a_ccitt_mask_still_opens():
+    """A scanned page's CCITT stencil mask is read only as an image's mask,
+    and was accepted before FIBR-0545; it must still open."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(612, 792))
+    mask = pikepdf.Stream(pdf, b"\x00" * 16)
+    mask.Type, mask.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    mask.Width = mask.Height = 1
+    mask.ImageMask, mask.Filter = True, pikepdf.Name.CCITTFaxDecode
+    image = pikepdf.Stream(pdf, b"\xff\xd8 not really a jpeg \xff\xd9")
+    image.Type, image.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    image.Width = image.Height = 1
+    image.ColorSpace, image.BitsPerComponent = pikepdf.Name.DeviceGray, 8
+    image.Filter, image.Mask = pikepdf.Name.DCTDecode, pdf.make_indirect(mask)
+    pdf.pages[0].Resources = pikepdf.Dictionary(
+        XObject=pikepdf.Dictionary(Im0=pdf.make_indirect(image))
+    )
+    pdf.pages[0].Contents = pdf.make_indirect(pikepdf.Stream(pdf, b"q /Im0 Do Q"))
+    out = io.BytesIO()
+    pdf.save(
+        out, compress_streams=False, stream_decode_level=pikepdf.StreamDecodeLevel.none
+    )
+    PdfImporter.decrypt_to_plaintext(out.getvalue())
 
 
 def test_FIBR0545_a_ccitt_image_still_opens():
@@ -1977,10 +2060,27 @@ def test_FIBR0545_one_decode_parms_dictionary_applies_to_every_filter():
         PdfImporter.decrypt_to_plaintext(out.getvalue())
 
 
-def test_FIBR0545_a_form_without_resources_is_counted_on_each_page():
-    """A form with no ``/Resources`` of its own draws from the page's, so the
-    same form draws a different ``/X`` on each page. Its count was cached
-    from the first page and reused on the second."""
+def test_FIBR0545_lzw_saying_early_change_0_is_charged_the_larger_reading():
+    """pdfminer ignores ``EarlyChange`` and reads a stream qpdf could not
+    decode as if it said 1, so a stream saying 0 is charged the larger."""
+    from finbreak.importers.pdf_importer import _lzw_as_read, _lzw_capped
+
+    data = b"abcabcabcd" * 3000
+    encoded = _lzw_encode(data, early_change=1)
+    assert len(_lzw_capped(encoded, 10**9, 0)) < len(data), (
+        "precondition: read with EarlyChange 0 it stops short"
+    )
+    assert _lzw_as_read(encoded, 10**9, 0) == data
+
+
+@pytest.mark.parametrize(
+    "empty", [False, True], ids=["no-resources", "empty-resources"]
+)
+def test_FIBR0545_a_form_without_resources_is_counted_on_each_page(empty):
+    """A form with no ``/Resources`` of its own, or an empty one, draws from
+    the page's, so the same form draws a different ``/X`` on each page. Its
+    count was cached from the first page and reused on the second, and an
+    empty dictionary was taken as the form's own."""
     from finbreak.importers.pdf_importer import PdfImporter
 
     pdf = pikepdf.new()
@@ -1998,6 +2098,8 @@ def test_FIBR0545_a_form_without_resources_is_counted_on_each_page():
         stream.BBox = [0, 0, 612, 792]
         if own_resources:
             stream.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+        elif empty:
+            stream.Resources = pikepdf.Dictionary()
         return pdf.make_indirect(stream)
 
     shared = form(b"/X Do", own_resources=False)
@@ -2055,11 +2157,16 @@ def _raw_pdf(content_dict: bytes, content: bytes) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("first", "parms"),
-    [(b"/Crypt", b"<< /Name /Identity >> null"), (b"/NoSuchFilter", b"null null")],
+    ("first", "parms", "refusal"),
+    [
+        (b"/Crypt", b"<< /Name /Identity >> null", "far more data"),
+        (b"/NoSuchFilter", b"null null", "couldn't read"),
+    ],
     ids=["crypt", "unknown"],
 )
-def test_FIBR0545_a_filter_the_check_does_not_know_cannot_hide_flate(first, parms):
+def test_FIBR0545_a_filter_the_check_does_not_know_cannot_hide_flate(
+    first, parms, refusal
+):
     """qpdf decodes ``[/Crypt /FlateDecode]`` and inflates the Flate behind it
     (measured 2026-12-03: 50 MB from one stream); the check stopped at the
     filter it did not know and charged the stored size."""
@@ -2071,7 +2178,7 @@ def test_FIBR0545_a_filter_the_check_does_not_know_cannot_hide_flate(first, parm
     pdf = _raw_pdf(
         b"/Filter [" + first + b" /FlateDecode] /DecodeParms [" + parms + b"]", packed
     )
-    with pytest.raises(ValueError, match="CSV or OFX"):
+    with pytest.raises(ValueError, match=refusal):
         PdfImporter.decrypt_to_plaintext(pdf)
 
 
@@ -2109,19 +2216,117 @@ def test_FIBR0545_an_ordinary_page_of_ruled_text_still_opens():
     PdfImporter.decrypt_to_plaintext(_text_pdf([row * 3000]))
 
 
-def test_FIBR0545_operand_counts_match_pdfminer():
-    """The counter pops what pdfminer pops; a count that differs reopens the
-    leftover-operand route. pdfminer's table is its ``do_<operator>`` methods."""
+def test_FIBR0545_the_copied_execute_is_still_pdfminers():
+    """The count runs a copy of pdfminer's ``execute``, so its parser can
+    charge each token. An upgrade that changes the original fails here, and
+    the copy in ``_pdf_count`` is read against it again."""
+    import hashlib
+    import inspect
+
     from pdfminer.pdfinterp import PDFPageInterpreter
 
-    from finbreak.importers.pdf_importer import _OPERAND_COUNTS
+    from finbreak.importers._pdf_count import PDFMINER_EXECUTE_SHA256
 
-    spelled = {"_q": "'", "_w": '"'}
-    expected = {}
-    for attr in dir(PDFPageInterpreter):
-        if attr.startswith("do_"):
-            name = attr[3:]
-            name = spelled.get(name, name.replace("_a", "*"))
-            method = getattr(PDFPageInterpreter, attr)
-            expected[name.encode()] = method.__code__.co_argcount - 1
-    assert _OPERAND_COUNTS == expected
+    source = inspect.getsource(PDFPageInterpreter.execute)
+    assert hashlib.sha256(source.encode()).hexdigest() == PDFMINER_EXECUTE_SHA256
+
+
+_TOKENS = [
+    b"(" + b"A" * 40 + b")",
+    b"<4142434445>",
+    b"[(AB) 5 (CD)]",
+    b"0",
+    b"1.5",
+    b"/F1",
+    b"/Fm0",
+    b"Tj",
+    b"TJ",
+    b"'",
+    b'"',
+    b"Tf",
+    b"q",
+    b"Q",
+    b"sc",
+    b"scn",
+    b"cs",
+    b"BT",
+    b"ET",
+    b"Do",
+    b"xyz",
+    b"null",
+    b"true",
+    b"[",
+    b"]",
+    b"<<",
+    b">>",
+    b"{",
+    b"}",
+    b"BI",
+    b"ID",
+    b"EI",
+    b"Tj#",
+    b".Tj",
+    b"'x",
+    b"%c\n",
+    b"re",
+    b"f",
+]
+
+
+def test_FIBR0545_the_count_is_never_below_what_pdfminer_draws():
+    """Random content, read by the count and by pdfminer's layout reader: the
+    count of text must never be below the letters pdfminer draws."""
+    import random
+
+    from pdfminer.converter import PDFPageAggregator
+    from pdfminer.layout import LTChar
+    from pdfminer.pdfdocument import PDFDocument
+    from pdfminer.pdfinterp import PDFPageInterpreter, PDFResourceManager
+    from pdfminer.pdfpage import PDFPage
+    from pdfminer.pdfparser import PDFParser
+
+    from finbreak.importers._pdf_count import CountingInterpreter
+
+    def drawn(layout) -> int:
+        pending, total = [layout], 0
+        while pending:
+            for item in pending.pop():
+                if isinstance(item, LTChar):
+                    total += 1
+                elif hasattr(item, "__iter__"):
+                    pending.append(item)
+        return total
+
+    def never():
+        return AssertionError("refused")
+
+    rng = random.Random(545)
+    for _ in range(150):
+        content = b"BT /F1 1 Tf " + b" ".join(
+            rng.choice(_TOKENS) for _ in range(rng.randint(1, 30))
+        )
+        plain = _text_pdf([content], form=_shows(7))
+        manager = PDFResourceManager()
+        device = PDFPageAggregator(manager)
+        reader = PDFPageInterpreter(manager, device)
+        counter = CountingInterpreter(
+            10**9,
+            lambda: 10**12,
+            refuse_text=never,
+            refuse_layout=never,
+            refuse_depth=never,
+        )
+        pages = PDFPage.create_pages(PDFDocument(PDFParser(io.BytesIO(plain))))
+        for page in pages:
+            try:
+                glyphs, _layout = counter.count(page)
+            except Exception:  # pdfminer's own error, refused in the import
+                glyphs = None
+            try:
+                reader.process_page(page)
+            except Exception:  # the reader fails on this page too
+                continue
+            assert glyphs is not None, (
+                f"the count failed where the reader read {content!r}"
+            )
+            assert glyphs >= drawn(device.get_result()), content

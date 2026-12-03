@@ -294,10 +294,11 @@ def _normalise_to_plaintext(raw: bytes, password: str | None) -> bytes:
     touch disk (INV-2)."""
     with pikepdf.open(io.BytesIO(raw), password=password or "") as pdf:
         _refuse_a_compression_bomb(pdf)
-        _refuse_too_much_content(pdf)
         out = io.BytesIO()
         pdf.save(out)
-        return out.getvalue()
+    plain = out.getvalue()
+    _refuse_too_much_content(plain)
+    return plain
 
 
 def _filters(stream: pikepdf.Stream) -> list[tuple[str, pikepdf.Object | None]]:
@@ -344,6 +345,9 @@ def _refuse_a_compression_bomb(pdf: pikepdf.Pdf) -> None:
 
 
 _CONTAINERS = (pikepdf.Dictionary, pikepdf.Array, pikepdf.Stream)
+# Keys under which a stream is read only as an image, never decoded by the
+# table reader.
+_IMAGE_KEYS = frozenset({"/SMask", "/Mask", "/Thumb"})
 
 
 def _children(node: pikepdf.Object) -> Iterator[tuple[object, pikepdf.Object]]:
@@ -355,16 +359,18 @@ def _children(node: pikepdf.Object) -> Iterator[tuple[object, pikepdf.Object]]:
 
 
 def _read_only_as_images(pdf: pikepdf.Pdf) -> set[tuple[int, int]]:
-    """The streams marked ``/Subtype /Image`` that nothing reaches except an
-    ``/XObject`` dictionary. The mark is whatever the file says: pdfminer
-    decodes a stream it reads as page content, or for a font, however it is
-    marked, and decodes an image XObject only to draw it, which the table
-    reader never does (FIBR-0545)."""
+    """The streams marked ``/Subtype /Image`` that nothing reaches except as an
+    image: through an ``/XObject`` dictionary used for nothing else, or as a
+    mask or thumbnail. The mark is whatever the file says: pdfminer decodes a
+    stream it reads as page content, or for a font, however it is marked, and
+    decodes an image only to draw it, which the table reader never does
+    (FIBR-0545)."""
     as_image: set[tuple[int, int]] = set()
     otherwise: set[tuple[int, int]] = set()
     xobject_maps: set[tuple[int, int]] = set()
+    used_elsewhere: set[tuple[int, int]] = set()
     # Streams an indirect object holds as a direct value: an image use when
-    # that object turns out to be an /XObject dictionary.
+    # that object is an /XObject dictionary and nothing else.
     held: list[tuple[tuple[int, int], tuple[int, int]]] = []
     for owner in (pdf.trailer, *pdf.objects):
         if not isinstance(owner, _CONTAINERS):
@@ -378,18 +384,20 @@ def _read_only_as_images(pdf: pikepdf.Pdf) -> set[tuple[int, int]]:
                 if not child.is_indirect:
                     pending.append((child, key == "/XObject", False))
                     continue
-                if key == "/XObject" and isinstance(child, pikepdf.Dictionary):
-                    xobject_maps.add(child.objgen)
+                if isinstance(child, pikepdf.Dictionary):
+                    is_xobjects = key == "/XObject"
+                    (xobject_maps if is_xobjects else used_elsewhere).add(child.objgen)
                 if not isinstance(child, pikepdf.Stream):
                     continue
-                if is_map:
+                if is_map or key in _IMAGE_KEYS:
                     as_image.add(child.objgen)
                 elif top and owner.is_indirect:
                     held.append((owner.objgen, child.objgen))
                 else:
                     otherwise.add(child.objgen)
+    only_maps = xobject_maps - used_elsewhere
     for owner_id, stream_id in held:
-        (as_image if owner_id in xobject_maps else otherwise).add(stream_id)
+        (as_image if owner_id in only_maps else otherwise).add(stream_id)
     return {
         objgen
         for objgen in as_image - otherwise
@@ -620,245 +628,52 @@ _TOO_MUCH_TEXT = UserMessage(
         "try your bank's CSV or OFX export",
     )
 )
-_SHOWS_TEXT = frozenset({b"Tj", b"TJ", b"'", b'"'})
 # What pdfminer's other objects for one page, and for the whole document, may
-# come to, estimated from what each cost it (measured 2026-12-03): a painted
-# rectangle about 12 KB, a new part of a path about 5 KB, a line or curve
-# about 2 KB, a drawn form or image about 2 KB, and an operand inside an
-# array about 120 bytes. 50 000 rectangles on one page took 589 MB. The
-# limits allow what the text limits do, 200 MB a page.
+# come to, estimated by ``_pdf_count``. A page may come to what the text
+# limit allows, 200 MB. Pages are released once read, so the document limit
+# bounds the time a read takes.
 _MAX_PAGE_LAYOUT_BYTES = 200 * 1024 * 1024
-_MAX_PDF_LAYOUT_BYTES = 20 * _MAX_PAGE_LAYOUT_BYTES
-_OPERATOR_COST = {
-    b"re": 12_288,
-    b"m": 5_120,
-    b"l": 2_048,
-    b"c": 2_048,
-    b"v": 2_048,
-    b"y": 2_048,
-    b"h": 1_024,
-    b"Do": 2_048,
-}
-_OPERAND_COST = 128
-# How many operands each operator takes: pdfminer's ``do_<operator>`` methods.
-# pdfminer leaves an operand no operator takes on its stack for the next one,
-# and skips a word it has no method for.
-_OPERAND_COUNTS = {
-    **dict.fromkeys(
-        [b"B", b"B*", b"BI", b"BT", b"BX", b"EMC", b"ET", b"EX", b"F", b"ID"]
-        + [b"Q", b"S", b"SC", b"SCN", b"T*", b"W", b"W*", b"b", b"b*", b"f"]
-        + [b"f*", b"h", b"n", b"q", b"s", b"sc", b"scn"],
-        0,
-    ),
-    **dict.fromkeys(
-        [b"BMC", b"CS", b"Do", b"EI", b"G", b"J", b"M", b"MP", b"TJ", b"TL"]
-        + [b"Tc", b"Tj", b"Tr", b"Ts", b"Tw", b"Tz", b"'", b"cs", b"g", b"gs"]
-        + [b"i", b"j", b"ri", b"sh", b"w"],
-        1,
-    ),
-    **dict.fromkeys([b"BDC", b"DP", b"TD", b"Td", b"Tf", b"d", b"l", b"m"], 2),
-    **dict.fromkeys([b"RG", b'"', b"rg"], 3),
-    **dict.fromkeys([b"K", b"k", b"re", b"v", b"y"], 4),
-    **dict.fromkeys([b"Tm", b"c", b"cm"], 6),
-}
-# Past these a content stream is not one any real statement holds: more
-# operands waiting for an operator, or arrays and dictionaries nested deeper.
-_MAX_WAITING_OPERANDS = 100_000
-_MAX_NESTING = 256
-# How deeply one form may draw another before the file is refused.
-_MAX_FORM_DEPTH = 12
-# The token that closes each kind of open array, dictionary or procedure.
-_CLOSER = {
-    pikepdf.TokenType.array_open: pikepdf.TokenType.array_close,
-    pikepdf.TokenType.dict_open: pikepdf.TokenType.dict_close,
-    pikepdf.TokenType.brace_open: pikepdf.TokenType.brace_close,
-}
-_SKIPPED = frozenset(
-    {
-        pikepdf.TokenType.space,
-        pikepdf.TokenType.comment,
-        pikepdf.TokenType.inline_image,
-        pikepdf.TokenType.bad,
-        pikepdf.TokenType.eof,
-    }
-)
-_NAME_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
+_MAX_PDF_LAYOUT_BYTES = 50 * _MAX_PAGE_LAYOUT_BYTES
 
 
-def _name(raw: bytes) -> str:
-    """A name as pikepdf spells a dictionary key: ``#xx`` escapes decoded, and
-    bytes that are not UTF-8 kept as surrogates."""
-    decoded = _NAME_ESCAPE.sub(lambda m: bytes([int(m.group(1), 16)]), raw)
-    return decoded.decode("utf-8", "surrogateescape")
-
-
-class _ContentCounter(pikepdf.TokenFilter):
-    """Counts what one content stream makes pdfminer build: the text it shows,
-    an estimate of its other objects' memory, and which forms it draws how
-    often. It follows pdfminer's operand stack, so an operand one operator
-    leaves is counted when a later one takes it (FIBR-0545). It keeps one
-    entry per operand waiting there and no tokens."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.glyphs = 0
-        self.layout = 0
-        self.forms: dict[str, int] = {}
-        # Each waiting operand: the bytes of text it holds, or a name.
-        self._stack: list[int | str] = []
-        # Each open array, dictionary, procedure or inline image: the token
-        # that closes it, and the bytes of text inside it so far.
-        self._open: list[tuple[object, int]] = []
-
-    def handle_token(self, token: pikepdf.Token | None = None) -> None:
-        if token is None or token.type_ in _SKIPPED:
-            return None
-        self.layout += _OPERAND_COST
-        if self.layout > _MAX_PAGE_LAYOUT_BYTES:
-            raise PdfRefusal(_TOO_BIG)
-        kind = token.type_
-        if kind == pikepdf.TokenType.string:
-            raw = token.raw_value
-            # At least the bytes the string holds: an escape or a hex digit
-            # pair is one byte, so neither is undercounted.
-            self._operand((len(raw) - 1) // 2 if raw[:1] == b"<" else len(raw) - 2)
-        elif kind == pikepdf.TokenType.name_:
-            self._operand(_name(token.raw_value))
-        elif kind in _CLOSER:
-            self._begin(_CLOSER[kind])
-        elif kind in (pikepdf.TokenType.word, pikepdf.TokenType.null):
-            self._word(token.raw_value)  # pdfminer reads null as a word
-        elif self._open and kind == self._open[-1][0]:
-            self._end()
-        elif kind in _CLOSER.values():
-            pass  # closes nothing open, so pdfminer skips it
-        else:
-            self._operand(0)
-        return None
-
-    def _begin(self, closer: object) -> None:
-        if len(self._open) >= _MAX_NESTING:
-            raise PdfRefusal(_UNREADABLE)
-        self._open.append((closer, 0))
-
-    def _end(self) -> None:
-        _closer, text = self._open.pop()
-        self._operand(text)
-
-    def _operand(self, value: int | str) -> None:
-        if self._open:
-            if isinstance(value, int):
-                closer, text = self._open[-1]
-                self._open[-1] = (closer, text + value)
-            return
-        self._stack.append(value)
-        if len(self._stack) > _MAX_WAITING_OPERANDS:
-            raise PdfRefusal(_UNREADABLE)
-
-    def _word(self, word: bytes) -> None:
-        if word == b"BI":  # an inline image's dictionary, closed by ID
-            self._begin(b"ID")
-            return
-        if word == b"ID":
-            if self._open and self._open[-1][0] == b"ID":
-                self._end()
-            return
-        if self._open:
-            return  # a word inside an array is one of its items
-        count = _OPERAND_COUNTS.get(word)
-        if count is None:
-            return
-        if count:
-            taken = self._stack[-count:]
-            del self._stack[-count:]
-            if len(taken) < count:
-                return  # pdfminer pops what there is and skips the operator
-            if word in _SHOWS_TEXT:
-                self.glyphs += sum(value for value in taken if isinstance(value, int))
-                if self.glyphs > _MAX_PAGE_GLYPHS:
-                    raise PdfRefusal(_TOO_MUCH_TEXT)
-            elif word == b"Do" and isinstance(taken[0], str):
-                self.forms[taken[0]] = self.forms.get(taken[0], 0) + 1
-        self.layout += _OPERATOR_COST.get(word, 0)
-
-
-def _xobjects(resources: object) -> dict[str, pikepdf.Object]:
-    """The ``/XObject`` entries of ``resources``, keyed as pikepdf spells them."""
-    if not isinstance(resources, pikepdf.Dictionary):
-        return {}
-    xobjects = resources.get("/XObject")
-    if not isinstance(xobjects, pikepdf.Dictionary):
-        return {}
-    return dict(xobjects.items())
-
-
-def _scan(contents: pikepdf.Object) -> _ContentCounter:
-    """``contents``, a page's ``/Contents`` or a form, counted."""
-    counter = _ContentCounter()
-    page = pikepdf.Page(pikepdf.Dictionary(Type=pikepdf.Name.Page, Contents=contents))
-    # A stream qpdf cannot decode keeps what was counted before the fault;
-    # the table reader then fails on it through its own boundary.
-    with suppress(pikepdf.PdfError):
-        page.get_filtered_contents(counter)
-    return counter
-
-
-def _refuse_too_much_content(pdf: pikepdf.Pdf) -> None:
+def _refuse_too_much_content(plain: bytes) -> None:
     """Raise ``PdfRefusal`` when one page, counting each form as often as it is
     drawn, shows more than ``_MAX_PAGE_GLYPHS`` bytes of text, or the document
-    more than ``_MAX_PDF_GLYPHS`` (FIBR-0494); or when its other objects would
-    pass ``_MAX_PAGE_LAYOUT_BYTES``, or the document's
-    ``_MAX_PDF_LAYOUT_BYTES`` (FIBR-0545). Runs after the decoded-size check,
-    so every stream it decodes is already bounded."""
-    scans: dict[tuple[int, int], _ContentCounter] = {}
-    # A form with its own /Resources draws the same forms wherever it is
-    # drawn, so its total is kept. One without takes the drawer's.
-    totals: dict[tuple[int, int], tuple[int, int]] = {}
+    more than ``_MAX_PDF_GLYPHS`` (FIBR-0494); or when the page's other objects
+    would pass ``_MAX_PAGE_LAYOUT_BYTES``, or the document's
+    ``_MAX_PDF_LAYOUT_BYTES`` (FIBR-0545).
 
-    def tally(
-        counter: _ContentCounter, resources: object, depth: int
-    ) -> tuple[int, int]:
-        glyphs, layout = counter.glyphs, counter.layout
-        xobjects = _xobjects(resources)
-        for name, times in counter.forms.items():
-            form = xobjects.get(name)
-            if (
-                isinstance(form, pikepdf.Stream)
-                and form.get("/Subtype") == pikepdf.Name.Form
-            ):
-                form_glyphs, form_layout = form_total(form, resources, depth + 1)
-                glyphs += times * form_glyphs
-                layout += times * form_layout
-                if glyphs > _MAX_PAGE_GLYPHS:
-                    raise PdfRefusal(_TOO_MUCH_TEXT)
-                if layout > _MAX_PAGE_LAYOUT_BYTES:
-                    raise PdfRefusal(_TOO_BIG)
-        return glyphs, layout
+    ``plain`` is the file as qpdf saved it, which is what the table reader
+    reads, and pdfminer's own interpreter runs over it with a device that
+    builds nothing and counts. So the count reads each operator, operand, name
+    and form exactly as the reader will. A model of pdfminer read some
+    content differently and was got past (FIBR-0545 review). A file pdfminer
+    cannot read is refused here, as the reader would fail on it."""
+    from pdfminer.pdfdocument import PDFDocument
+    from pdfminer.pdfpage import PDFPage
+    from pdfminer.pdfparser import PDFParser
 
-    def form_total(
-        form: pikepdf.Stream, inherited: object, depth: int
-    ) -> tuple[int, int]:
-        key = form.objgen
-        if key in totals:
-            return totals[key]
-        if depth > _MAX_FORM_DEPTH:  # also how a form that draws itself ends
-            raise PdfRefusal(_UNREADABLE)
-        if key not in scans:
-            scans[key] = _scan(form)
-        own = form.get("/Resources")
-        if isinstance(own, pikepdf.Dictionary):
-            totals[key] = tally(scans[key], own, depth)
-            return totals[key]
-        return tally(scans[key], inherited, depth)
+    from finbreak.importers._pdf_count import CountingInterpreter
 
     document_glyphs = document_layout = 0
-    for page in pdf.pages:
-        contents = page.obj.get("/Contents")
-        counter = _scan(contents) if contents is not None else _ContentCounter()
-        glyphs, layout = tally(counter, page.obj.get("/Resources"), 0)
-        document_glyphs += glyphs
-        document_layout += layout
-        if document_glyphs > _MAX_PDF_GLYPHS:
-            raise PdfRefusal(_TOO_MUCH_TEXT)
-        if document_layout > _MAX_PDF_LAYOUT_BYTES:
-            raise PdfRefusal(_TOO_BIG)
+    try:
+        interpreter = CountingInterpreter(
+            _MAX_PAGE_GLYPHS,
+            lambda: _MAX_PAGE_LAYOUT_BYTES,
+            refuse_text=lambda: PdfRefusal(_TOO_MUCH_TEXT),
+            refuse_layout=lambda: PdfRefusal(_TOO_BIG),
+            refuse_depth=lambda: PdfRefusal(_UNREADABLE),
+        )
+        pages = PDFPage.create_pages(PDFDocument(PDFParser(io.BytesIO(plain))))
+        for page in pages:
+            glyphs, layout = interpreter.count(page)
+            document_glyphs += glyphs
+            document_layout += layout
+            if document_glyphs > _MAX_PDF_GLYPHS:
+                raise PdfRefusal(_TOO_MUCH_TEXT)
+            if document_layout > _MAX_PDF_LAYOUT_BYTES:
+                raise PdfRefusal(_TOO_BIG)
+    except PdfRefusal:
+        raise
+    except Exception as exc:
+        raise PdfRefusal(_UNREADABLE) from exc
