@@ -3499,7 +3499,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-01, P2, P3).
 
-- 🚧 [FIBR-0547] **Masking long numbers: cover dot, slash and other separators, and spare dates.**
+- ✅ [FIBR-0547] **Masking long numbers: cover dot, slash and other separators, and spare dates.**
   Review type: Codebase
   - src/finbreak/text.py:43 _LONG_NUMBER — numbers grouped with dots,
     slashes, tabs, NBSP or double spaces reach a plain exported PDF and
@@ -3517,6 +3517,12 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
   (lane-03, lane-04); review-readability/message-1.md (lane 1);
   review-tests/message1.md (T8).
+  Shipped (2026-12-07, 79cd3d4): any run of spaces, dashes, dots or
+  slashes joins a number; dates (and date ranges) stay readable; an
+  amount's decimal part is not counted; Accounts shares text.NUMBER_MASK.
+  FIBR-0146 INV-3 amended first. Cold review: one lane, two passes, all
+  findings fixed. Left as they are (both mask more, not less): a date
+  joined to a time by a dash, and a yearless 15/01 beside a number.
   **Layman:** Hides card and account numbers written with dots or slashes in reports, and stops dates being hidden by mistake.
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-03, lane-04; review-readability lane 1; review-tests T8).
