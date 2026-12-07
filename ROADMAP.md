@@ -1814,7 +1814,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 🚧 [FIBR-0501] **Importers: parse edge cases in CSV, OFX and Standard Bank.**
+- ✅ [FIBR-0501] **Importers: parse edge cases in CSV, OFX and Standard Bank.**
   Review type: Codebase
   - src/finbreak/importers/csv_importer.py:249 — a NaN debit or
     credit cell raises InvalidOperation and shows the generic
@@ -1832,6 +1832,12 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     lane 03).
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-05); review-readability/message2.md § 3.
+  2026-12-07: shipped in 575c08e. Four defects reproduced, each fixed
+  with a red-then-green test: CSV NaN/Infinity cell message, read_header
+  strict, SB family D leading-minus balance, SB family C "Account" line
+  (now only the masked line, labelled forms included). The OFX lead is
+  not a defect (parse_transaction raises only ValueError); a test locks
+  it. FIBR-0050 INV-10 amended. Cold review: one sonnet lane, fixed.
   **Layman:** Fixes a few unusual statement files that are read wrongly or give an unhelpful error.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
