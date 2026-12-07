@@ -3472,7 +3472,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-03, P1; review-readability lane 3 lead).
 
-- 🚧 [FIBR-0546] **Sign-in: wipe key buffers on every exit, including a window closed mid-derive.**
+- ✅ [FIBR-0546] **Sign-in: wipe key buffers on every exit, including a window closed mid-derive.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py:2287 closeEvent — one exit path can
     drop a derived key buffer unwiped (security-model INV-3).
@@ -3487,6 +3487,14 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
   (lane-01; P2 and P3 open questions); dispositions.md rows RC-01,
   RC-02, RCQ-13.
+  Shipped 2026-12-07 in 33874a8. All three fixed, each red then
+  green: complete_first_run makes the data key and code inside the
+  wiping try; DeriveWorker wipes a key nobody claimed when it is
+  destroyed, and the main window's close is refused mid-derivation
+  like Quit; crypto.py's comment narrowed to the API's limits (comment
+  only). No user route to closeEvent mid-derivation was found; the
+  refusal closes the programmatic one. FIBR-0051 INV-2f amended. Cold
+  review: no high or medium findings; three low ones fixed.
   **Layman:** Makes sure secret keys are wiped from memory on every path, including closing the window while it unlocks.
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-01, P2, P3).
