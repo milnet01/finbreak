@@ -3418,7 +3418,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: investigate.
   Source: in-session-2026-09-29 (FIBR-0405 gate run).
 
-- 🚧 [FIBR-0544] **Give each sidecar write its own temp file, so two writers cannot mix their bytes.**
+- ✅ [FIBR-0544] **Give each sidecar write its own temp file, so two writers cannot mix their bytes.**
   crypto.write_sidecar_json writes through one fixed `<sidecar>.tmp`
   with O_TRUNC, so two writers (single_instance fails open) can mix
   their bytes into the only copy of the wrapped data key.
@@ -3561,7 +3561,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-04, P1; review-readability lane 3).
 
-- 🚧 [FIBR-0549] **Backup: refuse a damaged params.json as not a backup, and tidy the check screen.**
+- ✅ [FIBR-0549] **Backup: refuse a damaged params.json as not a backup, and tidy the check screen.**
   Review type: Codebase
   - src/finbreak/services/backup.py:777 and crypto.py:111 — a huge
     integer in params.json raises a plain ValueError that
