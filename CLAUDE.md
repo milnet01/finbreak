@@ -59,7 +59,7 @@ python -m finbreak --self-test   # Qt, SQLCipher and qpdf load in-process
 ./scripts/ci-local.sh --build    # gate plus freeze + clean-room container test (needs podman/docker)
 ```
 
-The gate runs `pytest -m "not perf"` on up to 6 workers
+The gate runs `pytest -m "not perf"` on up to 4 workers
 (`FINBREAK_TEST_WORKERS` overrides), with a 300s limit per test.
 
 **Real numbers: `.corpus-numbers`.** The leak guard for real account, card and

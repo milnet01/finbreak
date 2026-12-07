@@ -146,8 +146,8 @@ mypy
 # Tests run on several processes (pytest-xdist, FIBR-0373): 193s -> ~45s here.
 # The worker count is sized from MEMORY, not CPUs (local-gate.md § 9): a worker
 # peaks near 0.7 GB, so one per free GiB, never more than the CPUs, and at most
-# 6 so a push leaves the rest of this shared desktop usable. A GitHub runner
-# (4 CPUs, 16 GB) gets 4. FINBREAK_TEST_WORKERS overrides it; 0 runs in one
+# 4 so a push leaves the rest of this shared desktop usable (~/.claude coding.md
+# § 6). A GitHub runner (4 CPUs, 16 GB) gets 4. FINBREAK_TEST_WORKERS overrides it; 0 runs in one
 # process. Anything unreadable falls back to 1 worker, never to skipping tests.
 if [ -n "${FINBREAK_TEST_WORKERS:-}" ]; then
     WORKERS=$FINBREAK_TEST_WORKERS
@@ -156,7 +156,7 @@ else
     MEM_GIB=$(awk '/^MemAvailable:/ { print int($2 / 1048576) }' /proc/meminfo 2>/dev/null || true)
     WORKERS=${MEM_GIB:-1}
     [ "$WORKERS" -gt "$CPUS" ] && WORKERS=$CPUS
-    [ "$WORKERS" -gt 6 ] && WORKERS=6
+    [ "$WORKERS" -gt 4 ] && WORKERS=4
     [ "$WORKERS" -lt 1 ] && WORKERS=1
 fi
 case "$WORKERS" in

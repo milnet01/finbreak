@@ -10907,7 +10907,7 @@ work, and none of it is a release decision.
   Kind: chore.
   Source: dependabot-pr-2-2026-10-14.
 
-- 📋 [FIBR-0563] **Gate: cap the test workers at 4, not 6, so other sessions keep their memory.**
+- 🚧 [FIBR-0563] **Gate: cap the test workers at 4, not 6, so other sessions keep their memory.**
   scripts/ci-local.sh caps pytest workers at 6 (about 0.7 GB each,
   PySide6 in every worker). claude-config traced the user's low-memory
   warnings of 2026-12-07 to fibr0547-gate jobs peaking at 3.7-4.7 GB
