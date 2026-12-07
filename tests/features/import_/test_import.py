@@ -249,6 +249,33 @@ def test_INV3d_over_precise_amount_is_row_error_not_rounded():
     assert [e.row_number for e in result.errors] == [1]
 
 
+# FIBR-0501: a NaN debit cell reached `magnitude < 0`, which raises
+# InvalidOperation for a NaN, so the row showed "something unexpected went
+# wrong". Every non-finite cell must name itself, as "abc" does.
+_INVERTED = ColumnMapping("Date", "Details", "Amount", None, None, "%Y-%m-%d", True)
+
+
+@pytest.mark.parametrize(
+    ("header", "mapping", "cells", "shown"),
+    [
+        (DC_HEADER, DEBIT_CREDIT, ["NaN", ""], "NaN"),
+        (DC_HEADER, DEBIT_CREDIT, ["", "sNaN"], "sNaN"),
+        (DC_HEADER, DEBIT_CREDIT, ["Infinity", ""], "Infinity"),
+        (HEADER, SINGLE, ["NaN"], "NaN"),
+        (HEADER, _INVERTED, ["sNaN"], "sNaN"),
+    ],
+    ids=["debit-nan", "credit-snan", "debit-inf", "single-nan", "inverted-snan"],
+)
+def test_FIBR0501_non_finite_amount_cell_names_itself(header, mapping, cells, shown):
+    result = CsvImporter().parse(
+        _csv(header, [["2026-01-01", "Odd", *cells]]), mapping, 2
+    )
+    assert result.drafts == []
+    assert [str(e.reason) for e in result.errors] == [
+        f'could not read the amount "{shown}"'
+    ]
+
+
 def test_INV3_period_is_min_max_of_draft_dates():
     rows = [
         ["2026-01-05", "a", "-1.00"],
@@ -306,6 +333,19 @@ def test_INV4_zero_data_rows_yields_no_drafts_and_none_period():
 def test_INV4_empty_file_has_no_header():
     with pytest.raises(ValueError):
         read_header("")
+
+
+# FIBR-0501: read_header parsed without `strict`, so a header whose quote never
+# closes came back as a bogus "Details\n" column for the mapping step, and only
+# the later row read refused the file. Refuse it at the header.
+@pytest.mark.parametrize(
+    "text",
+    ['Date,"Details\n', 'Date,"De"tails,Amount\n2026-01-01,x,1.00\n'],
+    ids=["unclosed-quote", "text-after-closing-quote"],
+)
+def test_FIBR0501_read_header_refuses_what_the_row_reader_refuses(text):
+    with pytest.raises(ValueError, match="not valid CSV"):
+        read_header(text)
 
 
 def test_read_header_returns_fieldnames():

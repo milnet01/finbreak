@@ -543,6 +543,36 @@ def test_FIBR0115_family_c_continued_on_next_page_footer_is_skipped_not_folded()
     assert [d.amount_minor for d in r.drafts] == [10000, -5000]
 
 
+@pytest.mark.parametrize(
+    "masked",
+    [
+        "Account 0000 **** **** 0000",
+        "Account number 0000 **** **** 0000",
+        "Account Number: 0000 **** **** 0000",
+        "Account no. 0000 **** **** 0000",
+    ],
+)
+def test_FIBR0501_family_c_folds_a_continuation_that_starts_with_account(masked):
+    # FIBR-0501: _is_cc_skip_line skipped ANY line starting "account", so a
+    # second-line payee such as "Account payment thank you" was dropped from
+    # the description. Only the masked "Account <card number>" line is skipped,
+    # with or without a "number" / "no." / ":" label before the number.
+    r = _parse_family_c(
+        [
+            "2 Apr 26 Fake Payment -100.00",
+            "Account payment thank you",  # continuation -> must fold
+            masked,  # the masked card line -> skipped
+            "3 Apr 26 Fake Shop 50.00",
+        ],
+        2,
+        "us",
+    )
+    assert [d.description for d in r.drafts] == [
+        "Fake Payment Account payment thank you",
+        "Fake Shop",
+    ]
+
+
 def test_FIBR0112_family_c_continuation_page_without_column_header_is_captured():
     # A real 3-page SBSA credit-card statement carries the transaction table onto a
     # final page that reprints NO "Date Description Amount" column header — it opens
@@ -1616,3 +1646,16 @@ def test_FIBR0476_one_very_long_line_does_not_stall_the_import(
         pass
     elapsed = time.monotonic() - started
     assert elapsed < 2.0, f"one long line held the import for {elapsed:.1f}s"
+
+
+def test_FIBR0501_family_d_reads_a_leading_minus_balance(monkeypatch):
+    # FIBR-0501: INV-5 says Family D prints its sign LEADING ("-R4,200.00"),
+    # but the row pattern's balance group took only "R…" with an optional
+    # trailing "-", so a negative "-R50.00" balance refused the whole statement.
+    # Run through the public parse so the closing check reads "-R50.00" too.
+    lines = [line.replace("R50.00-", "-R50.00") for line in _OVERDRAWN_D]
+    assert "2026 03 03 Fake withdrawal two -R100.00 -R50.00" in lines, "precondition"
+    result = _parse_text(monkeypatch, lines)
+    assert result is not None, "precondition: detected as Standard Bank"
+    assert [d.amount_minor for d in result.drafts] == [-5000, -10000]
+    assert result.closing_balance_minor == -5000

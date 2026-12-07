@@ -1814,7 +1814,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0501] **Importers: parse edge cases in CSV, OFX and Standard Bank.**
+- 🚧 [FIBR-0501] **Importers: parse edge cases in CSV, OFX and Standard Bank.**
   Review type: Codebase
   - src/finbreak/importers/csv_importer.py:249 — a NaN debit or
     credit cell raises InvalidOperation and shows the generic

@@ -191,6 +191,25 @@ def test_INV1d_over_precise_amount_is_a_rowerror_not_rounded(service):
     assert len(result.errors) == 1 and result.errors[0].row_number == 1
 
 
+# FIBR-0501 (review lead): the per-row catch takes only ValueError. That is
+# enough because parse_transaction raises nothing else; these amounts are the
+# ones that raise other types elsewhere (InvalidOperation, Overflow). Each must
+# stay one row's error, never escape the statement.
+@pytest.mark.parametrize("trnamt", ["NaN", "sNaN", "Infinity", "1e999999999", "-0"])
+def test_FIBR0501_odd_amount_is_a_rowerror_not_an_escape(service, trnamt):
+    data = _ofx(
+        _stmt(
+            [
+                _txn("20260105", trnamt, name="Odd", fitid="a1"),
+                _txn("20260106", "-5.00", name="Fine", fitid="a2"),
+            ]
+        )
+    )
+    _, result = OfxImporter().parse(data, _exp(service))[0]
+    assert [d.description for d in result.drafts] == ["Fine"]
+    assert [e.row_number for e in result.errors] == [1]
+
+
 # --------------------------------------------------------------------------- #
 # INV-2 — coverage period is the embedded span
 # --------------------------------------------------------------------------- #

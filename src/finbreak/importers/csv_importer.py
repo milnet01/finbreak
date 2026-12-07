@@ -41,7 +41,9 @@ def read_header(text: str) -> list[str]:
     is ``None``); a genuinely headerless file *with* data is indistinguishable
     and out of scope (D11)."""
     try:
-        fieldnames = csv.DictReader(io.StringIO(text)).fieldnames
+        # strict, as read_rows: a header whose quote never closes is refused
+        # here, not offered to the mapping step as a bogus column (FIBR-0501).
+        fieldnames = csv.DictReader(io.StringIO(text), strict=True).fieldnames
     except csv.Error as exc:
         # DictReader parses the header lazily on ``.fieldnames`` access, so a
         # structurally-broken file (e.g. a field over ``csv.field_size_limit``
@@ -230,14 +232,19 @@ class CsvImporter:
                 UserMessage(QT_TRANSLATE_NOOP("Refusal", "the amount cell is empty"))
             )
         try:
-            return Decimal(raw)
+            value = Decimal(raw)
         except InvalidOperation:
+            value = None
+        # "NaN" and "Infinity" are valid Decimal syntax, but no amount: a NaN
+        # raises InvalidOperation at the debit/credit sign check (FIBR-0501).
+        if value is None or not value.is_finite():
             raise ValueError(
                 UserMessage(
                     QT_TRANSLATE_NOOP("Refusal", 'could not read the amount "{raw}"'),
                     raw=mask_long_numbers(raw),  # as the date branch (FIBR-0497)
                 )
             ) from None
+        return value
 
     @staticmethod
     def _single_amount(row: dict[str, Any], mapping: ColumnMapping) -> Decimal:

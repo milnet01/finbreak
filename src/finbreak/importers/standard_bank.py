@@ -1139,7 +1139,7 @@ def _parse_family_b(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
 
 
 def _parse_family_d(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
-    """Family D (Money Market) — ``YYYY MM DD desc [±R amount] R balance``."""
+    """Family D (Money Market) — ``YYYY MM DD desc [±R amount] [-]R balance``."""
     groups = _fold(lines)
     prev_balance: Decimal | None = None
     parsed: list[TransactionDraft | RowError] = []
@@ -1151,7 +1151,8 @@ def _parse_family_d(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
             continue
         m = re.match(
             r"\s*(\d{4})\s+(\d{1,2})\s+(\d{1,2})\s+(.*?)\s+"
-            r"((?:-?R[\d.,]+)\s+)(R[\d.,]+-?)\s*$",
+            # INV-5: D's sign is leading; a trailing one is still read (FIBR-0501).
+            r"((?:-?R[\d.,]+)\s+)(-?R[\d.,]+-?)\s*$",
             line,
         )
         if not m:
@@ -1244,13 +1245,20 @@ def _parse_family_e(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
     return ParseResult(drafts, errors, None, None)
 
 
+# "Account", an optional "number" / "no." / ":" label, then only the masked
+# number's digits, "*"s, spaces and dashes.
+_CC_ACCOUNT_LINE = re.compile(r"account(?:\s+(?:number|no\.?))?\s*:?\s*[\d*][\d*\s-]*")
+
+
 def _is_cc_skip_line(line: str) -> bool:
     """A zero-date Family-C line that is a **non-transaction**, not a continuation:
     a section header (every word one of credit(s)/debit(s)), the masked
     "Account …" line, or the page-break "Continued on next page" footer
     (INV-10). These are skipped, not folded."""
     low = line.strip().lower()
-    if low.startswith("account"):
+    # The masked card line only. A bare startswith dropped a payee line such as
+    # "Account payment" from the description (FIBR-0501).
+    if _CC_ACCOUNT_LINE.fullmatch(low):
         return True
     # FIBR-0115: a multi-page statement prints "<account number> Continued on
     # next page......" INSIDE the table region, so INV-10's region bound does not
