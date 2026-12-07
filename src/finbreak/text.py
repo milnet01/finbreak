@@ -38,10 +38,106 @@ _NOISE_PREFIX = re.compile(
     "(?:" + "|".join(map(re.escape, _NOISE_PREFIXES)) + r")\b\s*", re.IGNORECASE
 )
 _REF_DIGITS = re.compile(r"\d{3,}")
-# Six or more digits, each pair joined by at most one space or dash, so a card
-# printed in groups ("4000 1234 5678 9010") is one number, not four short ones.
-_LONG_NUMBER = re.compile(r"\d(?:[ -]?\d){5,}")
-_NUMBER_MASK = "•" * 4
+# Six or more digits joined by any run of grouping characters, so a card printed
+# in groups ("4000 1234 5678 9010", "4000.1234.5678.9010", "4000 - 1234") is one
+# number, not four short ones. Grouping characters: any whitespace (tab,
+# no-break space), a dash of any width, a dot, a slash.
+_DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015"
+_DATE_JOIN = _DASHES + "./"
+_GROUPING = rf"[\s{re.escape(_DATE_JOIN)}]"
+_LONG_NUMBER = re.compile(rf"\d(?:{_GROUPING}*\d){{5,}}")
+_LEADING_GROUPING = re.compile(rf"^{_GROUPING}*")
+# An amount's decimal part, one or two digits after a dot. A number is cut after
+# each one that a space or the end follows, so "100.00 200.00" is two amounts,
+# while "12.34.56.78.90", grouped in pairs by dots, stays one number.
+_AFTER_DECIMAL = re.compile(r"(?<=\.\d)(?=\s|$)|(?<=\.\d\d)(?=\s|$)")
+_DECIMAL_PART = re.compile(r"\.\d{1,2}$")
+# A date: day, month and year joined by one dash, dot or slash used twice, or a
+# compact YYYYMMDD (FIBR-0146 INV-3, FIBR-0547). _date_spans decides which are
+# spared.
+_DATE = re.compile(
+    r"(?<!\d)(?:(?P<y1>\d{4})(?P<s1>[-./])(?P<m1>\d{1,2})(?P=s1)(?P<d1>\d{1,2})"
+    r"|(?P<a2>\d{1,2})(?P<s2>[-./])(?P<b2>\d{1,2})(?P=s2)(?P<y2>\d{4}|\d{2})"
+    r"|(?P<y3>\d{4})(?P<m3>\d{2})(?P<d3>\d{2}))(?!\d)"
+)
+NUMBER_MASK = "•" * 4
+
+
+def _plausible_date(match: re.Match[str]) -> bool:
+    """Day 1-31, month 1-12, a four-digit year in 1900-2099 (a two-digit year
+    reads as 20YY). Not a calendar check: "31/02/2024" is the very kind of bad
+    date an import error has to name. A day-first or month-first date passes
+    if either reading does."""
+    if match["y1"]:
+        year, readings = match["y1"], [(match["m1"], match["d1"])]
+    elif match["y2"]:
+        year = match["y2"]
+        readings = [(match["b2"], match["a2"]), (match["a2"], match["b2"])]
+    else:
+        year, readings = match["y3"], [(match["m3"], match["d3"])]
+    full_year = int(year) + (2000 if len(year) == 2 else 0)
+    return 1900 <= full_year <= 2099 and any(
+        1 <= int(month) <= 12 and 1 <= int(day) <= 31 for month, day in readings
+    )
+
+
+def _digit_beyond(text: str, index: int, step: int, compact: bool) -> bool:
+    """Whether a digit is reached from ``index``, moving by ``step``, across
+    only characters that would join it to a date: a dash, dot or slash, and for
+    a compact date any grouping character, since its digits have no separator
+    of their own to tell it from a group of a longer number."""
+    while 0 <= index < len(text) and (
+        text[index] in _DATE_JOIN or (compact and text[index].isspace())
+    ):
+        index += step
+    return 0 <= index < len(text) and text[index].isdigit()
+
+
+def _date_spans(text: str) -> list[tuple[int, int]]:
+    """The spans of the dates to leave readable. Dates joined only by dashes,
+    dots, slashes or spaces form one chain ("01/01/2024-31/01/2024"); a chain
+    with a digit joined to either end is part of a longer number, not a date."""
+    dates = [m for m in _DATE.finditer(text) if _plausible_date(m)]
+    spans: list[tuple[int, int]] = []
+    i = 0
+    while i < len(dates):
+        j = i
+        while j + 1 < len(dates) and all(
+            c in _DATE_JOIN or c.isspace()
+            for c in text[dates[j].end() : dates[j + 1].start()]
+        ):
+            j += 1
+        first, last = dates[i], dates[j]
+        if not _digit_beyond(
+            text, first.start() - 1, -1, bool(first["y3"])
+        ) and not _digit_beyond(text, last.end(), 1, bool(last["y3"])):
+            spans.append((first.start(), last.end()))
+        i = j + 1
+    return spans
+
+
+def _mask_amount_or_number(piece: str) -> str:
+    """Mask one piece of a long number, cut after any decimal part. A one- or
+    two-digit decimal part after the only dot is an amount's, and is neither
+    counted nor hidden ("1234.56" stays whole); a dot-grouped number such as
+    "5555.6666.77" has an earlier dot and is masked whole."""
+    number, decimal = piece, ""
+    tail = _DECIMAL_PART.search(piece)
+    if tail and "." not in piece[: tail.start()]:
+        number, decimal = piece[: tail.start()], tail.group()
+    digits = [c for c in number if c.isdigit()]
+    if len(digits) < 6:
+        return piece
+    lead = _LEADING_GROUPING.match(number)
+    prefix = lead.group() if lead else ""
+    return f"{prefix}{NUMBER_MASK} {''.join(digits[-4:])}{decimal}"
+
+
+def _mask_numbers(text: str) -> str:
+    return _LONG_NUMBER.sub(
+        lambda m: "".join(map(_mask_amount_or_number, _AFTER_DECIMAL.split(m.group()))),
+        text,
+    )
 
 
 def mask_long_numbers(text: str) -> str:
@@ -49,13 +145,19 @@ def mask_long_numbers(text: str) -> str:
     digits — the ``•••• 7890`` form the Accounts screen shows. For text that
     leaves the vault and may carry an account, card or ID number: a bank
     description in an exported report, a raw cell echoed in an import error
-    (FIBR-0497). A shorter number, such as most references, is left alone."""
-
-    def _mask(match: re.Match[str]) -> str:
-        digits = [c for c in match.group() if c.isdigit()]
-        return f"{_NUMBER_MASK} {''.join(digits[-4:])}"
-
-    return _LONG_NUMBER.sub(_mask, text)
+    (FIBR-0497). Left readable (FIBR-0547): a shorter number, such as most
+    references; an amount's decimal part; and a date, so an import error names
+    the date it could not read (FIBR-0146 INV-3). The date rule's cost: an
+    eight-digit number that reads as YYYYMMDD, or six digits in pairs that read
+    as a date ("12-05-24", a sort code's shape), are shown whole."""
+    pieces: list[str] = []
+    start = 0
+    for date_start, date_end in _date_spans(text):
+        pieces.append(_mask_numbers(text[start:date_start]))
+        pieces.append(text[date_start:date_end])
+        start = date_end
+    pieces.append(_mask_numbers(text[start:]))
+    return "".join(pieces)
 
 
 def normalise_text(text: str) -> str:

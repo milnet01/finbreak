@@ -49,6 +49,7 @@ from finbreak.services.transactions import (
     read_minor_unit_exponent,
     to_display_decimal,
 )
+from finbreak.text import NUMBER_MASK
 from finbreak.ui._amount import _format_amount
 from finbreak.ui._table_state import (
     SortableItem,
@@ -83,8 +84,6 @@ _COL_CURRENCY = 6
 # (which would put an empty cell first and a 🔑-only cell last — both wrong).
 _RANK_OFF, _RANK_QUIET, _RANK_RECONCILED = 0, 1, 2
 
-_MASK = "•" * 4
-
 # How long a reveal lasts before it re-masks itself (FIBR-0198 D3). A COPIED
 # literal, not `= DEFAULT_CLIPBOARD_CLEAR_SECONDS`: importing it would pull
 # services/auth.py into this module and make this window track a change to that
@@ -108,7 +107,7 @@ def _mask_account_number(value: str | None) -> str:
     """
     if not value:
         return ""
-    return f"{_MASK} {value[-4:]}" if len(value) > 4 else _MASK
+    return f"{NUMBER_MASK} {value[-4:]}" if len(value) > 4 else NUMBER_MASK
 
 
 class AccountsWidget(QWidget):

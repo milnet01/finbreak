@@ -310,6 +310,26 @@ def test_FIBR0497_long_numbers_in_descriptions_are_masked(qapp, service):
     assert "9876543210" not in html and "5678" not in html
 
 
+def test_FIBR0547_dashed_dotted_and_six_digit_numbers_are_masked(qapp, service):
+    """A card printed with dashes or dots, and a number of exactly six digits,
+    keep only their last four in a plain report; a date in a description stays
+    readable. Synthetic numbers."""
+    a = _accounts(service)[0].id
+    _add(service, a, -10_00, desc="CARD 4111-2222-3333-4444 SHOP")
+    _add(service, a, -20_00, desc="ACC 5555.6666.7777 PAID")
+    _add(service, a, -30_00, desc="MEMBER 246813 FEE")
+    _add(service, a, -40_00, desc="RENT 2026-01-05")
+    html, _ = _svc(service)._build_html(
+        _options(include_summary=False, include_charts=False), _TODAY
+    )
+    assert "CARD •••• 4444 SHOP" in html
+    assert "ACC •••• 7777 PAID" in html
+    assert "MEMBER •••• 6813 FEE" in html
+    assert "RENT 2026-01-05" in html
+    for leak in ("2222", "3333", "6666", "5555", "246813"):
+        assert leak not in html
+
+
 def test_same_date_rows_sorted_by_id(qapp, service):
     a = _accounts(service)[0].id
     _add(service, a, -10_00, occurred_on="2026-01-07", desc="alpha")

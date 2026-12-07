@@ -3499,7 +3499,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-01, P2, P3).
 
-- 📋 [FIBR-0547] **Masking long numbers: cover dot, slash and other separators, and spare dates.**
+- 🚧 [FIBR-0547] **Masking long numbers: cover dot, slash and other separators, and spare dates.**
   Review type: Codebase
   - src/finbreak/text.py:43 _LONG_NUMBER — numbers grouped with dots,
     slashes, tabs, NBSP or double spaces reach a plain exported PDF and

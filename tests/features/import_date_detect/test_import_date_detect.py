@@ -319,6 +319,108 @@ def test_FIBR0497_a_long_number_in_an_unreadable_cell_is_masked():
     ]
 
 
+# FIBR-0547: synthetic numbers only. Every grouping a printed number uses must
+# join its digits into one number, and a date must come through readable.
+_NBSP = "\u00a0"
+
+
+@pytest.mark.parametrize(
+    "grouped",
+    [
+        "4000.1234.5678.9010",
+        "4000/1234/5678/9010",
+        "4000\t1234\t5678\t9010",
+        f"4000{_NBSP}1234{_NBSP}5678{_NBSP}9010",
+        "4000  1234  5678  9010",
+        "4000 - 1234 - 5678 - 9010",
+        "4000\u20131234\u20135678\u20139010",
+    ],
+)
+def test_FIBR0547_a_number_grouped_by_any_separator_is_masked(grouped):
+    from finbreak.text import mask_long_numbers
+
+    assert mask_long_numbers(f"CARD {grouped} SHOP") == "CARD •••• 9010 SHOP"
+
+
+@pytest.mark.parametrize(
+    "date",
+    [
+        "2024-01-15",
+        "2024/01/15",
+        "15/01/2024",
+        "15.01.2024",
+        "01-15-2024",
+        "15/01/24",
+        "20240115",
+    ],
+)
+def test_FIBR0547_a_date_is_not_masked(date):
+    from finbreak.text import mask_long_numbers
+
+    assert mask_long_numbers(f"PAID {date} REF 123456") == (
+        f"PAID {date} REF •••• 3456"
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("2024-01-15 9876543210", "2024-01-15 •••• 3210"),  # a date then a number
+        ("2024-13-45", "•••• 1345"),  # no such day: a number
+        ("99999999", "•••• 9999"),  # eight digits, not a day
+        ("1234.56", "1234.56"),  # an amount's decimal part is not counted
+        ("123456.78", "•••• 3456.78"),
+        ("12345", "12345"),
+        ("123456", "•••• 3456"),
+        # A date joined to more digits is part of a number, not a date.
+        ("4000 20240115 9010", "•••• 9010"),
+        ("40001234  20240115", "•••• 0115"),
+        ("1234\u201320240115", "•••• 0115"),
+        ("1234-2024-01-15", "•••• 0115"),
+        ("18991231", "•••• 1231"),  # outside 1900-2099
+        # A date range keeps both dates; an impossible date is still named.
+        ("01/01/2024-31/01/2024", "01/01/2024-31/01/2024"),
+        ("31/02/2024", "31/02/2024"),
+        # Any run of grouping characters joins; two amounts stay two amounts.
+        ("4000    1234    5678    9010", "•••• 9010"),
+        ("100.00 200.00", "100.00 200.00"),
+        ("5555.6666.77", "•••• 6677"),
+        ("12.34.56.78.90", "•••• 7890"),  # pairs grouped by dots
+        ("100.00 123456", "100.00 •••• 3456"),
+        # A digit joined after a date makes it part of a number too.
+        ("2024-01-15-1234", "•••• 1234"),
+        ("20240115 9010", "•••• 9010"),
+    ],
+)
+def test_FIBR0547_edges_of_the_date_and_amount_rules(text, expected):
+    from finbreak.text import mask_long_numbers
+
+    assert mask_long_numbers(text) == expected
+
+
+def test_FIBR0547_a_date_the_format_cannot_read_is_named_whole():
+    """INV-3: the error names the value it could not read. A mapping set to
+    day-first meets ISO and compact dates; each is echoed as written."""
+    from finbreak.importers.csv_importer import CsvImporter
+
+    result = CsvImporter().parse(
+        _csv(
+            [
+                ["2024-01-15", "Coffee", "-10.00"],
+                ["20240115", "Coffee", "-10.00"],
+                ["1234.5678.9012", "Coffee", "-10.00"],
+            ]
+        ),
+        _single_mapping("%d/%m/%Y"),
+        2,
+    )
+    assert [str(e.reason) for e in result.errors] == [
+        'could not read the date "2024-01-15"',
+        'could not read the date "20240115"',
+        'could not read the date "•••• 9012"',
+    ]
+
+
 def test_csv_empty_amount_cell_says_the_cell_is_empty():
     """The empty-cell case gets its own sentence, as the date branch does —
     `could not read the amount ""` names nothing the user can look for."""
