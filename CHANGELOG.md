@@ -69,6 +69,9 @@ signaling per
   A PDF built to slip around the size checks of the last change, or to draw
   millions of shapes instead of letters, is now refused before it can use up
   memory.
+- **A PDF with a specially built font is refused too** (FIBR-0562). A tiny
+  font can ask the reader to set up billions of characters, which used to
+  freeze finbreak or use up its memory.
 
 ## [1.1.0] - 2026-11-18
 

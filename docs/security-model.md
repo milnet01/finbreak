@@ -405,7 +405,9 @@ be checkable. Enforcement arrives in step with the code:
   reader builds one object per letter. **And by FIBR-0545
   (2026-12-03):** a page or document whose shapes, drawn forms and
   operands would make the reader build far more than a statement does is
-  refused too. What stays unbounded is the
+  refused too. **And by FIBR-0562 (2026-12-07):** so is one whose fonts
+  would: the reader builds every font a page lists, and one line of a
+  small font can ask it for billions of entries. What stays unbounded is the
   decoding `pikepdf.open` itself performs while parsing (object and
   cross-reference streams). **Revisit if finbreak ever ingests PDFs from an
   untrusted channel** (a shared inbox, a sync folder, a server). That

@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=562 -->
+<!-- ants-roadmap-id-high-water: FIBR=563 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -3845,7 +3845,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: refactor.
   Source: full-review-2026-12-03 (review-readability lane 3).
 
-- 📋 [FIBR-0562] **PDF import: bound the work pdfminer does building a PDF's fonts.**
+- 🚧 [FIBR-0562] **PDF import: bound the work pdfminer does building a PDF's fonts.**
   Review type: Codebase
   - src/finbreak/importers/ — the reader builds every font a page lists,
     and font data can expand far past the decoded-size budget. The
@@ -10897,6 +10897,18 @@ work, and none of it is a release decision.
   **Layman:** Keeps the tool that uploads the built Windows program up to date; nothing changes for users.
   Kind: chore.
   Source: dependabot-pr-2-2026-10-14.
+
+- 📋 [FIBR-0563] **Gate: cap the test workers at 4, not 6, so other sessions keep their memory.**
+  scripts/ci-local.sh caps pytest workers at 6 (about 0.7 GB each,
+  PySide6 in every worker). claude-config traced the user's low-memory
+  warnings of 2026-12-07 to fibr0547-gate jobs peaking at 3.7-4.7 GB
+  while other projects' gates ran, and asks for a cap of 4 per
+  ~/.claude/standards/coding.md § 6 "Share the machine".
+  FINBREAK_TEST_WORKERS stays the override. CLAUDE.md § Build and test
+  says "up to 6 workers" and changes with it.
+  **Layman:** The test run uses less memory, so the computer stays usable while it runs.
+  Kind: chore.
+  Source: peer-request-claude-config-2026-12-07.
 
 ## 0.1.23 — released 2026-09-07
 

@@ -639,6 +639,9 @@ _TOO_MUCH_TEXT = UserMessage(
 # read does rather than its memory.
 _MAX_PAGE_LAYOUT_BYTES = 200 * 1024 * 1024
 _MAX_PDF_LAYOUT_BYTES = 50 * _MAX_PAGE_LAYOUT_BYTES
+# What the fonts pdfminer keeps for the whole read may come to: it keeps each
+# font it reaches by reference until the read ends (FIBR-0562).
+_MAX_PDF_FONT_BYTES = _MAX_PAGE_LAYOUT_BYTES
 
 
 def _refuse_too_much_content(plain: bytes) -> None:
@@ -646,7 +649,9 @@ def _refuse_too_much_content(plain: bytes) -> None:
     drawn, shows more than ``_MAX_PAGE_GLYPHS`` bytes of text, or the document
     more than ``_MAX_PDF_GLYPHS`` (FIBR-0494); or when the page's other objects
     would pass ``_MAX_PAGE_LAYOUT_BYTES``, or the document's
-    ``_MAX_PDF_LAYOUT_BYTES`` (FIBR-0545).
+    ``_MAX_PDF_LAYOUT_BYTES`` (FIBR-0545). Each font pdfminer builds is
+    charged, and the fonts it keeps for the whole read may not pass
+    ``_MAX_PDF_FONT_BYTES`` (FIBR-0562).
 
     ``plain`` is the file as qpdf saved it, which is what the table reader
     reads, and pdfminer's own interpreter runs over it with a device that
@@ -668,6 +673,7 @@ def _refuse_too_much_content(plain: bytes) -> None:
             refuse_text=lambda: PdfRefusal(_TOO_MUCH_TEXT),
             refuse_layout=lambda: PdfRefusal(_TOO_BIG),
             refuse_depth=lambda: PdfRefusal(_UNREADABLE),
+            max_held_fonts=_MAX_PDF_FONT_BYTES,
         )
         pages = PDFPage.create_pages(PDFDocument(PDFParser(io.BytesIO(plain))))
         # The reader refuses a file past the page limit without reading it.

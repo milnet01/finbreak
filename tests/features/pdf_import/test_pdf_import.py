@@ -15,10 +15,12 @@ import io
 import logging
 import os
 import re
+import struct
 import tempfile
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pikepdf
 import pytest
@@ -2237,9 +2239,11 @@ def test_FIBR0545_the_pdfminer_code_the_count_relies_on_is_unchanged():
 
     digest = hashlib.sha256()
     for path in PDFMINER_RELIED_ON:
-        module, owner, name = path.split(".")
+        module, *names = path.split(".")
         found = importlib.import_module("pdfminer." + module)
-        digest.update(inspect.getsource(getattr(getattr(found, owner), name)).encode())
+        for name in names:
+            found = getattr(found, name)
+        digest.update(inspect.getsource(found).encode())
     assert digest.hexdigest() == PDFMINER_RELIED_ON_SHA256
 
 
@@ -2327,6 +2331,7 @@ def test_FIBR0545_the_count_is_never_below_what_pdfminer_draws():
             refuse_text=never,
             refuse_layout=never,
             refuse_depth=never,
+            max_held_fonts=10**12,
         )
         pages = PDFPage.create_pages(PDFDocument(PDFParser(io.BytesIO(plain))))
         for page in pages:
@@ -2431,3 +2436,449 @@ def test_FIBR0545_pages_past_the_page_limit_are_not_counted(monkeypatch):
     monkeypatch.setattr(pdf_importer, "_MAX_PDF_PAGES", 2)
     pdf_importer.PdfImporter.decrypt_to_plaintext(_text_pdf([_shows(5)] * 5))
     assert len(counted) == 2
+
+
+# --- FIBR-0562: the work pdfminer does building a font ----------------------
+
+
+def _cmap(body: bytes) -> bytes:
+    return b"begincmap\n" + body + b"\nendcmap\n"
+
+
+def _type1_font(pdf: pikepdf.Pdf, to_unicode: bytes) -> pikepdf.Dictionary:
+    return pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.Type1,
+        BaseFont=pikepdf.Name.Helvetica,
+        ToUnicode=pdf.make_stream(to_unicode),
+    )
+
+
+def _cid_font(
+    pdf: pikepdf.Pdf, *, encoding: str = "/Identity-H", **descendant: Any
+) -> pikepdf.Dictionary:
+    """A Type 0 font over one CID font, with the keys given added to it."""
+    cid = pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.CIDFontType2,
+        BaseFont=pikepdf.Name("/X"),
+        CIDSystemInfo=pikepdf.Dictionary(
+            Registry=pikepdf.String("Adobe"),
+            Ordering=pikepdf.String("Identity"),
+            Supplement=0,
+        ),
+        **descendant,
+    )
+    return pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.Type0,
+        BaseFont=pikepdf.Name("/X"),
+        Encoding=pikepdf.Name(encoding),
+        DescendantFonts=pikepdf.Array([pdf.make_indirect(cid)]),
+    )
+
+
+def _truetype_four_tables() -> bytes:
+    """A whole font's cmap: the same 50 000 codes in the four Unicode
+    subtables a complete font commonly carries."""
+    group = _format_12((0x4E00, 0x4E00 + 49_999))
+    listings = [(0, 3), (0, 4), (3, 1), (3, 10)]
+    offset = 4 + 8 * len(listings)
+    cmap = struct.pack(">HH", 0, len(listings))
+    cmap += b"".join(struct.pack(">HHL", p, e, offset) for p, e in listings) + group
+    return (
+        struct.pack(">IHHHH", 0x00010000, 1, 0, 0, 0)
+        + struct.pack(">4sIII", b"cmap", 0, 28, len(cmap))
+        + cmap
+    )
+
+
+def _truetype(subtable: bytes) -> bytes:
+    """A TrueType font holding only a cmap table with one Windows Unicode
+    subtable."""
+    cmap = struct.pack(">HH", 0, 1) + struct.pack(">HHL", 3, 10, 12) + subtable
+    return (
+        struct.pack(">IHHHH", 0x00010000, 1, 0, 0, 0)
+        + struct.pack(">4sIII", b"cmap", 0, 28, len(cmap))
+        + cmap
+    )
+
+
+def _format_12(*groups: tuple[int, int]) -> bytes:
+    body = b"".join(struct.pack(">III", first, last, 1) for first, last in groups)
+    return struct.pack(">HHIII", 12, 0, 16 + len(body), 0, len(groups)) + body
+
+
+def _format_4_bmp() -> bytes:
+    """Every code from 0 to 0xFFFE mapped, as a font covering the whole basic
+    plane does."""
+    segments = struct.pack(">2H", 0xFFFE, 0xFFFF) + b"\x00\x00"
+    segments += struct.pack(">2H", 0, 0xFFFF) + struct.pack(">2h", 1, 1)
+    segments += struct.pack(">2H", 0, 0)
+    return struct.pack(">7H", 4, 14 + len(segments), 0, 4, 0, 0, 0) + segments
+
+
+def _font_file(pdf: pikepdf.Pdf, data: bytes) -> pikepdf.Dictionary:
+    return pikepdf.Dictionary(
+        Type=pikepdf.Name.FontDescriptor,
+        FontName=pikepdf.Name("/X"),
+        Flags=4,
+        FontFile2=pdf.make_stream(data),
+    )
+
+
+def _font_pdf(make_fonts, *, form_runs: int = 0, direct: bool = False) -> bytes:
+    """One page for each font make_fonts returns, showing a letter in it. With
+    form_runs, one page drawing a form that many times, the form listing the
+    first font, written into the form's resources when direct."""
+    pdf = pikepdf.new()
+    fonts = make_fonts(pdf)
+    shows = b"BT /F1 12 Tf 10 10 Td (a) Tj ET"
+    if form_runs:
+        font = fonts[0] if direct else pdf.make_indirect(fonts[0])
+        form = pikepdf.Stream(pdf, shows)
+        form.Type, form.Subtype = pikepdf.Name.XObject, pikepdf.Name.Form
+        form.BBox = [0, 0, 612, 792]
+        form.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+        pdf.add_blank_page(page_size=(612, 792))
+        page = pdf.pages[-1]
+        page.Resources = pikepdf.Dictionary(
+            XObject=pikepdf.Dictionary(Fm0=pdf.make_indirect(form))
+        )
+        page.Contents = pdf.make_indirect(pikepdf.Stream(pdf, b"/Fm0 Do " * form_runs))
+    else:
+        for font in fonts:
+            pdf.add_blank_page(page_size=(612, 792))
+            page = pdf.pages[-1]
+            page.Resources = pikepdf.Dictionary(
+                Font=pikepdf.Dictionary(F1=pdf.make_indirect(font))
+            )
+            page.Contents = pdf.make_indirect(pikepdf.Stream(pdf, shows))
+    out = io.BytesIO()
+    pdf.save(out)
+    return out.getvalue()
+
+
+def _nested_widths(pdf: pikepdf.Pdf) -> pikepdf.Dictionary:
+    """One width that is an array of references, each to the next array of
+    references: pdfminer copies every array it reaches, so eight levels of
+    ten reach a hundred million."""
+    inner: object = 0
+    for _ in range(8):
+        inner = pdf.make_indirect(pikepdf.Array([inner] * 10))
+    return _cid_font(pdf, W=pikepdf.Array([0, pikepdf.Array([inner])]))
+
+
+def _truetype_read_again() -> bytes:
+    """A cmap listing one format 4 subtable 60 000 times. Its segments map
+    nothing, but pdfminer reads the whole table each time it is listed."""
+    count = 30_000
+    # pdfminer reads no length, so the field is left at 0.
+    subtable = struct.pack(">7H", 4, 0, 0, 2 * count, 0, 0, 0)
+    subtable += struct.pack(f">{count}H", *[0] * count) + b"\x00\x00"
+    subtable += struct.pack(f">{count}H", *[1] * count) + b"\x00" * 4 * count
+    listings = 60_000
+    header = struct.pack(">HH", 0, listings)
+    header += struct.pack(">HHL", 3, 1, 4 + 8 * listings) * listings
+    cmap = header + subtable
+    return (
+        struct.pack(">IHHHH", 0x00010000, 1, 0, 0, 0)
+        + struct.pack(">4sIII", b"cmap", 0, 28, len(cmap))
+        + cmap
+    )
+
+
+_HUGE_FONTS = {
+    "to-unicode-range": lambda pdf: _type1_font(
+        pdf, _cmap(b"1 beginbfrange\n<00000000> <FFFFFFFF> <0000>\nendbfrange")
+    ),
+    "to-unicode-cid-range": lambda pdf: _type1_font(
+        pdf, _cmap(b"1 begincidrange\n<00000000> <FFFFFFFF> 0\nendcidrange")
+    ),
+    "widths-range": lambda pdf: _cid_font(
+        pdf, W=pikepdf.Array([0, 4_000_000_000, 500])
+    ),
+    "vertical-widths-range": lambda pdf: _cid_font(
+        pdf,
+        encoding="/Identity-V",
+        W2=pikepdf.Array([0, 4_000_000_000, -1000, 500, 880]),
+    ),
+    "truetype-cmap-group": lambda pdf: _cid_font(
+        pdf, FontDescriptor=_font_file(pdf, _truetype(_format_12((0, 0xFFFFFFFE))))
+    ),
+    "to-unicode-long-target": lambda pdf: _type1_font(
+        pdf,
+        _cmap(b"1 beginbfrange\n<0000> <FFFF> <" + b"00" * 50_000 + b">\nendbfrange"),
+    ),
+    "nested-width-arrays": _nested_widths,
+    "truetype-cmap-read-again": lambda pdf: _cid_font(
+        pdf, FontDescriptor=_font_file(pdf, _truetype_read_again())
+    ),
+}
+
+
+@pytest.mark.timeout(60)
+@pytest.mark.parametrize("kind", list(_HUGE_FONTS))
+def test_FIBR0562_a_font_mapping_billions_of_codes_is_refused(kind):
+    """One line of a font maps up to four billion codes and pdfminer makes an
+    entry for each: a 1 KB file mapping a million took 130 to 290 MB
+    (measured 2026-12-07). The count handed out a placeholder font, so it
+    never saw the work."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = _font_pdf(lambda pdf: [_HUGE_FONTS[kind](pdf)])
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(pdf)
+
+
+def _codes(count: int) -> bytes:
+    return _cmap(b"1 beginbfrange\n<00000000> <%08X> <0000>\nendbfrange" % (count - 1))
+
+
+@pytest.mark.timeout(60)
+def test_FIBR0562_a_font_written_into_a_form_is_built_each_time_the_form_runs():
+    """A font written into a form's resources, not referred to, has no object
+    number, so pdfminer builds it again each time the form is drawn."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = _font_pdf(
+        lambda pdf: [_type1_font(pdf, _codes(100_000))], form_runs=20, direct=True
+    )
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(pdf)
+
+
+@pytest.mark.timeout(60)
+def test_FIBR0562_a_font_map_read_again_on_each_form_run_is_charged_each_time(
+    monkeypatch,
+):
+    """A ToUnicode map whose bytes make no entries, comments here, still
+    takes pdfminer time to read, and a font written into a form is read
+    again each time the form is drawn. The page limit is lowered so the
+    test stays fast."""
+    from finbreak.importers import pdf_importer
+
+    monkeypatch.setattr(pdf_importer, "_MAX_PAGE_LAYOUT_BYTES", 16 * 1024 * 1024)
+    comments = b"% nothing\n" * 40_000
+    pdf = _font_pdf(
+        lambda pdf: [_type1_font(pdf, _cmap(comments))], form_runs=60, direct=True
+    )
+    with pytest.raises(ValueError, match="far more data"):
+        pdf_importer.PdfImporter.decrypt_to_plaintext(pdf)
+
+
+@pytest.mark.timeout(60)
+def test_FIBR0562_a_whole_font_is_charged_once_per_code_not_per_subtable():
+    """A complete font maps its codes in four subtables, and pdfminer keeps
+    one entry per code. Charged per subtable, three builds of one such font
+    came to over 300 MB, past a page's limit."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    font = _ORDINARY_FONTS["truetype-four-subtables"]
+    PdfImporter.decrypt_to_plaintext(
+        _font_pdf(lambda pdf: [font(pdf)], form_runs=3, direct=True)
+    )
+
+
+def test_FIBR0562_a_width_holding_a_dictionary_is_refused():
+    """pdfminer expands a dictionary a width reaches in place, inside the
+    document, where it stays for the whole read; no font's widths hold
+    one."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = _font_pdf(
+        lambda pdf: [
+            _cid_font(
+                pdf,
+                W=pikepdf.Array(
+                    [0, pikepdf.Array([pdf.make_indirect(pikepdf.Dictionary(A=1))])]
+                ),
+            )
+        ]
+    )
+    with pytest.raises(ValueError, match="CSV or OFX"):
+        PdfImporter.decrypt_to_plaintext(pdf)
+
+
+@pytest.mark.timeout(60)
+def test_FIBR0562_a_font_referred_to_is_charged_once():
+    """pdfminer builds a font it reaches by reference once and keeps it, so a
+    form drawing it twenty times costs one build."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    PdfImporter.decrypt_to_plaintext(
+        _font_pdf(lambda pdf: [_type1_font(pdf, _codes(100_000))], form_runs=20)
+    )
+
+
+@pytest.mark.timeout(60)
+def test_FIBR0562_fonts_kept_for_the_whole_read_are_bounded(monkeypatch):
+    """pdfminer keeps every font it reaches by reference until the read ends,
+    so fonts each within one page's limit add up across pages. The limits
+    are lowered so the test stays fast; each page stays under its own."""
+    from finbreak.importers import pdf_importer
+
+    monkeypatch.setattr(pdf_importer, "_MAX_PAGE_LAYOUT_BYTES", 16 * 1024 * 1024)
+    monkeypatch.setattr(pdf_importer, "_MAX_PDF_FONT_BYTES", 16 * 1024 * 1024)
+    pdf = _font_pdf(lambda pdf: [_type1_font(pdf, _codes(12_000)) for _ in range(3)])
+    with pytest.raises(ValueError, match="far more data"):
+        pdf_importer.PdfImporter.decrypt_to_plaintext(pdf)
+    monkeypatch.setattr(pdf_importer, "_MAX_PDF_FONT_BYTES", 64 * 1024 * 1024)
+    pdf_importer.PdfImporter.decrypt_to_plaintext(pdf)  # each page is within its own
+
+
+@pytest.mark.timeout(60)
+def test_FIBR0562_each_font_costs_something_however_small():
+    """pdfminer builds about 14 KB for a font that is not a standard one,
+    widths and encoding included, however little the font holds (measured
+    2026-12-07). A page listing 6 000 of them was charged nothing."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    pdf = pikepdf.new()
+    font = pikepdf.Dictionary(
+        Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name("/X")
+    )
+    fonts = pikepdf.Dictionary(
+        {f"/F{i}": pdf.make_indirect(font.copy()) for i in range(6_000)}
+    )
+    pdf.add_blank_page(page_size=(612, 792))
+    pdf.pages[0].Resources = pikepdf.Dictionary(Font=fonts)
+    out = io.BytesIO()
+    pdf.save(out)
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(out.getvalue())
+
+
+_ORDINARY_FONTS = {
+    "to-unicode-basic-plane": lambda pdf: _type1_font(pdf, _codes(65_536)),
+    "widths-basic-plane": lambda pdf: _cid_font(pdf, W=pikepdf.Array([0, 65_535, 500])),
+    "truetype-basic-plane": lambda pdf: _cid_font(
+        pdf, FontDescriptor=_font_file(pdf, _truetype(_format_4_bmp()))
+    ),
+    "truetype-four-subtables": lambda pdf: _cid_font(
+        pdf, FontDescriptor=_font_file(pdf, _truetype_four_tables())
+    ),
+    "truetype-cjk-supplement": lambda pdf: _cid_font(
+        pdf, FontDescriptor=_font_file(pdf, _truetype(_format_12((0x20000, 0x2FFFF))))
+    ),
+}
+
+
+@pytest.mark.timeout(60)
+@pytest.mark.parametrize("kind", list(_ORDINARY_FONTS))
+def test_FIBR0562_a_large_real_font_still_opens(kind):
+    """A font covering the whole basic plane, or a CJK font's supplementary
+    plane, drawn 50 times by a form."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    PdfImporter.decrypt_to_plaintext(
+        _font_pdf(lambda pdf: [_ORDINARY_FONTS[kind](pdf)], form_runs=50)
+    )
+
+
+def _type1_file_font(pdf: pikepdf.Pdf) -> pikepdf.Dictionary:
+    """A Type 1 font with no encoding, so pdfminer reads one from its file."""
+    data = b"".join(b"dup %d /A put\n" % code for code in range(256)) * 20
+    fontfile = pdf.make_stream(data)
+    fontfile.Length1 = len(data)
+    return pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.Type1,
+        BaseFont=pikepdf.Name("/NotAStandardFont"),
+        FontDescriptor=pikepdf.Dictionary(
+            Type=pikepdf.Name.FontDescriptor, Flags=4, FontFile=fontfile
+        ),
+    )
+
+
+_FONT_SAMPLES = {
+    **_ORDINARY_FONTS,
+    "to-unicode-chars-and-lists": lambda pdf: _type1_font(
+        pdf,
+        _cmap(
+            b"2 beginbfchar\n<01> <0041>\n<02> <0042>\nendbfchar\n"
+            b"1 beginbfrange\n<10> <12> [<0043> <0044> <0045>]\nendbfrange"
+        ),
+    ),
+    "to-unicode-cid-range": lambda pdf: _type1_font(
+        pdf, _cmap(b"1 begincidrange\n<0000> <7FFF> 0\nendcidrange")
+    ),
+    "to-unicode-long-target": lambda pdf: _type1_font(
+        pdf,
+        _cmap(b"1 beginbfrange\n<0000> <03FF> <" + b"0041" * 500 + b">\nendbfrange"),
+    ),
+    "widths-and-differences": lambda pdf: pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.Type1,
+        BaseFont=pikepdf.Name("/NotAStandardFont"),
+        Widths=pikepdf.Array([500] * 300),
+        Encoding=pikepdf.Dictionary(
+            Differences=pikepdf.Array([1] + [pikepdf.Name.A] * 200)
+        ),
+    ),
+    "no-widths-or-encoding": lambda pdf: pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.Type1,
+        BaseFont=pikepdf.Name("/NotAStandardFont"),
+    ),
+    "type3": lambda pdf: pikepdf.Dictionary(
+        Type=pikepdf.Name.Font,
+        Subtype=pikepdf.Name.Type3,
+        FontBBox=[0, 0, 1, 1],
+        FontMatrix=[0.001, 0, 0, 0.001, 0, 0],
+        FirstChar=0,
+        Widths=pikepdf.Array([500] * 2000),
+    ),
+    "type1-file-encoding": _type1_file_font,
+    "widths-lists": lambda pdf: _cid_font(
+        pdf, W=pikepdf.Array([0, pikepdf.Array([500] * 400), 1000, 1999, 600])
+    ),
+    "widths-of-arrays": lambda pdf: _cid_font(
+        pdf, W=pikepdf.Array([0, 999, pdf.make_indirect(pikepdf.Array([1] * 20))])
+    ),
+    "vertical-widths": lambda pdf: _cid_font(
+        pdf,
+        encoding="/Identity-V",
+        W2=pikepdf.Array([0, 9999, -1000, 500, 880]),
+    ),
+    "truetype-two-groups": lambda pdf: _cid_font(
+        pdf,
+        FontDescriptor=_font_file(pdf, _truetype(_format_12((0, 999), (5000, 9999)))),
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", list(_FONT_SAMPLES))
+def test_FIBR0562_the_font_charge_is_never_below_what_pdfminer_builds(kind):
+    """Each font built by pdfminer itself, its memory measured: the count's
+    charge for it is never below what pdfminer kept, or below the most it
+    held while building."""
+    import gc
+    import logging
+    import tracemalloc
+
+    from pdfminer.pdfdocument import PDFDocument
+    from pdfminer.pdfinterp import PDFResourceManager
+    from pdfminer.pdfpage import PDFPage
+    from pdfminer.pdfparser import PDFParser
+    from pdfminer.pdftypes import dict_value
+
+    from finbreak.importers._pdf_count import charge_font
+
+    plain = _font_pdf(lambda pdf: [_FONT_SAMPLES[kind](pdf)])
+    page = next(PDFPage.create_pages(PDFDocument(PDFParser(io.BytesIO(plain)))))
+    spec = dict_value(dict_value(dict_value(page.resources)["Font"])["F1"])
+    logging.disable(logging.WARNING)  # pdfminer warns about the missing boxes
+    try:
+        gc.collect()
+        tracemalloc.start()
+        before = tracemalloc.get_traced_memory()[0]
+        font = PDFResourceManager().get_font(None, spec)
+        kept, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+    finally:
+        logging.disable(logging.NOTSET)
+    assert font is not None
+    charged: list[int] = []
+    charge_font(spec, charged.append)
+    assert sum(charged) >= max(kept, peak) - before
