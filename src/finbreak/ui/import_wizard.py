@@ -78,7 +78,6 @@ from finbreak.services.auth import (
 )
 from finbreak.services.batch_import import (
     CANCELLED,
-    STOPPED_BY_ERROR,
     BatchFile,
     BatchImportService,
     PdfTables,
@@ -96,7 +95,7 @@ from finbreak.ui._amount import _format_amount
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui._widgets import account_label
 from finbreak.ui._worker import JobWorker, start_job
-from finbreak.ui.account_create import CreateAccountDialog
+from finbreak.ui.account_create import CreateAccountDialog, store_created_account
 from finbreak.ui.import_batch import BatchReviewWidget
 from finbreak.ui.modal import show_modal
 from finbreak.ui.password_dialog import PasswordDialog
@@ -926,20 +925,7 @@ class ImportWizardWidget(QWidget):
             return
         self._error.clear()
         try:
-            account = self._accounts.add_account(
-                dialog.entered_name(),
-                dialog.entered_type(),
-                account_number=dialog.entered_number(),
-                bank=dialog.entered_bank(),
-                currency=dialog.entered_currency() or None,
-            )
-            # Whether later statements like this one will file themselves into
-            # it. The number and bank boxes are editable, so ask the matcher
-            # rather than assume (FIBR-0086 INV-18).
-            files_itself = (
-                match_account(hint, self._accounts.list_accounts()).account_id
-                == account.id
-            )
+            account, note = store_created_account(self._accounts, dialog, hint)
         except VaultLockedError:
             return  # auto-lock fired mid-edit — silent, like the other handlers
         except (ValueError, FinbreakError) as exc:
@@ -957,31 +943,7 @@ class ImportWizardWidget(QWidget):
         self._confirm_account_combo.setCurrentIndex(
             self._confirm_account_combo.findData(account.id)
         )
-        # Report what was actually STORED, not what the statement printed — the
-        # number and bank boxes are editable, and clearing the number stores NULL.
-        # Claiming a match the statement does not make would promise auto-filing
-        # that cannot happen, and every later import of this account would offer
-        # to create it again.
-        if files_itself:
-            self._account_match_label.setText(
-                self.tr(
-                    "Matched account number {number} printed on this statement."
-                ).format(number=account.account_number)
-            )
-        elif not account.account_number:
-            self._account_match_label.setText(
-                self.tr(
-                    "Created {name}. It has no account number, so future statements "
-                    "will not file themselves."
-                ).format(name=account.name)
-            )
-        else:
-            self._account_match_label.setText(
-                self.tr(
-                    "Created {name}. Its account number or bank differs from this "
-                    "statement's, so future statements will not file themselves."
-                ).format(name=account.name)
-            )
+        self._account_match_label.setText(note)
         # Shown explicitly: the combo change above ran the override handler,
         # which hides this label, so the text would land in a hidden one
         # (FIBR-0086 § 4.6, FIBR-0408).
@@ -999,9 +961,15 @@ class ImportWizardWidget(QWidget):
             self._error.setText(user_text(exc))
             # The destination has already moved to this statement's account, so
             # the previous statement's preview must not stay importable
-            # (FIBR-0478).
+            # (FIBR-0478), nor stay on screen beside it, nor offer to create an
+            # account for a statement that has no preview (FIBR-0502).
             self._preview = None
             self._import_button.setEnabled(False)
+            self._preview_table.setRowCount(0)
+            self._summary_label.clear()
+            self._preview_banner.hide()
+            self._pending_hint = None
+            self._create_account_button.hide()
             return
         self._show_preview(preview)
 
@@ -1787,8 +1755,8 @@ class ImportWizardWidget(QWidget):
         except (ValueError, FinbreakError) as exc:
             self._error.setText(user_text(exc))
             return
-        # Before the warning below: it runs its own event loop, so an auto-lock
-        # can fire while it is open.
+        # Before the warning below: it stays open across event-loop turns, so an
+        # auto-lock can fire while it shows.
         try:
             self._save_remembered_pw()
         except VaultLockedError:
@@ -1797,19 +1765,42 @@ class ImportWizardWidget(QWidget):
             # next import asks for it again; no account holds a wrong one.
             pass
         if result.closing_balance_mismatch:
-            # FIBR-0171 INV-12 keeps the recorded balance; a different one here
-            # usually means the wrong file for the period (FIBR-0410).
-            QMessageBox.warning(
-                self,
-                self.tr("Statement balance"),
-                self.tr(
-                    "This statement's closing balance differs from the one already "
-                    "recorded for the same period, so the recorded balance was kept. "
-                    "It may be the wrong file for that period — check it on the "
-                    "Statements tab."
-                ),
-            )
+            self._warn_balance_kept()
+            return
         self.done.emit()
+
+    def _warn_balance_kept(self) -> None:
+        """Say the recorded closing balance was kept, then finish the import.
+
+        FIBR-0171 INV-12 keeps the recorded balance; a different one here
+        usually means the wrong file for the period (FIBR-0410). Non-blocking
+        (FIBR-0065 INV-1), and ``done`` waits for the box to close: ``done``
+        tears this wizard down, and the box with it. A lock while it is open
+        destroys both, so the import never reports finished over the lock
+        screen (FIBR-0477)."""
+        self._import_button.setEnabled(False)  # the rows have landed
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            self.tr("Statement balance"),
+            self.tr(
+                "This statement's closing balance differs from the one already "
+                "recorded for the same period, so the recorded balance was kept. "
+                "It may be the wrong file for that period — check it on the "
+                "Statements tab."
+            ),
+            QMessageBox.StandardButton.Ok,
+            self,
+        )
+        box.setObjectName("balance_warning")
+        box.setModal(True)
+        box.finished.connect(self._on_balance_warning_closed)
+        box.finished.connect(box.deleteLater)
+        box.show()
+
+    @Slot()
+    def _on_balance_warning_closed(self) -> None:
+        if self._vault.is_open:
+            self.done.emit()
 
     def _save_remembered_pw(self) -> None:
         """Save the password the user asked to remember to the account the
@@ -1849,7 +1840,9 @@ class ImportWizardWidget(QWidget):
         self._source_path = ""
         self._source_sha256 = None
         box, self._import_again_box = self._import_again_box, None
-        if box is not None and shiboken6.isValid(box) and box.isVisible():
+        # Hidden counts too: a box alive behind a minimised window still holds
+        # the file in its callback (FIBR-0502).
+        if box is not None and shiboken6.isValid(box):
             box.accepted.disconnect()  # drops the callback holding the file
             box.reject()
         self._ofx_statements = []
@@ -2158,11 +2151,10 @@ class ImportWizardWidget(QWidget):
             # row sat unreported with only Cancel as a way out. End the run and
             # show the report, then re-raise so the crash hook still reports it
             # as the bug it is (FIBR-0407).
-            record = self._batch_files[self._batch_index]
-            record.outcome = "failed"
-            record.reason = STOPPED_BY_ERROR
-            self._batch.stop_from(
-                self._batch_files, self._batch_index + 1, STOPPED_BY_ERROR
+            # The same stop rule as SCAN and ASK (_stop_scan_on_error), which
+            # leaves a file whose rows already landed reading committed.
+            self._batch.stop_on_error(
+                self._batch_files, self._batch_files[self._batch_index]
             )
             self._batch_index = len(self._batch_files)
             self._run_next()  # the report branch above

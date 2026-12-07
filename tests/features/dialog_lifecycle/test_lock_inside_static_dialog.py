@@ -14,7 +14,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEventLoop, QTimer
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QTimer
+from PySide6.QtWidgets import QMessageBox
 
 import finbreak.ui.import_wizard as wizard_mod
 from conftest import _PW
@@ -62,12 +64,9 @@ def _assert_still_locked(window: MainWindow) -> None:
     assert window._content.currentWidget() is window._placeholder_locked
 
 
-def test_FIBR0477_lock_inside_the_balance_warning_keeps_the_window_locked(
-    qtbot, service, monkeypatch
-):
-    """Closing the warning must not run the wizard's "import finished" step:
-    that rebuilds the workspace, over the lock screen, from a locked vault."""
-    window, wizard = _wizard(qtbot, service)
+def _commit_with_a_balance_mismatch(wizard, monkeypatch) -> list[int]:
+    """Make Import land with a differing closing balance; return the list each
+    `done` emission appends to."""
     wizard._preview = object()  # type: ignore[assignment]
     monkeypatch.setattr(
         wizard._imports,
@@ -81,15 +80,57 @@ def test_FIBR0477_lock_inside_the_balance_warning_keeps_the_window_locked(
         ),
     )
     monkeypatch.setattr(wizard, "_save_remembered_pw", lambda: None)
+    emissions: list[int] = []
+    wizard.done.connect(lambda: emissions.append(1))
+    return emissions
+
+
+def _balance_warning(wizard) -> QMessageBox | None:
+    return wizard.findChild(QMessageBox, "balance_warning")
+
+
+def test_FIBR0502_the_balance_warning_opens_without_a_nested_loop(
+    qtbot, service, monkeypatch
+):
+    """FIBR-0065 INV-1: no content pop-up blocks the event loop. The warning is
+    shown non-blocking, and the import finishes when it is closed."""
+    _window, wizard = _wizard(qtbot, service)
+    emissions = _commit_with_a_balance_mismatch(wizard, monkeypatch)
+    blocking: list[int] = []
     monkeypatch.setattr(
-        wizard_mod.QMessageBox,
-        "warning",
-        lambda *_a, **_k: _lock_inside_a_nested_loop(service),
+        wizard_mod.QMessageBox, "warning", lambda *_a, **_k: blocking.append(1)
     )
 
     wizard._on_import()
 
+    assert blocking == [], "the warning ran its own event loop"
+    box = _balance_warning(wizard)
+    assert box is not None and box.isVisible(), "no warning shown"
+    assert emissions == [], "the import finished under the open warning"
+    box.accept()
+    assert emissions == [1]
+
+
+def test_FIBR0477_lock_while_the_balance_warning_is_open_keeps_the_window_locked(
+    qtbot, service, monkeypatch
+):
+    """Closing the warning must not run the wizard's "import finished" step:
+    that rebuilds the workspace, over the lock screen, from a locked vault."""
+    window, wizard = _wizard(qtbot, service)
+    emissions = _commit_with_a_balance_mismatch(wizard, monkeypatch)
+    # A static warning would block here; FIBR0502's test above says it must not.
+    monkeypatch.setattr(wizard_mod.QMessageBox, "warning", lambda *_a, **_k: None)
+    wizard._on_import()
+    box = _balance_warning(wizard)
+    assert box is not None, "precondition: the warning is open"
+
+    service._on_idle_timeout()
+    if shiboken6.isValid(box):
+        box.accept()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     _assert_still_locked(window)
+    assert emissions == [], "the import finished after the lock"
 
 
 def test_FIBR0477_lock_inside_the_file_picker_keeps_the_window_locked(

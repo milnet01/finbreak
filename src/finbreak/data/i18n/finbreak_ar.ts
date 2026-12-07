@@ -491,14 +491,6 @@ Remove the partial data files to start over.</source>
         <source>Pick an account</source>
         <translation>اختر حسابًا</translation>
     </message>
-    <message>
-        <source>Created {name} with account number {number}.</source>
-        <translation>تم إنشاء {name} برقم الحساب {number}.</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>تم إنشاء {name}. ليس له رقم حساب، لذا لن تُنسب الكشوف المستقبلية إليه تلقائيًا.</translation>
-    </message>
 </context>
 <context>
     <name>CategoriesWidget</name>
@@ -668,6 +660,18 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Type</source>
         <translation>النوع</translation>
+    </message>
+    <message>
+        <source>Matched account number {number} printed on this statement.</source>
+        <translation>طوبق رقم الحساب {number} المطبوع على هذا الكشف.</translation>
+    </message>
+    <message>
+        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
+        <translation>تم إنشاء {name}. ليس له رقم حساب، لذا لن تُنسب الكشوف المستقبلية إليه تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
+        <translation>تم إنشاء {name}. رقم حسابه أو بنكه يختلف عمّا في هذا الكشف، لذا لن تُنسب الكشوف المستقبلية إليه تلقائيًا.</translation>
     </message>
 </context>
 <context>
@@ -1302,14 +1306,6 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Every account numbered {number} is at a different bank from this statement ({bank}). Pick one, or create it.</source>
         <translation>كل الحسابات التي تحمل الرقم {number} في بنك مختلف عن بنك هذا الكشف ({bank}). اختر واحدًا، أو أنشئه.</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>تم إنشاء {name}. ليس له رقم حساب، لذا لن تُنسب الكشوف المستقبلية إليه تلقائيًا.</translation>
-    </message>
-    <message>
-        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
-        <translation>تم إنشاء {name}. رقم حسابه أو بنكه يختلف عمّا في هذا الكشف، لذا لن تُنسب الكشوف المستقبلية إليه تلقائيًا.</translation>
     </message>
     <message>
         <source>Couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export.</source>

@@ -33,6 +33,18 @@ signaling per
 
 ### Fixed
 
+- **Importing several files behaves when one is declined, stopped or fails** (FIBR-0548, FIBR-0502)
+  Skipping a file that needs its columns set, or one stopped by the memory
+  limit, no longer makes every later file in the batch hit that limit too.
+  The limit now counts the memory a file really takes. A file whose
+  transactions were saved is no longer reported "Not imported" when an
+  error stops the rest of the batch, and no file is read twice. Creating an
+  account from the batch screen now warns, as the single-file import does,
+  when later statements will not file themselves into it. Choosing another
+  statement in an OFX file that cannot be shown no longer leaves the
+  previous statement on screen. The closing-balance warning no longer holds
+  up the rest of the app while it is open.
+
 - **Damaged backups, odd security settings and interrupted steps give the right answer** (FIBR-0499)
   Checking or restoring a damaged backup, or one cut short while it was
   read, now says the file is not a valid backup instead of stopping with an

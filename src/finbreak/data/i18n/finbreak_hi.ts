@@ -487,14 +487,6 @@ Remove the partial data files to start over.</source>
         <source>Pick an account</source>
         <translation>कोई खाता चुनें</translation>
     </message>
-    <message>
-        <source>Created {name} with account number {number}.</source>
-        <translation>{name} बनाया गया, खाता संख्या {number}।</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>{name} बनाया गया। इसकी कोई खाता संख्या नहीं है, इसलिए आगे के स्टेटमेंट अपने आप इसमें दर्ज नहीं होंगे।</translation>
-    </message>
 </context>
 <context>
     <name>CategoriesWidget</name>
@@ -656,6 +648,18 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Type</source>
         <translation>प्रकार</translation>
+    </message>
+    <message>
+        <source>Matched account number {number} printed on this statement.</source>
+        <translation>इस स्टेटमेंट पर छपी खाता संख्या {number} से खाता मिल गया।</translation>
+    </message>
+    <message>
+        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
+        <translation>{name} बनाया गया। इसकी कोई खाता संख्या नहीं है, इसलिए आगे के स्टेटमेंट अपने आप इसमें दर्ज नहीं होंगे।</translation>
+    </message>
+    <message>
+        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
+        <translation>{name} बनाया गया। इसकी खाता संख्या या बैंक इस स्टेटमेंट से अलग है, इसलिए आगे के स्टेटमेंट अपने आप इसमें दर्ज नहीं होंगे।</translation>
     </message>
 </context>
 <context>
@@ -1286,14 +1290,6 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Every account numbered {number} is at a different bank from this statement ({bank}). Pick one, or create it.</source>
         <translation>{number} संख्या वाला हर खाता इस स्टेटमेंट के बैंक ({bank}) से अलग किसी बैंक में है। कोई एक चुनें, या यह खाता बनाएँ।</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>{name} बनाया गया। इसकी कोई खाता संख्या नहीं है, इसलिए आगे के स्टेटमेंट अपने आप इसमें दर्ज नहीं होंगे।</translation>
-    </message>
-    <message>
-        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
-        <translation>{name} बनाया गया। इसकी खाता संख्या या बैंक इस स्टेटमेंट से अलग है, इसलिए आगे के स्टेटमेंट अपने आप इसमें दर्ज नहीं होंगे।</translation>
     </message>
     <message>
         <source>Couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export.</source>

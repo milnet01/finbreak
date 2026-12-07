@@ -486,14 +486,6 @@ Remove the partial data files to start over.</source>
         <source>Pick an account</source>
         <translation>请选择账户</translation>
     </message>
-    <message>
-        <source>Created {name} with account number {number}.</source>
-        <translation>已创建{name}，账号为{number}。</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>已创建{name}。该账户没有账号，因此以后的对账单不会自动归入其中。</translation>
-    </message>
 </context>
 <context>
     <name>CategoriesWidget</name>
@@ -653,6 +645,18 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Type</source>
         <translation>类型</translation>
+    </message>
+    <message>
+        <source>Matched account number {number} printed on this statement.</source>
+        <translation>已匹配此对账单上印有的账号{number}。</translation>
+    </message>
+    <message>
+        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
+        <translation>已创建{name}。该账户没有账号，因此以后的对账单不会自动归入其中。</translation>
+    </message>
+    <message>
+        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
+        <translation>已创建{name}。其账号或银行与此对账单不同，因此以后的对账单不会自动归入其中。</translation>
     </message>
 </context>
 <context>
@@ -1282,14 +1286,6 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Every account numbered {number} is at a different bank from this statement ({bank}). Pick one, or create it.</source>
         <translation>所有账号为{number}的账户都与此对账单（{bank}）不属于同一家银行。请选择一个，或新建账户。</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>已创建{name}。该账户没有账号，因此以后的对账单不会自动归入其中。</translation>
-    </message>
-    <message>
-        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
-        <translation>已创建{name}。其账号或银行与此对账单不同，因此以后的对账单不会自动归入其中。</translation>
     </message>
     <message>
         <source>Couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export.</source>

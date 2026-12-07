@@ -49,7 +49,7 @@ from finbreak.services.batch_import import (
 )
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui._widgets import account_label
-from finbreak.ui.account_create import CreateAccountDialog
+from finbreak.ui.account_create import CreateAccountDialog, store_created_account
 from finbreak.ui.account_picker import AccountPickerDialog
 from finbreak.ui.modal import show_modal
 from finbreak.ui.user_text import user_text
@@ -482,13 +482,7 @@ class BatchReviewWidget(QWidget):
     def _created(self, record: BatchFile, dialog: CreateAccountDialog) -> None:
         self._error.clear()
         try:
-            account = self._accounts.add_account(
-                dialog.entered_name(),
-                dialog.entered_type(),
-                account_number=dialog.entered_number(),
-                bank=dialog.entered_bank(),
-                currency=dialog.entered_currency() or None,
-            )
+            account, note = store_created_account(self._accounts, dialog, record.hint)
         except VaultLockedError:
             return  # auto-lock fired mid-edit — silent, like the other handlers
         except (ValueError, FinbreakError) as exc:
@@ -499,22 +493,8 @@ class BatchReviewWidget(QWidget):
             self._error.setText(user_text(exc))
             return
         self.accounts_changed.emit()
-        # Report what was STORED, not what the statement printed: the number box
-        # is editable, and a cleared one means later statements for this account
-        # will not file themselves -- the single-file Create says so (FIBR-0407).
-        if account.account_number:
-            self._note.setText(
-                self.tr("Created {name} with account number {number}.").format(
-                    name=account.name, number=account.account_number
-                )
-            )
-        else:
-            self._note.setText(
-                self.tr(
-                    "Created {name}. It has no account number, so future statements "
-                    "will not file themselves."
-                ).format(name=account.name)
-            )
+        # The same sentence the single-file Create shows (FIBR-0502).
+        self._note.setText(note)
         try:
             # Other rows may print the number just stored (FIBR-0482).
             self._batch.rematch(self._files)

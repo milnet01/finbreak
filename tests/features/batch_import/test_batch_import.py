@@ -16,6 +16,8 @@ the whole scan ladder, and it is synthetic too. No real statement data, no
 network (testing.md § 6).
 """
 
+import os
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -1519,18 +1521,145 @@ def test_FIBR0494_an_answer_honours_the_held_text_cap(batch, tmp_path, monkeypat
     first.write_text("When,What,How much\n2026-01-01,shop,-1.00\n", encoding="utf-8")
     second = tmp_path / "b.csv"
     second.write_text("On,Item,Sum\n2026-01-02,shop,-2.00\n", encoding="utf-8")
-    held = len(first.read_text(encoding="utf-8")) + len(
-        second.read_text(encoding="utf-8")
-    )
-    monkeypatch.setattr(
-        "finbreak.services.batch_import._MAX_BATCH_HELD_BYTES", held, raising=False
-    )
     files = batch.build([str(first), str(second)])
     _scan_all(batch, files)
     assert [f.outcome for f in files] == ["needs_mapping"] * 2, "precondition"
+    # The cap is what the two waiting files hold, measured by the service's own
+    # meter, so the first answer trips it.
+    monkeypatch.setattr(
+        "finbreak.services.batch_import._MAX_BATCH_HELD_BYTES",
+        batch.held_bytes(files),
+        raising=False,
+    )
     batch.answer(
         files,
         files[0],
         ColumnMapping("When", "What", "How much", None, None, "%Y-%m-%d", False),
     )
     assert files[0].outcome == "not_attempted", files[0].outcome
+    # FIBR-0548: the refused record lets go of its text (§ 4.3), so the meter
+    # drops and the cap refuses that one record, not every later answer.
+    assert files[0].source_text is None, "the refused record kept its text"
+    batch.answer(
+        files,
+        files[1],
+        ColumnMapping("On", "Item", "Sum", None, None, "%Y-%m-%d", False),
+    )
+    assert files[1].outcome != "not_attempted", (
+        "one cap trip refused every later answer"
+    )
+
+
+# -- FIBR-0548 / FIBR-0502 ---------------------------------------------------- #
+
+
+def _unmapped_csv(tmp_path: Path, name: str, extra: str = "") -> str:
+    """A CSV no saved profile matches, so SCAN leaves it waiting for a mapping."""
+    path = tmp_path / name
+    path.write_text(
+        f"When,What,How much\n2026-01-01,shop{extra},-1.00\n", encoding="utf-8"
+    )
+    return str(path)
+
+
+def test_FIBR0548_every_exit_from_the_wait_lets_go_of_the_text(
+    batch, tmp_path, monkeypatch
+):
+    """A record leaving needs_mapping other than by a parse — declined, refused
+    by a cap at a re-scan, or stopped by an error — must not keep its text, or
+    the held meter counts a file nothing will ever read (§ 4.3)."""
+    files = batch.build([_unmapped_csv(tmp_path, f"{n}.csv") for n in "abc"])
+    _scan_all(batch, files)
+    assert [f.outcome for f in files] == ["needs_mapping"] * 3, "precondition"
+
+    batch.answer(files, files[0], None)
+    assert files[0].outcome == "skipped"
+    assert files[0].source_text is None, "a declined record kept its text"
+
+    files[1].rescan = True
+    monkeypatch.setattr(
+        "finbreak.services.batch_import._MAX_BATCH_HELD_BYTES", 0, raising=False
+    )
+    batch.rescan_step(files)
+    assert files[1].outcome == "not_attempted"
+    assert files[1].source_text is None, "a cap-refused re-scan kept its text"
+
+    BatchImportService.stop_on_error(files, None)
+    assert files[2].outcome == "not_attempted"
+    assert files[2].source_text is None, "a record stopped by an error kept its text"
+
+
+def test_FIBR0548_the_held_meter_counts_memory_not_characters(batch, tmp_path):
+    """Python stores a whole string at four bytes a character once it holds one
+    character outside the Basic Multilingual Plane, so a character count lets
+    the 256 MiB cap admit about 1 GiB."""
+    files = batch.build([_unmapped_csv(tmp_path, "a.csv", extra="\U0001f600" * 50)])
+    _scan_all(batch, files)
+    text = files[0].source_text
+    assert text is not None, "precondition: the file waits for a mapping"
+    assert batch.held_bytes(files) >= 4 * len(text), batch.held_bytes(files)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes here")
+def test_FIBR0548_a_named_pipe_does_not_block_the_batch_sniff(batch, tmp_path):
+    """Batch SCAN sniffs a file with no known extension by reading its head.
+    A named pipe blocks a plain open() until something writes to it, which
+    froze the window before the FIBR-0494 regular-file check was reached."""
+    from finbreak.importers.sniff import looks_like_ofx, looks_like_pdf
+
+    pipe = tmp_path / "statement"
+    os.mkfifo(pipe)
+    answered = threading.Event()
+
+    def sniff() -> None:
+        looks_like_ofx(str(pipe))
+        looks_like_pdf(str(pipe))
+        answered.set()
+
+    worker = threading.Thread(target=sniff, daemon=True)
+    worker.start()
+    if not answered.wait(5):
+        # Release the blocked open() so the thread can end.
+        os.close(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK))
+        worker.join(5)
+        pytest.fail("sniffing a named pipe blocked")
+
+    files = batch.build([str(pipe)])
+    _scan_all(batch, files)
+    assert files[0].outcome == "failed", files[0].outcome
+
+
+def test_FIBR0502_a_re_entered_scan_leaves_a_parsed_record_alone(batch, tmp_path):
+    """A chain that steps over a record already parsed must not parse it again:
+    a multi-statement OFX would splice its statements in a second time."""
+    path = _write_ofx(
+        tmp_path,
+        "bank.ofx",
+        _ofx_stmt(
+            _ofx_txn("20260105", "-10.00", "one", "F1"), "1", "20260101", "20260131"
+        ),
+        _ofx_stmt(
+            _ofx_txn("20260206", "-20.00", "two", "F2"), "2", "20260201", "20260228"
+        ),
+    )
+    files = batch.build([path])
+    _scan_all(batch, files)
+    assert len(files) == 2, "precondition: one record per statement"
+    parsed = [f.parsed for f in files]
+
+    batch.scan_step(files, 0)
+
+    assert len(files) == 2, f"{len(files)} records: the OFX fanned out again"
+    assert all(f.parsed is p for f, p in zip(files, parsed, strict=True))
+
+
+def test_FIBR0502_an_error_stop_keeps_a_committed_record(tmp_path):
+    """A file whose rows landed stays committed when an error stops the batch;
+    reporting it "Not imported" would be false."""
+    landed, waiting = BatchFile(path="/tmp/a.pdf"), BatchFile(path="/tmp/b.pdf")
+    landed.outcome, waiting.outcome = "committed", "ready"
+
+    BatchImportService.stop_on_error([landed, waiting], landed)
+
+    assert landed.outcome == "committed", landed.outcome
+    assert waiting.outcome == "not_attempted", waiting.outcome

@@ -6,16 +6,18 @@ and every field still editable. The import wizard opens it from the ``no_match``
 outcome, where the statement carries a number no configured account has, and from
 ``wrong_bank``, where only another bank's accounts carry it (FIBR-0284).
 
-The dialog is "dumb" — it takes prefill strings and hands back the entered values;
-the caller owns the ``AccountService`` write. All strings go through ``tr()`` and
-every widget sits in a layout manager (coding.md § 5.2).
+The dialog is "dumb" — it takes prefill strings and hands back the entered values.
+``store_created_account`` does the ``AccountService`` write for both callers, the
+single-file wizard and the batch review, so the two say the same thing about what
+was stored (FIBR-0502). All strings are translated and every widget sits in a
+layout manager (coding.md § 5.2).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
@@ -27,7 +29,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from finbreak.models import AccountType
+from finbreak.importers.base import SourceAccountHint
+from finbreak.models import Account, AccountType
+from finbreak.services.account_match import match_account
+from finbreak.services.accounts import AccountService
 from finbreak.ui._widgets import select_combo_data
 
 # The statement layout family, where it determines the account type. ``A`` is
@@ -149,3 +154,52 @@ class CreateAccountDialog(QDialog):
     def entered_currency(self) -> str:
         """The chosen code; "" only when the caller passed no choices."""
         return str(self._currency.currentData() or "")
+
+
+def store_created_account(
+    accounts: AccountService,
+    dialog: CreateAccountDialog,
+    hint: SourceAccountHint | None,
+) -> tuple[Account, str]:
+    """Store the account the user accepted in ``dialog``, and return it with the
+    sentence saying what was stored.
+
+    The sentence reports what was STORED, not what the statement printed: the
+    number and bank boxes are editable, and clearing the number stores none.
+    Whether later statements like ``hint`` will file themselves into the new
+    account is asked of the matcher rather than assumed (FIBR-0086 INV-18).
+    Claiming a match the statement does not make would promise filing that
+    cannot happen.
+
+    Raises what ``AccountService`` raises; nothing is stored when
+    ``add_account`` does.
+    """
+    account = accounts.add_account(
+        dialog.entered_name(),
+        dialog.entered_type(),
+        account_number=dialog.entered_number(),
+        bank=dialog.entered_bank(),
+        currency=dialog.entered_currency() or None,
+    )
+    files_itself = (
+        hint is not None
+        and match_account(hint, accounts.list_accounts()).account_id == account.id
+    )
+    if files_itself:
+        note = QCoreApplication.translate(
+            "CreateAccountDialog",
+            "Matched account number {number} printed on this statement.",
+        ).format(number=account.account_number)
+    elif not account.account_number:
+        note = QCoreApplication.translate(
+            "CreateAccountDialog",
+            "Created {name}. It has no account number, so future statements "
+            "will not file themselves.",
+        ).format(name=account.name)
+    else:
+        note = QCoreApplication.translate(
+            "CreateAccountDialog",
+            "Created {name}. Its account number or bank differs from this "
+            "statement's, so future statements will not file themselves.",
+        ).format(name=account.name)
+    return account, note

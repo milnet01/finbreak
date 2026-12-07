@@ -538,7 +538,9 @@ worker read (FIBR-0468). Neither counts toward the draft cap, so 200 unmapped
 16 MiB CSVs would hold about 3.2 GiB. **`_MAX_BATCH_HELD_BYTES` (256 MiB)
 bounds them**, checked at the same doors and in the same way as the draft cap
 (FIBR-0494). A record lets go of its text once it leaves `needs_mapping`,
-since nothing reads it after the parse, so only waiting files count.
+since nothing reads it after the parse, so only waiting files count. Text is
+measured in the memory it occupies, up to four bytes a character, not in
+characters (FIBR-0548).
 
 They are named constants in `services/batch_import.py`
 (`_MAX_BATCH_FILES`, `_MAX_BATCH_DRAFTS`, `_MAX_BATCH_HELD_BYTES`), matching the existing
@@ -641,6 +643,7 @@ read as "these nine things nothing will catch for you".
 
 | Loop | Date | Lanes | CRIT | HIGH | MED | LOW | Outcome |
 |------|------|-------|------|------|-----|-----|---------|
+| impl | 2026-12-07 | **none — no reviewer dispatched** | — | — | — | — | Not a review loop. FIBR-0548: §10 measures held text in the memory it occupies; the service half's §4.3 ASK block says a record leaving the wait without a parse lets go of its text (decided 2026-12-03). FIBR-0502: its RUN block says an unexpected error stops as SCAN does and leaves a `committed` record committed. |
 | impl | 2026-11-28 | **none — no reviewer dispatched** | — | — | — | — | Not a review loop. FIBR-0494: §10's CSV row bound is now `_MAX_CSV_ROWS`, and `_MAX_BATCH_HELD_BYTES` bounds the text and decrypted PDFs the draft cap never counted; INV-11 in the service half states it. |
 | impl | 2026-11-18 | **none — no reviewer dispatched** | — | — | — | — | Not a review loop. FIBR-0474 amended the service half: `BatchFile.hint` is now the Create prefill, set only on `no_match` / `wrong_bank`, because the review screen offered Create on masked, matched and ambiguous rows against FIBR-0086 §4.6. |
 | 7 | 2026-10-07 | 2, cold — identical brief, packet and scrubbed copy rebuilt from disk; every lane held every question | — | — | — | — | **Q2 x1 · Q4 x1 · verified 2 / fixed 2.** Run 3, loop 2. Q2, both lanes: loop 6 put the password write "outside the caught set", which lets a failed write escape `run_step` — INV-1's own breach; the write now has its own handler for `(ValueError, FinbreakError)`, logs, leaves the record `committed`, and RUN continues. Q4: INV-16's abandoned leg passed against the old code unless the account was settled through `set_account` — now stated. Both landed on loop 6's own fixes (2 of 2 own collateral), closed by the 4b sweep rather than a third dispatch, so **converged** (Phase 5) one loop under the cap; the two fixes are read by no lane, the build reads them. Open questions resolved clean: the `discard_passwords` docstring goes with the build; a run-local password typed for one file is written only to that file's account, which the builder settles. Second share: 3 of the run's 4 verified findings fell inside the armed span (d259e51). |

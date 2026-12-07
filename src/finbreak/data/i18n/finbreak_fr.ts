@@ -487,14 +487,6 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
         <source>Pick an account</source>
         <translation>Choisissez un compte</translation>
     </message>
-    <message>
-        <source>Created {name} with account number {number}.</source>
-        <translation>Compte {name} créé avec le numéro de compte {number}.</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>Compte {name} créé. Il n&apos;a pas de numéro de compte, donc les prochains relevés ne s&apos;y rangeront pas d&apos;eux-mêmes.</translation>
-    </message>
 </context>
 <context>
     <name>CategoriesWidget</name>
@@ -656,6 +648,18 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
     <message>
         <source>Type</source>
         <translation>Type</translation>
+    </message>
+    <message>
+        <source>Matched account number {number} printed on this statement.</source>
+        <translation>Correspond au numéro de compte {number} imprimé sur ce relevé.</translation>
+    </message>
+    <message>
+        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
+        <translation>Compte {name} créé. Il n&apos;a pas de numéro de compte, donc les prochains relevés ne s&apos;y rangeront pas d&apos;eux-mêmes.</translation>
+    </message>
+    <message>
+        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
+        <translation>Compte {name} créé. Son numéro de compte ou sa banque diffère de ceux de ce relevé, donc les prochains relevés ne s&apos;y rangeront pas d&apos;eux-mêmes.</translation>
     </message>
 </context>
 <context>
@@ -1286,14 +1290,6 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
     <message>
         <source>Every account numbered {number} is at a different bank from this statement ({bank}). Pick one, or create it.</source>
         <translation>Tous les comptes portant le numéro {number} sont dans une autre banque que celle de ce relevé ({bank}). Choisissez-en un, ou créez-le.</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>Compte {name} créé. Il n&apos;a pas de numéro de compte, donc les prochains relevés ne s&apos;y rangeront pas d&apos;eux-mêmes.</translation>
-    </message>
-    <message>
-        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
-        <translation>Compte {name} créé. Son numéro de compte ou sa banque diffère de ceux de ce relevé, donc les prochains relevés ne s&apos;y rangeront pas d&apos;eux-mêmes.</translation>
     </message>
     <message>
         <source>Couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export.</source>

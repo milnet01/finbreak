@@ -1343,8 +1343,12 @@ def test_FIBR0407_batch_create_says_what_number_was_stored(
     review = widget._batch_review
     monkeypatch.setattr(review, "_settle", lambda _record, _account_id: None)
 
+    from finbreak.importers.base import SourceAccountHint
+
+    record = BatchFile(path="/tmp/x.pdf")
+    record.hint = SourceAccountHint(number="447556667")  # what the statement printed
     entered = cast(CreateAccountDialog, _EnteredAccount("Cheque", number))  # its double
-    review._created(BatchFile(path="/tmp/x.pdf"), entered)
+    review._created(record, entered)
 
     assert expected in review._note.text(), review._note.text()
     assert review._note.textFormat() == Qt.TextFormat.PlainText
@@ -1584,15 +1588,18 @@ def test_FIBR0410_a_single_file_import_warns_about_a_disagreeing_balance(
         lambda _parent, _title, text, *a, **k: warnings.append(text),
     )
     widget._on_import()
-    assert len(warnings) == 1 and "closing balance" in warnings[0], warnings
+    box = widget.findChild(wizard_mod.QMessageBox, "balance_warning")
+    assert box is not None and box.isVisible(), "no warning shown"
+    assert "closing balance" in box.text(), box.text()
+    assert warnings == [], "the warning ran its own event loop"
 
 
-def test_FIBR0465_the_password_is_saved_before_the_balance_warning_blocks(
+def test_FIBR0465_the_password_is_saved_before_the_balance_warning_shows(
     qtbot, service, monkeypatch
 ):
-    """The balance warning runs its own event loop, so an idle auto-lock can
-    fire while it is open. Saved after it, the remembered password then hit
-    a locked vault and was silently forgotten, though the rows had committed."""
+    """An idle auto-lock can fire while the balance warning is open. Saved after
+    it, the remembered password then hit a locked vault and was silently
+    forgotten, though the rows had committed."""
     from types import SimpleNamespace
 
     widget = _wizard(qtbot, service)
@@ -1613,11 +1620,10 @@ def test_FIBR0465_the_password_is_saved_before_the_balance_warning_blocks(
     monkeypatch.setattr(
         widget._accounts, "set_pdf_password", lambda *_a: order.append("saved")
     )
-    monkeypatch.setattr(
-        wizard_mod.QMessageBox, "warning", lambda *_a, **_k: order.append("warning")
-    )
     widget._on_import()
-    assert order == ["saved", "warning"], order
+    box = widget.findChild(wizard_mod.QMessageBox, "balance_warning")
+    assert box is not None and box.isVisible(), "precondition: the warning is open"
+    assert order == ["saved"], order
 
 
 def test_FIBR0382_row_tooltip_shows_the_path_as_typed(
@@ -1973,3 +1979,51 @@ def test_FIBR0087_INV15_batch_create_stores_the_chosen_currency(
         a for a in AccountService(service.vault).list_accounts() if a.name == "Offshore"
     )
     assert created.currency == "USD"
+
+
+def test_FIBR0502_an_error_after_a_commit_keeps_the_file_committed(
+    qtbot, service, monkeypatch
+):
+    """An unexpected error raised after a file's rows landed (saving its
+    remembered password, say) must not report that file "Not imported"."""
+    from sqlcipher3.dbapi2 import DatabaseError
+
+    widget = _wizard(qtbot, service)
+    files = [BatchFile(path="/tmp/a.pdf"), BatchFile(path="/tmp/b.pdf")]
+    for record in files:
+        record.outcome = "ready"
+    widget._batch_files = files
+    widget._batch_review.set_files(files)
+    widget._batch_phase = "run"
+    widget._batch_index = 0
+
+    def commits_then_fails(batch_files, index):
+        batch_files[index].outcome = "committed"
+        raise DatabaseError("database or disk is full")
+
+    monkeypatch.setattr(widget._batch, "run_step", commits_then_fails)
+    with pytest.raises(DatabaseError):
+        widget._run_next()
+
+    assert files[0].outcome == "committed", files[0].outcome
+    assert files[1].outcome == "not_attempted", files[1].outcome
+
+
+def test_FIBR0502_batch_create_warns_when_statements_will_not_file_themselves(
+    qtbot, service, monkeypatch
+):
+    """The user can edit the number in the Create dialog. Stored differently from
+    the statement's, later statements will not file themselves into the new
+    account, and the single-file Create says so; the batch Create did not."""
+    from finbreak.importers.base import SourceAccountHint
+
+    widget = _wizard(qtbot, service)
+    review = widget._batch_review
+    monkeypatch.setattr(review, "_settle", lambda _record, _account_id: None)
+    record = BatchFile(path="/tmp/x.pdf")
+    record.hint = SourceAccountHint(number="447556667")
+
+    entered = cast(CreateAccountDialog, _EnteredAccount("Cheque", "111222333"))
+    review._created(record, entered)
+
+    assert "will not file themselves" in review._note.text(), review._note.text()

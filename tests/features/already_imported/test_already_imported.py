@@ -670,6 +670,27 @@ def test_FIBR0496_a_lock_drops_the_file_an_open_question_holds(
     assert widget._stack.currentIndex() == _STEP_PICK
 
 
+def test_FIBR0502_a_lock_drops_the_file_a_hidden_question_holds(
+    qtbot, service, tmp_path
+) -> None:
+    """A question that is alive but hidden at lock time (a minimised window)
+    still holds the file's bytes in its Import again callback."""
+    acct = _acct(service)
+    path = _write(tmp_path, "a.csv", _csv_bytes(_ROWS))
+    _wizard_import(qtbot, service, acct, path)
+    widget = _wizard(qtbot, service, acct)
+    _pick(qtbot, widget, path)
+    box = _question(widget)
+    assert box is not None, "precondition: the question is open"
+    box.hide()
+
+    widget.clear_rows()
+
+    box.accepted.emit()  # nothing may still answer an Import again
+    assert widget._preview is None, "the hidden question reloaded the file"
+    assert widget._stack.currentIndex() == _STEP_PICK
+
+
 def test_FIBR0496_a_second_lock_wipe_finds_nothing_left_to_drop(
     qtbot, service, tmp_path
 ) -> None:

@@ -210,6 +210,9 @@ ASK    passwords and mappings ONLY (§3 decision 5), one file at a time:
        tripping a cap here makes ONLY that record `not_attempted`
        (cap wording), and ASK carries on to the next question
        a declined or exhausted file becomes `skipped`
+       a record leaving the wait without a parse (declined, refused by a
+       cap, or stopped) lets go of its held text and decrypted PDF, so
+       one cap trip cannot refuse every later answer
 
 REVIEW on entry and after EVERY account change, re-evaluate the whole batch:
          cumulative_counts(files, imports)
@@ -233,6 +236,9 @@ RUN    for each `ready` record, in (path, statement_index) order:
            `committed`, and RUN continues (INV-1)
          (ValueError, FinbreakError) -> `failed` + its message; CONTINUE (INV-1)
        on cancel, every record not yet reached -> `not_attempted` (cancelled)
+       on any other error, stop as SCAN does (`stop_on_error`): the record in
+           hand -> `failed` unless already `committed`, every unsettled
+           record -> `not_attempted`; then re-raise
 ```
 
 **The caught set is `(ValueError, FinbreakError)`** — the same pair the

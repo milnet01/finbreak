@@ -26,6 +26,7 @@ rather than as loops — a headless caller walks the identical steps in a plain
 from __future__ import annotations
 
 import logging
+import sys
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -377,9 +378,18 @@ class BatchImportService:
     @staticmethod
     def held_bytes(files: Sequence[BatchFile]) -> int:
         """Text and decrypted PDFs held by the batch so far — the held cap's
-        meter. A parsed record has let go of its text, so this counts the
-        files still waiting for a mapping or a worker read."""
-        return sum(len(r.source_text or "") + len(r.plaintext or b"") for r in files)
+        meter. A record lets go of its text once it stops waiting, so this
+        counts the files still waiting for a mapping or a worker read.
+
+        Text is counted in the bytes it occupies, not in characters: Python
+        stores a whole string at up to four bytes a character, set by its widest
+        one, so a character count let the cap admit about four times its size
+        (FIBR-0548)."""
+        return sum(
+            (0 if r.source_text is None else sys.getsizeof(r.source_text))
+            + len(r.plaintext or b"")
+            for r in files
+        )
 
     def at_cap(self, files: Sequence[BatchFile]) -> bool:
         """Whether the batch holds as much as either memory cap allows, checked
@@ -405,9 +415,10 @@ class BatchImportService:
         # one of the 201 refused files was opened, parsed and held in memory —
         # its outcome overwritten, its "reached its size limit" reason left
         # stranded under a `needs_account` status — and the refused batch then
-        # imported in full. It also makes a re-entered chain idempotent rather
-        # than re-parsing a file and re-fanning-out an OFX.
-        if record.outcome in _TERMINAL:
+        # imported in full. Skipping a PARSED record too makes a re-entered chain
+        # idempotent rather than re-parsing a file and re-fanning-out an OFX
+        # (FIBR-0502).
+        if record.outcome in _TERMINAL or record.parsed is not None:
             return index + 1
         if self.at_cap(files):
             self.stop_from(files, index, CAP_REACHED)
@@ -692,19 +703,19 @@ class BatchImportService:
         if record.outcome in _TERMINAL:
             return
         if value is not None and self.at_cap(files):
-            record.outcome = "not_attempted"
-            record.reason = CAP_REACHED
+            self._give_up(record, "not_attempted", CAP_REACHED)
             return
         if value is None:
             # Never "you didn't supply a password": INV-8 also reaches `skipped`
             # after three WRONG ones, where the user supplied three and none
             # worked. "We couldn't unlock this file" is true of both routes.
-            record.reason = (
+            self._give_up(
+                record,
+                "skipped",
                 SKIPPED_LOCKED
                 if record.outcome == "needs_password"
-                else SKIPPED_UNMAPPED
+                else SKIPPED_UNMAPPED,
             )
-            record.outcome = "skipped"
             return
         if isinstance(value, ColumnMapping):
             # Read before the scan, which lets go of the text once it parses.
@@ -821,8 +832,7 @@ class BatchImportService:
             if other.outcome not in _BLOCKING:
                 return True  # settled some other way since it was queued
             if self.at_cap(files):
-                other.outcome = "not_attempted"
-                other.reason = CAP_REACHED
+                self._give_up(other, "not_attempted", CAP_REACHED)
                 return True
             other.outcome = "waiting"
             self.scan(other)
@@ -973,32 +983,47 @@ class BatchImportService:
                 )
 
     @staticmethod
-    def stop_on_error(files: Sequence[BatchFile], record: BatchFile | None) -> None:
-        """End a batch an unexpected error stopped before RUN: ``record`` (the
+    def _give_up(record: BatchFile, outcome: Outcome, reason: UserMessage) -> None:
+        """Settle ``record`` without parsing it, letting go of the text and
+        decrypted PDF it held: nothing will read them now, and the held cap's
+        meter would otherwise go on counting them (§ 4.3, FIBR-0548)."""
+        record.outcome = outcome
+        record.reason = reason
+        record.source_text = None
+        record.plaintext = None
+
+    @classmethod
+    def stop_on_error(
+        cls, files: Sequence[BatchFile], record: BatchFile | None
+    ) -> None:
+        """End a batch an unexpected error stopped, in any pass: ``record`` (the
         file in hand, where known) failed, and every other unsettled record is
         ``not_attempted`` — the ones waiting on a question too, which will now
-        never be asked. ``already_imported`` keeps its own truer line."""
-        if record is not None:
-            record.outcome = "failed"
-            record.reason = STOPPED_BY_ERROR
+        never be asked. ``already_imported`` keeps its own truer line, and so
+        does a record already ``committed``: its rows landed before the error
+        (FIBR-0502)."""
+        if record is not None and record.outcome != "committed":
+            cls._give_up(record, "failed", STOPPED_BY_ERROR)
         for other in files:
             if other.outcome not in _TERMINAL | {"already_imported"}:
-                other.outcome = "not_attempted"
-                other.reason = STOPPED_BY_ERROR
+                cls._give_up(other, "not_attempted", STOPPED_BY_ERROR)
 
-    @staticmethod
-    def stop_from(files: Sequence[BatchFile], index: int, reason: UserMessage) -> None:
-        """Mark every record from ``index`` on as ``not_attempted`` — a cap
-        stopping SCAN, or Cancel stopping either pass.
+    @classmethod
+    def stop_from(
+        cls, files: Sequence[BatchFile], index: int, reason: UserMessage
+    ) -> None:
+        """Mark each record from ``index`` on that is ``waiting`` or ``ready``
+        as ``not_attempted`` — a cap stopping SCAN, or Cancel stopping either
+        pass.
 
-        Outcomes that already say something truer are left alone: a record that
-        is ``already_imported``, ``failed`` or ``skipped`` has a report line of
-        its own, and overwriting it with "the batch was cancelled" would lose
-        the more useful sentence. Without this rule a cap-stopped scan would
-        also strand rows reading *Waiting…* forever. (A cancelled scan drops
-        the whole batch afterwards, so its marking is never displayed.)
+        Every other outcome is left alone. Records past a SCAN stop are all
+        still ``waiting``, and records past a RUN stop are ``ready`` or already
+        say something truer — ``already_imported``, ``failed`` or ``skipped`` —
+        which "the batch was cancelled" would overwrite. Without this a
+        cap-stopped scan would strand rows reading *Waiting…* forever. (A
+        cancelled scan drops the whole batch afterwards, so its marking is never
+        displayed.)
         """
         for record in files[index:]:
             if record.outcome in ("waiting", "ready"):
-                record.outcome = "not_attempted"
-                record.reason = reason
+                cls._give_up(record, "not_attempted", reason)

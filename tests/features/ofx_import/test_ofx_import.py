@@ -538,6 +538,36 @@ def test_FIBR0478_a_failed_re_preview_imports_nothing(
     assert TransactionRepository(conn).list_all() == [], "a stale preview imported"
 
 
+def test_FIBR0502_a_failed_statement_switch_clears_the_old_statement(
+    qtbot, service, tmp_path, monkeypatch
+):
+    """After a failed switch the screen must not go on showing statement 1's
+    rows and counts beside statement 2's account, nor offer to create an
+    account for a statement it has no preview of."""
+    acct = _acct(service)
+    data = _ofx(
+        _stmt(
+            [_txn("20260105", "-10.00", name="Shop", fitid="e1")],
+            acctid="BANK111",
+            acct_type="SAVINGS",
+        ),
+        _ccstmt([_txn("20260106", "-25.00", name="Fuel", fitid="e2")], acctid="CC999"),
+    )
+    widget = _wizard(qtbot, service, acct)
+    widget._select_file(str(_write(tmp_path, "multi.ofx", data)))
+    assert widget._preview_table.rowCount() == 1, "precondition: statement 1 shown"
+
+    def fail(*_a, **_k):
+        raise FinbreakError(UserMessage("preview failed"))
+
+    monkeypatch.setattr(widget._imports, "preview_result", fail)
+    widget._ofx_statement_combo.setCurrentIndex(1)
+
+    assert widget._preview_table.rowCount() == 0, "statement 1's rows stayed shown"
+    assert widget._summary_label.text() == "", widget._summary_label.text()
+    assert widget._create_account_button.isHidden(), "Create offered with no preview"
+
+
 def test_INV7e_single_statement_hides_chooser(qtbot, service, tmp_path):
     acct = _acct(service)
     path = _write(

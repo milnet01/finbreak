@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=563 -->
+<!-- ants-roadmap-id-high-water: FIBR=564 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -1836,7 +1836,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0502] **Import wizard and batch: stop, error and statement-switch paths.**
+- 🚧 [FIBR-0502] **Import wizard and batch: stop, error and statement-switch paths.**
   Review type: Codebase
   - src/finbreak/ui/import_wizard.py:2143 — _run_next's catch-all
     marks an already-committed record failed when
@@ -3527,7 +3527,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-03, lane-04; review-readability lane 1; review-tests T8).
 
-- 📋 [FIBR-0548] **Batch import: fix the held-text cap and the named-pipe freeze in scan.**
+- 🚧 [FIBR-0548] **Batch import: fix the held-text cap and the named-pipe freeze in scan.**
   Review type: Codebase
   - src/finbreak/services/batch_import.py:700-712 answer — a record
     leaving needs_mapping by decline or cap refusal keeps source_text,
@@ -10921,6 +10921,22 @@ work, and none of it is a release decision.
   **Layman:** The test run uses less memory, so the computer stays usable while it runs.
   Kind: chore.
   Source: peer-request-claude-config-2026-12-07.
+
+- 📋 [FIBR-0564] **Gate: ShellCheck 0.12 on this desktop fails the release scripts; pin or fix.**
+  openSUSE moved /usr/bin/shellcheck from 0.11.0 to 0.12.0 on
+  2026-12-07. ci-setup.sh and gate.md pin 0.11.0, and CI still runs
+  0.11.0, but the local gate and the pre-push hook use the system one.
+  0.12.0 adds SC2337 (grep -q/-m in a pipe under pipefail), which fires
+  nine times in scripts/release-*.sh. Session 4 (FIBR-0548/0502) ran
+  the gate with a checksum-verified 0.11.0 on PATH instead.
+  Choose one: bump the pin to 0.12.0 in ci-setup.sh and gate.md and fix
+  the SC2337 lines (grep -q ... <<< "$x"), or keep 0.11.0 and put the
+  pinned binary first on PATH for the hook. claude-config also reports
+  0.12 can use gigabytes on a heavy file; measure with
+  /usr/bin/time -f %M shellcheck FILE.
+  **Layman:** Keeps the safety checks working now that the computer has a newer script checker.
+  Kind: chore.
+  Source: system-update-2026-12-07.
 
 ## 0.1.23 — released 2026-09-07
 

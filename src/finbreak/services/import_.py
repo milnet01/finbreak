@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import os
-import stat
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
@@ -29,6 +27,7 @@ from finbreak.db import owned_transaction
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.importers.base import ParseResult, RowError
 from finbreak.importers.csv_importer import CsvImporter, read_header
+from finbreak.importers.sniff import open_regular_file
 from finbreak.models import ColumnMapping, ImportProfile, PriorImport, TransactionDraft
 from finbreak.repositories.import_profiles import ImportProfileRepository
 from finbreak.repositories.imported_files import ImportedFileRepository
@@ -52,21 +51,6 @@ _SIGNATURE_DELIMITER = "\x1f"  # unit separator — cannot occur in a CSV header
 # personal statement (KB–low-MB); one-line-tunable. The per-format count caps
 # (_MAX_OFX_TRANSACTIONS, _MAX_PDF_ROWS, _MAX_CSV_ROWS) live on their importers.
 _MAX_IMPORT_BYTES = 16 * 1024 * 1024  # 16 MiB
-
-
-def _open_regular_file(path: str, flags: int) -> int:
-    """An ``open()`` opener that never waits and opens only a regular file.
-    ``O_NONBLOCK`` (absent on Windows, which has no named pipes on disk) makes
-    opening a FIFO return at once; the check is on the descriptor, so the file
-    cannot be swapped between the check and the read."""
-    descriptor = os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
-    try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise OSError("not a regular file")
-    except BaseException:
-        os.close(descriptor)
-        raise
-    return descriptor
 
 
 # Every strptime directive that reads a YEAR from the input (FIBR-0273).
@@ -272,7 +256,7 @@ class ImportService:
         GUI thread until something wrote to it. So the file is opened without
         waiting and checked on its descriptor (FIBR-0494)."""
         try:
-            with open(path, "rb", opener=_open_regular_file) as handle:
+            with open(path, "rb", opener=open_regular_file) as handle:
                 data = handle.read(_MAX_IMPORT_BYTES + 1)
         except OSError as exc:
             raise ValueError(

@@ -17,18 +17,35 @@ is on disk now (FIBR-0088 INV-14).
 
 from __future__ import annotations
 
-from pathlib import Path
+import os
+import stat
 
 _SNIFF_BYTES = 512
 
 
+def open_regular_file(path: str, flags: int) -> int:
+    """An ``open()`` opener that never waits and opens only a regular file.
+    ``O_NONBLOCK`` (absent on Windows, which has no named pipes on disk) makes
+    opening a FIFO return at once; the check is on the descriptor, so the file
+    cannot be swapped between the check and the read (FIBR-0494)."""
+    descriptor = os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError("not a regular file")
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
 def _head(path: str, data: bytes | None) -> bytes | None:
     """The first ``_SNIFF_BYTES`` of ``data`` where given, else of ``path``, or
-    ``None`` if it cannot be read."""
+    ``None`` if it cannot be read. Anything but a regular file is unreadable
+    here: a named pipe would block a plain open on the GUI thread (FIBR-0548)."""
     if data is not None:
         return data[:_SNIFF_BYTES]
     try:
-        with Path(path).open("rb") as handle:
+        with open(path, "rb", opener=open_regular_file) as handle:
             return handle.read(_SNIFF_BYTES)
     except OSError:
         return None

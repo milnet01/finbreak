@@ -487,14 +487,6 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
         <source>Pick an account</source>
         <translation>Elige una cuenta</translation>
     </message>
-    <message>
-        <source>Created {name} with account number {number}.</source>
-        <translation>Se ha creado {name} con el número de cuenta {number}.</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>Se ha creado {name}. No tiene número de cuenta, así que los próximos extractos no se asignarán a ella automáticamente.</translation>
-    </message>
 </context>
 <context>
     <name>CategoriesWidget</name>
@@ -656,6 +648,18 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
     <message>
         <source>Type</source>
         <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Matched account number {number} printed on this statement.</source>
+        <translation>Se ha encontrado la cuenta con el número {number}, impreso en este extracto.</translation>
+    </message>
+    <message>
+        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
+        <translation>Se ha creado {name}. No tiene número de cuenta, así que los próximos extractos no se asignarán a ella automáticamente.</translation>
+    </message>
+    <message>
+        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
+        <translation>Se ha creado {name}. Su número de cuenta o su banco no coinciden con los de este extracto, así que los próximos extractos no se asignarán a ella automáticamente.</translation>
     </message>
 </context>
 <context>
@@ -1286,14 +1290,6 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
     <message>
         <source>Every account numbered {number} is at a different bank from this statement ({bank}). Pick one, or create it.</source>
         <translation>Todas las cuentas con el número {number} son de un banco distinto al de este extracto ({bank}). Elige una o créala.</translation>
-    </message>
-    <message>
-        <source>Created {name}. It has no account number, so future statements will not file themselves.</source>
-        <translation>Se ha creado {name}. No tiene número de cuenta, así que los próximos extractos no se asignarán a ella automáticamente.</translation>
-    </message>
-    <message>
-        <source>Created {name}. Its account number or bank differs from this statement&apos;s, so future statements will not file themselves.</source>
-        <translation>Se ha creado {name}. Su número de cuenta o su banco no coinciden con los de este extracto, así que los próximos extractos no se asignarán a ella automáticamente.</translation>
     </message>
     <message>
         <source>Couldn&apos;t read this PDF — try your bank&apos;s CSV or OFX export.</source>
