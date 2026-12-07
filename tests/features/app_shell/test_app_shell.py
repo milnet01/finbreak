@@ -1564,3 +1564,41 @@ def test_FIBR0392_a_worker_thread_error_shows_its_dialog_on_the_gui_thread(
     finally:
         sys.excepthook = previous
     assert on_main == [True], f"the dialog was built off the GUI thread: {on_main}"
+
+
+@pytest.mark.parametrize("screen", ["first_run", "unlock"])
+def test_FIBR0546_closing_the_window_mid_derivation_keeps_it_open(
+    qtbot, service, monkeypatch, screen
+):
+    """Closing the main window while a start dialog derives its key must be
+    refused, as Quit is: the close would end the app with the derived key
+    still queued for a dialog that never wipes it, and with the running
+    DeriveWorker still parented to that dialog (INV-3, FIBR-0051 INV-2f)."""
+    import finbreak.ui.first_run as first_run_module
+    import finbreak.ui.unlock as unlock_module
+
+    if screen == "unlock":
+        service.first_run(bytearray(_PW), "ZAR")
+        service.lock()
+        monkeypatch.setattr(unlock_module, "DeriveWorker", _StubWorker)
+    else:
+        monkeypatch.setattr(first_run_module, "DeriveWorker", _StubWorker)
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    window.show()
+    dialog = window._dialog
+    if isinstance(dialog, FirstRunDialog):
+        dialog._password.setText(_PW.decode())
+        dialog._confirm.setText(_PW.decode())
+        dialog._submit.click()
+    else:
+        assert isinstance(dialog, UnlockDialog)
+        dialog._password.setText(_PW.decode())
+        dialog._unlock_button.click()
+    worker = dialog._worker
+    assert worker is not None, "precondition: a derivation is in flight"
+
+    assert window.close() is False, "the window closed mid-derivation"
+    assert window.isVisible(), "and stays on screen"
+    assert window._dialog is dialog, "with the dialog still in its slot"
+    worker.failed.emit(RuntimeError("boom"))  # end the stub's pending state

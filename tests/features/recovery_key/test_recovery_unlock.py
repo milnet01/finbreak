@@ -308,29 +308,26 @@ def test_recovery_derivation_failure_message_does_not_mention_password(
     The stub worker emits synchronously, so the message is set before
     ``submit()`` returns and there is no state to wait for.
     """
-    from PySide6.QtCore import QObject, Signal
+    from PySide6.QtCore import QThread
 
     from finbreak.ui import unlock as unlock_mod
+    from finbreak.ui._worker import DeriveWorker
 
-    class _FailingWorker(QObject):
-        done = Signal(bytes)
-        failed = Signal(object)
-        finished = Signal()
+    class _FailingWorker(DeriveWorker):
+        """The real worker, whose thread never starts: start() reports a
+        failed derivation at once, so the dialog's settle() has no thread to
+        wait for (FIBR-0374)."""
 
-        def __init__(self, secret: bytearray, _params: Any, parent: Any = None):
-            super().__init__(parent)
+        def __init__(self, secret: bytearray, params: Any, parent: Any = None):
+            super().__init__(secret, params, parent)
             # The dialog hands over a live buffer and the real worker owns
             # wiping it; do the same rather than leave key material behind.
             secret[:] = bytes(len(secret))
 
-        def start(self) -> None:
+        def start(
+            self, priority: QThread.Priority = QThread.Priority.InheritPriority
+        ) -> None:
             self.failed.emit(RuntimeError("the KDF could not run"))
-            self.finished.emit()
-
-        def wait(self) -> bool:
-            # The real worker is a QThread; the dialog settles it before
-            # letting go (FIBR-0374). This one has no thread to wait for.
-            return True
 
     dialog = _dialog(qtbot, service)
     field, submit, _pending = _recovery_seams(dialog)

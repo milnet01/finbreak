@@ -287,11 +287,14 @@ class AuthService:
         # failure path — including "vault already exists" (two instances
         # racing first-run) — wipes the key (INV-3, indie-review M-auth2).
         kek_master = raw
-        # A bytearray, not bytes: security-model.md INV-3 requires a wipeable
-        # buffer, and this one is SQLCipher's raw key for the vault's whole life.
-        dek = bytearray(secrets.token_bytes(KEY_LEN))
-        code = generate_code()
+        dek = bytearray()  # bound before the try, so its except can wipe it
         try:
+            # A bytearray, not bytes: security-model.md INV-3 requires a wipeable
+            # buffer, and this one is SQLCipher's raw key for the vault's whole
+            # life. Made inside the try, so a failure here still wipes the
+            # caller's key (FIBR-0546).
+            dek = bytearray(secrets.token_bytes(KEY_LEN))
+            code = generate_code()
             if self._vault.presence_state() != "first_run":
                 raise VaultStateError("cannot first-run over an existing vault")
             # write_sidecar=False: create() would serialise the flat v1 record,

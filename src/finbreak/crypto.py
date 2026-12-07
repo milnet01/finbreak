@@ -155,11 +155,11 @@ def validate_params(params: KdfParams) -> None:
     ``time_cost`` and ``parallelism`` are floored at 1, Argon2id's own minimum,
     so a recorded 0 is refused here instead of escaping ``derive_key`` as a
     ``HashingError`` no caller catches (FIBR-0341). The same holds for a record
-    past what Argon2id can run: a field over 32 bits, too many lanes, or under
-    8 KiB of memory per lane. Those are the algorithm's limits, not a cost
-    policy. No cost ceiling, as for memory: an inflated cost is bounded at the
-    trust boundary by
-    ``validate_untrusted_params``.
+    past what Argon2id's API accepts: a field over 32 bits, too many lanes, or
+    under 8 KiB of memory per lane. Those are the algorithm's limits, not a
+    cost policy, and a record inside them may still be too costly to run. No
+    cost ceiling, as for memory: an inflated cost is bounded at the trust
+    boundary by ``validate_untrusted_params``.
     The salt exists on disk, so both its real length and the recorded
     ``salt_len`` must equal ``SALT_LEN``; the key is never on disk, so only its
     recorded ``key_len`` is checked against the constant.
@@ -188,9 +188,12 @@ def validate_params(params: KdfParams) -> None:
         value = getattr(params, name)
         if value < 1:
             raise KdfPolicyError(f"{name} {value} is below Argon2id's minimum of 1")
-    # What Argon2id itself can run, which is not a cost ceiling: past these it
-    # raises HashingError or OverflowError, and a damaged record must read as
-    # one rather than as an unexpected derivation failure.
+    # What Argon2id's API accepts, which is not a cost ceiling: past these it
+    # raises HashingError or OverflowError, so such a damaged record reads as
+    # damaged. A record inside them can still be more than this machine can
+    # run: a failed allocation still raises HashingError from derive_key (the
+    # unlock screen reports it as short of memory), and a huge time_cost just
+    # runs long. Only validate_untrusted_params bounds those (INV-2).
     for name in ("memory_kib", "time_cost"):
         value = getattr(params, name)
         if value > _ARGON2_UINT32_MAX:

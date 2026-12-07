@@ -309,7 +309,8 @@ class UnlockDialog(QDialog):
 
     def is_deriving(self) -> bool:
         """True while a derivation runs, when no dismissal may delete the
-        dialog (INV-2f). The shell's Quit asks before tearing it down."""
+        dialog (INV-2f). The shell's Quit and window close ask before tearing it
+        down."""
         return self._worker is not None
 
     def reject(self) -> None:

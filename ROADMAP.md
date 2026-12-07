@@ -3472,7 +3472,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-03, P1; review-readability lane 3 lead).
 
-- 📋 [FIBR-0546] **Sign-in: wipe key buffers on every exit, including a window closed mid-derive.**
+- 🚧 [FIBR-0546] **Sign-in: wipe key buffers on every exit, including a window closed mid-derive.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py:2287 closeEvent — one exit path can
     drop a derived key buffer unwiped (security-model INV-3).

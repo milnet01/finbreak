@@ -14,6 +14,7 @@ such a thread alive until it ends.
 
 from __future__ import annotations
 
+import functools
 import time
 from collections.abc import Callable
 
@@ -56,7 +57,21 @@ def settle_detached_workers(timeout_ms: int) -> bool:
     return not any(shiboken6.isValid(w) and w.isRunning() for w in _DETACHED_WORKERS)
 
 
+def _wipe_unclaimed(unclaimed: list[bytearray]) -> None:
+    for raw in unclaimed:
+        raw[:] = bytes(len(raw))
+    unclaimed.clear()
+
+
 class DeriveWorker(QThread):
+    """Derive one key off the GUI thread.
+
+    The key stays this worker's until a slot calls :func:`settle` on it. A key
+    still unclaimed when the worker is destroyed -- its ``done`` was queued
+    for a dialog deleted before delivery -- is wiped then, so no dialog
+    teardown drops it unwiped (INV-3, FIBR-0546).
+    """
+
     # object, not bytes: a bytes signal would copy the key into an immutable
     # object nothing can wipe (security-model INV-3).
     done = Signal(object)
@@ -68,10 +83,16 @@ class DeriveWorker(QThread):
         super().__init__(parent)
         self._password = password
         self._params = params
+        self._unclaimed: list[bytearray] = []
+        # A plain function, not a method: it runs from the C++ destructor,
+        # when this object's own methods can no longer be called.
+        self.destroyed.connect(functools.partial(_wipe_unclaimed, self._unclaimed))
 
     def run(self) -> None:
         try:
-            self.done.emit(derive_raw(self._password, self._params))
+            raw = derive_raw(self._password, self._params)
+            self._unclaimed.append(raw)  # before the emit, so settle sees it
+            self.done.emit(raw)
         except Exception as exc:  # derivation failure is unexpected — surface it
             self.failed.emit(exc)
 
@@ -84,9 +105,14 @@ def settle(worker: DeriveWorker | None) -> None:
     lifts the INV-2f guard, and a dialog deleted in that gap destroys a running
     ``QThread``, which Qt answers by aborting the process (FIBR-0374). ``run()``
     has nothing left to do but return, so the wait is momentary.
+
+    It also hands the derived key to the caller: from here the slot must pass
+    it to the service or wipe it, and the worker no longer wipes it as it is
+    destroyed.
     """
     if worker is not None:
         worker.wait()
+        worker._unclaimed.clear()
 
 
 class JobWorker(QThread):

@@ -1034,11 +1034,16 @@ class MainWindow(QMainWindow):
         Mid-derivation it is a no-op, like the dialog's other dismissal routes:
         the teardown would delete the running DeriveWorker it parents, which
         aborts the process (FIBR-0051 INV-2f, FIBR-0498)."""
-        dialog = self._dialog
-        if isinstance(dialog, (FirstRunDialog, UnlockDialog)) and dialog.is_deriving():
+        if self._start_dialog_is_deriving():
             return
         self._teardown_dialog()
         self.close()
+
+    def _start_dialog_is_deriving(self) -> bool:
+        dialog = self._dialog
+        return (
+            isinstance(dialog, (FirstRunDialog, UnlockDialog)) and dialog.is_deriving()
+        )
 
     # --- content actions ---------------------------------------------------- #
     def _show_home(self) -> None:
@@ -2285,6 +2290,12 @@ class MainWindow(QMainWindow):
         settings.sync()
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        # Refused mid-derivation, as Quit is: the app would end with the key
+        # still queued for a dialog that never wipes it, and the running
+        # DeriveWorker still parented to that dialog (INV-3, FIBR-0546).
+        if self._start_dialog_is_deriving():
+            event.ignore()
+            return
         self._save_geometry()  # persist size/position/state/tab on quit (D7)
         self._drain_update_workers()
         super().closeEvent(event)

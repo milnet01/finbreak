@@ -1850,3 +1850,84 @@ def test_FIBR0496_unsupported_cipher_level_is_refused_before_the_resume_step(
     with pytest.raises(VaultStateError, match="cipher-compatibility"):
         service.unlock(bytearray(_PW))
     assert resumed == [], "the resume ladder ran on an unvalidated cipher level"
+
+
+def test_FIBR0546_first_run_wipes_the_key_when_making_the_recovery_code_fails(
+    paths, monkeypatch
+):
+    """``complete_first_run`` takes the derived key over and wipes it on every
+    exit (INV-3), including a failure while it makes the data key or the
+    recovery code, before any vault work starts."""
+    import finbreak.services.auth as auth_mod
+
+    def broken_code() -> str:
+        raise RuntimeError("no randomness")
+
+    monkeypatch.setattr(auth_mod, "generate_code", broken_code)
+    svc = AuthService(*paths)
+    params = svc.new_params()
+    raw = bytearray(b"\x5a" * KEY_LEN)
+    with pytest.raises(RuntimeError):
+        svc.complete_first_run(raw, params, "ZAR")
+    assert _zeroed(raw), "the key handed to complete_first_run survived the failure"
+
+
+def test_FIBR0546_a_derived_key_nobody_received_is_wiped_with_its_worker(
+    qtbot, monkeypatch
+):
+    """A finished derivation whose result is still queued when its dialog is
+    destroyed never reaches a slot that could wipe it. The worker wipes it
+    as it is destroyed instead (INV-3)."""
+    import shiboken6
+    from PySide6.QtCore import QObject, Slot
+
+    import finbreak.ui._worker as worker_mod
+    from finbreak.ui._worker import DeriveWorker
+
+    class Receiver(QObject):  # stands in for the dialog whose slot takes the key
+        @Slot(object)
+        def take(self, raw: bytearray) -> None:
+            raise AssertionError("the key reached a slot; the test needs it queued")
+
+    made: list[bytearray] = []
+
+    def fake_derive(password, params):
+        made.append(bytearray(b"\xa5" * KEY_LEN))
+        return made[-1]
+
+    monkeypatch.setattr(worker_mod, "derive_raw", fake_derive)
+    owner = QObject()
+    receiver = Receiver(owner)
+    worker = DeriveWorker(bytearray(_PW), _params(b"\x07" * SALT_LEN), owner)
+    worker.done.connect(receiver.take)
+    worker.start()
+    assert worker.wait(30000), "precondition: the derivation finished"
+    assert made and not _zeroed(made[0]), "precondition: a key was made"
+    # No event loop has run, so `done` is still queued for the receiver;
+    # deleting the owner deletes both, and the event with them.
+    shiboken6.delete(owner)
+    assert _zeroed(made[0]), "an undelivered derived key survived its worker"
+
+
+def test_FIBR0546_a_received_key_is_not_wiped_when_its_worker_goes(qtbot, monkeypatch):
+    """The slot that settles the worker owns the key from then on: a v1
+    unlock keeps it as the session key, so the worker's own wipe must not
+    reach a key that was delivered."""
+    import shiboken6
+    from PySide6.QtCore import QObject
+
+    import finbreak.ui._worker as worker_mod
+    from finbreak.ui._worker import DeriveWorker, settle
+
+    monkeypatch.setattr(
+        worker_mod, "derive_raw", lambda password, params: bytearray(b"\xa5" * KEY_LEN)
+    )
+    owner = QObject()
+    worker = DeriveWorker(bytearray(_PW), _params(b"\x07" * SALT_LEN), owner)
+    with qtbot.waitSignal(worker.done, timeout=30000) as blocker:
+        worker.start()
+    settle(worker)
+    assert blocker.args is not None
+    (received,) = blocker.args
+    shiboken6.delete(owner)
+    assert not _zeroed(received), "the worker wiped a key its receiver had taken"
