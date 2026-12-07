@@ -10907,7 +10907,7 @@ work, and none of it is a release decision.
   Kind: chore.
   Source: dependabot-pr-2-2026-10-14.
 
-- 🚧 [FIBR-0563] **Gate: cap the test workers at 4, not 6, so other sessions keep their memory.**
+- ✅ [FIBR-0563] **Gate: cap the test workers at 4, not 6, so other sessions keep their memory.**
   scripts/ci-local.sh caps pytest workers at 6 (about 0.7 GB each,
   PySide6 in every worker). claude-config traced the user's low-memory
   warnings of 2026-12-07 to fibr0547-gate jobs peaking at 3.7-4.7 GB
@@ -10915,6 +10915,9 @@ work, and none of it is a release decision.
   ~/.claude/standards/coding.md § 6 "Share the machine".
   FINBREAK_TEST_WORKERS stays the override. CLAUDE.md § Build and test
   says "up to 6 workers" and changes with it.
+  Shipped (2026-12-07): the default cap in scripts/ci-local.sh is 4;
+  the gate at the default ran 4 workers, 3072 passed in 74 s.
+  No other pool in scripts/ or src/ sizes itself from the CPU count.
   **Layman:** The test run uses less memory, so the computer stays usable while it runs.
   Kind: chore.
   Source: peer-request-claude-config-2026-12-07.
