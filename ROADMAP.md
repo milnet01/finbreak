@@ -3845,7 +3845,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: refactor.
   Source: full-review-2026-12-03 (review-readability lane 3).
 
-- 🚧 [FIBR-0562] **PDF import: bound the work pdfminer does building a PDF's fonts.**
+- ✅ [FIBR-0562] **PDF import: bound the work pdfminer does building a PDF's fonts.**
   Review type: Codebase
   - src/finbreak/importers/ — the reader builds every font a page lists,
     and font data can expand far past the decoded-size budget. The
@@ -3853,6 +3853,15 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     Unverified: found by reading pdfminer; reproduce before fixing.
   - Details stay out of this public bullet: gitignored
     docs/reviews/full-review-2026-12-03/fibr0545-review-rounds.md, F3.
+  Shipped (2026-12-07, cb0ede5): reproduced first (1 KB PDF, a million
+  codes, 130-290 MB). The count now charges each font pdfminer would
+  build: ToUnicode, Type 1 and TrueType maps through pdfminer's own
+  parsers, widths as resolve_all copies them, a cost per font and per
+  byte parsed; fonts kept for the read capped at _MAX_PDF_FONT_BYTES.
+  A width reaching a dictionary is refused. FIBR-0009 INV-9 and
+  FIBR-0050 INV-14 amended. Cold review: one lane, two passes, all
+  findings fixed. Left as they are: bundled CMaps uncharged (bounded);
+  the held total counts parser objects freed at once (conservative).
   **Layman:** Stops a specially made PDF from hanging finbreak or exhausting memory through its font data.
   Kind: security.
   Source: FIBR-0545 review round 2 (2026-12-03), finding F3.
