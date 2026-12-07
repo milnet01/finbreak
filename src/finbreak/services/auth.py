@@ -34,6 +34,7 @@ from finbreak.crypto import (
     new_sidecar,
     read_sidecar_v2,
     sidecar_version,
+    temp_files_of,
     validate_slot,
     write_sidecar_v2,
 )
@@ -800,6 +801,9 @@ class AuthService:
         # accepts only residual sectors; a whole surviving file is not that.
         for old_set in old_copy_sets(vault_path, sidecar_path).values():
             extra.extend(old_set)
+        # A crash mid-write leaves the live sidecar's temp file, which can hold
+        # a wrap under an older password; only the next write would remove it.
+        extra.extend(temp_files_of(sidecar_path))
         # A crashed restore's assembly directory holds a complete vault that
         # opens under the master password chosen for that restore. Nothing else
         # removes it: the context manager that made it cleans up on every

@@ -15,7 +15,6 @@ is what INV-5 is about.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from finbreak.crypto import fsync_dir, replace_owner_only
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS, AuthService
@@ -326,31 +326,14 @@ def _write_code_file(target: Path, code: str) -> None:
 
     Truncating the file and then writing it lost the old contents on any failure
     in between, and the file being saved over may hold the only copy of the code
-    that works. So the code goes to a temp file beside it, then ``os.replace``.
-
-    Owner-only, like every other secret-bearing write in the app (coding.md
-    § 7): the code opens the vault on its own. The temp file is created fresh
-    at 0600 and the rename carries that inode, so an existing file's looser mode
-    is never inherited. The temp name is predictable, so it is created
-    ``O_EXCL`` and never through a link — the guarded open ``pdf_export`` uses —
-    after clearing any stale one (``unlink`` removes a link, never its target).
+    that works. Owner-only, like every other secret-bearing write in the app
+    (coding.md § 7): the code opens the vault on its own.
+    ``crypto.replace_owner_only`` gives both. The folder is flushed too, or a
+    power loss could bring back an old code the vault no longer accepts.
     """
-    tmp = target.with_name(target.name + ".part")
-    try:
-        tmp.unlink(missing_ok=True)
-        fd = os.open(
-            tmp,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
-            0o600,
-        )
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(code + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, target)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
+    data = (code + "\n").encode("utf-8")
+    replace_owner_only(target, lambda handle: handle.write(data))
+    fsync_dir(target.parent)
 
 
 class NewMasterPasswordDialog(QDialog):

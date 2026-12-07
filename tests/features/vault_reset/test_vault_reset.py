@@ -343,9 +343,17 @@ def test_INV1_footprint_includes_the_migration_artefacts(paths):
         d / "vault.db.migrating-wal",
         d / "vault.db.migrating-shm",
         d / "vault.kdf.json.migrating",
-        # A crash mid-copy leaves the rollback copy's temp files (FIBR-0499).
+        # A crash mid-copy or mid-write leaves a temp file under a random name
+        # (FIBR-0499, FIBR-0544), the live sidecar's included.
+        d / "vault.db.pre-v2.0123456789abcdef.tmp",
+        d / "vault.db.pre-v2-wal.0123456789abcdef.tmp",
+        d / "vault.kdf.json.pre-v2.0123456789abcdef.tmp",
+        d / "vault.kdf.json.0123456789abcdef.tmp",
+        # Builds up to 1.1.0 used one fixed temp name per file.
         d / "vault.db.pre-v2.tmp",
         d / "vault.db.pre-v2-wal.tmp",
+        d / "vault.kdf.json.pre-v2.tmp",
+        d / "vault.kdf.json.tmp",
     ]
     for p in artefacts:
         p.write_bytes(b"an encrypted copy of the user's old vault")

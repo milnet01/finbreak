@@ -7,13 +7,16 @@ are frozen from security-model.md INV-2 (a dated OWASP snapshot); do not tune.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
-from collections.abc import Mapping
+import re
+import secrets
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from argon2.low_level import Type, hash_secret_raw
 
@@ -96,22 +99,20 @@ _REQUIRED_SIDECAR_FIELDS = frozenset(
 )
 
 
-# The malformed-sidecar failures that are NOT OSError or JSONDecodeError, and
-# were escaping the normalisation both readers below promise (FIBR-0310 P2).
-# Measured 2026-08-25 against a real file each: non-UTF-8 bytes raise
-# UnicodeDecodeError out of `read_text` — BEFORE json sees them, so being a
-# ValueError subclass does not help — and 200k nested brackets raise
-# RecursionError out of `json.loads`, which is not a ValueError at all.
-# MemoryError joins them for the same reason backup.py already catches it: a
-# huge file on a small machine is a refused sidecar, not an unhandled
-# exception out of a Qt slot (FIBR-0212).
+# The malformed-sidecar failures beyond OSError, which both readers below
+# normalise (FIBR-0310 P2). ValueError covers JSONDecodeError, the
+# UnicodeDecodeError `read_text` raises on non-UTF-8 bytes, and the plain
+# ValueError `json.loads` raises for an integer past CPython's 4,300-digit
+# limit (FIBR-0549). RecursionError, from 200k nested brackets, is not a
+# ValueError at all. MemoryError joins them for the same reason backup.py
+# catches it: a huge file on a small machine is a refused sidecar, not an
+# unhandled exception out of a Qt slot (FIBR-0212).
 #
 # It matters beyond a tidy error type: this path is reachable from an IMPORTED
 # .fbk, so the bytes are not necessarily the user's own.
 _MALFORMED_SIDECAR = (
     OSError,
-    json.JSONDecodeError,
-    UnicodeDecodeError,
+    ValueError,
     RecursionError,
     MemoryError,
 )
@@ -498,6 +499,83 @@ def fsync_dir(directory: Path) -> None:
         os.close(fd)
 
 
+_TEMP_SUFFIX = ".tmp"
+_TEMP_TOKEN_BYTES = 8
+
+
+def temp_files_of(dest: Path) -> list[Path]:
+    """The temp files :func:`replace_owner_only` left beside ``dest``, if any.
+
+    A crash between its open and its rename leaves one, under a random name.
+    Builds up to 1.1.0 used the fixed ``<dest name>.tmp`` instead, which this
+    takes too. The match is exact, ``<dest name>[.<16 hex digits>].tmp``, so a
+    sibling whose name only starts with ``dest``'s (``vault.kdf.json.pre-v2``)
+    is never taken for one.
+    """
+    pattern = re.compile(
+        re.escape(dest.name)
+        + rf"(\.[0-9a-f]{{{2 * _TEMP_TOKEN_BYTES}}})?"
+        + re.escape(_TEMP_SUFFIX)
+    )
+    try:
+        names = os.listdir(dest.parent)
+    except OSError:
+        return []
+    return sorted(dest.parent / name for name in names if pattern.fullmatch(name))
+
+
+def replace_owner_only(dest: Path, fill: Callable[[BinaryIO], object]) -> None:
+    """Replace ``dest`` whole with what ``fill`` writes, owner-only, or leave it.
+
+    ``fill`` writes into a temp file beside ``dest``, which is flushed to disk
+    and then renamed over it, so a failure part-way leaves ``dest`` as it was
+    and removes the temp file.
+
+    Each call gets its own temp file under a random name, opened
+    ``O_CREAT | O_EXCL | O_NOFOLLOW`` at ``0o600``. So two writers at once never
+    write into one file (FIBR-0544), a file or symlink already at the name is
+    refused rather than reused or followed, and the bytes are owner-only from
+    the first one (coding.md § 7). ``O_NOFOLLOW`` is absent on Windows, where
+    ``getattr`` makes it a no-op.
+
+    A crash's temp file is never reused, so a write that lands removes any left
+    beside ``dest``: an old sidecar's can hold a wrap under a password the user
+    has since changed. A second writer at that moment loses its temp file and
+    fails instead of landing; two copies at once is not a supported case
+    (``single_instance``). The removal is best-effort, as Windows refuses to
+    delete a file another process holds open.
+
+    The rename is durable only once ``dest``'s directory is flushed, which is
+    the caller's to do (:func:`fsync_dir`).
+    """
+    tmp = dest.with_name(
+        f"{dest.name}.{secrets.token_hex(_TEMP_TOKEN_BYTES)}{_TEMP_SUFFIX}"
+    )
+    fd = os.open(
+        tmp,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+        0o600,
+    )
+    try:
+        handle = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)  # fdopen never took it over
+        tmp.unlink(missing_ok=True)
+        raise
+    try:
+        with handle:
+            fill(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    for leftover in temp_files_of(dest):
+        with contextlib.suppress(OSError):
+            leftover.unlink(missing_ok=True)
+
+
 def write_sidecar_json(sidecar_path: Path, payload: Mapping[str, object]) -> None:
     """Atomically write the plaintext sidecar as owner-only (coding.md § 7).
 
@@ -505,42 +583,8 @@ def write_sidecar_json(sidecar_path: Path, payload: Mapping[str, object]) -> Non
     and the v2 slots object — so the durability and permission posture cannot
     drift between them.
     """
-    text = json.dumps(payload, indent=2)
-    tmp_path = sidecar_path.with_name(sidecar_path.name + ".tmp")
-    # O_NOFOLLOW refuses to open through a symlink planted at the .tmp path, so
-    # the write can't be redirected to truncate/overwrite an attacker's target
-    # (0 on Windows, where the flag is absent — a no-op there).
-    fd = os.open(
-        tmp_path,
-        os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
-        0o600,
-    )
-    # The mode argument above applies only when os.open CREATES the file. A
-    # .tmp left by an earlier crash is reused and keeps its own mode, which
-    # `os.replace` below then carries onto the sidecar (FIBR-0337 L3). fchmod
-    # rather than this module's siblings' unlink-then-O_EXCL: that form deletes
-    # a symlink planted here instead of refusing it, and O_NOFOLLOW refusing is
-    # what INV-7 locks. The data directory is 0o700, so the reachable case is
-    # our own leftover, and setting the mode on the descriptor settles it.
-    try:
-        if hasattr(os, "fchmod"):  # Unix-only, like O_NOFOLLOW above
-            os.fchmod(fd, 0o600)
-        handle = os.fdopen(fd, "w")
-    except BaseException:
-        os.close(fd)  # fdopen never took it over
-        tmp_path.unlink(missing_ok=True)
-        raise
-    try:
-        with handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, sidecar_path)
-    except BaseException:
-        # A part-written temp file is never left behind. By now it holds only
-        # our bytes: the open above truncated whatever was there.
-        tmp_path.unlink(missing_ok=True)
-        raise
+    data = json.dumps(payload, indent=2).encode("utf-8")
+    replace_owner_only(sidecar_path, lambda handle: handle.write(data))
     # The rename itself is atomic, but its directory entry is not durable until
     # the parent is flushed -- without this a crash can silently revert a new
     # master password or recovery key back to the old sidecar (FIBR-0327).

@@ -32,7 +32,7 @@ from finbreak.crypto import (
     read_sidecar_v2,
     sidecar_version,
 )
-from finbreak.errors import BackupError, VaultLockedError
+from finbreak.errors import BackupError, KdfPolicyError, VaultLockedError
 from finbreak.keywrap import SLOT_MASTER, unwrap_dek
 from finbreak.migrations import LATEST_SCHEMA_VERSION
 from finbreak.models import FORMAT_VERSION, SIDECAR_VERSION, KdfParams
@@ -2428,4 +2428,47 @@ def _assert_refused_on_both_paths(
     assert res == VerifyResult(False, None, None, "invalid"), (
         "verify must answer 'invalid' for a damaged file, not raise.\n"
         f"  actual: {res!r}"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0549 — a params.json the sidecar reader did not normalise
+# --------------------------------------------------------------------------- #
+def test_FIBR0549_a_huge_integer_in_params_is_refused_not_raised(tmp_path):
+    """FIBR-0499 closed this hole for manifest.json only. params.json goes
+    through the sidecar reader instead, whose malformed-input set lacked the
+    plain ValueError json.loads raises for an integer past CPython's
+    4,300-digit limit. So restore let it escape unnormalised and verify raised
+    it out of its Qt slot, where both owe the answer any unreadable KDF record
+    gets."""
+    fbk, _snap = _export_from_seed(tmp_path)
+    with zipfile.ZipFile(fbk) as zf:
+        manifest, db = zf.read("manifest.json"), zf.read("vault.db")
+    bad = tmp_path / "huge-int-params.fbk"
+    with zipfile.ZipFile(bad, "w") as zf:
+        zf.writestr("manifest.json", manifest)
+        zf.writestr("params.json", '{"format_version": ' + "9" * 5000 + "}")
+        zf.writestr("vault.db", db, compress_type=zipfile.ZIP_STORED)
+
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    raised: BaseException | None = None
+    try:
+        BackupService(auth.vault, auth).restore_backup(bad, _BACKUP_PW, _M2)
+    except Exception as exc:
+        raised = exc
+    assert isinstance(raised, BackupError) and isinstance(
+        raised.__cause__, KdfPolicyError
+    ), (
+        "restore must refuse a damaged params.json as a bad KDF record.\n"
+        "  expected: BackupError caused by KdfPolicyError\n"
+        f"  actual:   {raised!r} (cause {getattr(raised, '__cause__', None)!r})"
+    )
+    _assert_unchanged(d, vb, sb)
+
+    try:
+        res = _verify_service(tmp_path).verify_backup(bad, _BACKUP_PW)
+    except Exception as exc:
+        res = exc  # type: ignore[assignment]
+    assert res == VerifyResult(False, None, None, "bad_kdf_params"), (
+        f"verify must answer, not raise, for a damaged params.json.\n  actual: {res!r}"
     )

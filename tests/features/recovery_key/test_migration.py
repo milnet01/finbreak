@@ -36,6 +36,7 @@ from _recovery_helpers import (
 )
 from sqlcipher3.dbapi2 import DatabaseError
 
+from finbreak import crypto
 from finbreak.crypto import read_sidecar_v2, write_sidecar_v2
 from finbreak.errors import (
     KdfPolicyError,
@@ -1197,22 +1198,15 @@ def test_a_symlink_at_the_copy_path_does_not_redirect_the_vault(
     elsewhere = tmp_path / "elsewhere.bin"
     elsewhere.write_bytes(b"not the vault")
 
-    # The race, made deterministic: the symlink is already in place when the
-    # copy runs, which is the state the unlink/copy window can produce.
-    # The bytes go through `<copy>.tmp` before one rename puts them in place
-    # (FIBR-0499), so that is the path the unlink/open window is at.
+    # The bytes go through a temp file under a random name before one rename
+    # puts them in place (FIBR-0499, FIBR-0544). The name is pinned here so
+    # the symlink can be planted at it, which an attacker could only guess.
     copy_vault, _copy_sidecar = rollback_copy_paths(vault_path, sidecar_path)
-    copy_tmp = copy_vault.with_name(copy_vault.name + ".tmp")
-
-    real_unlink = Path.unlink
-
-    def relink(self: Path, *args: Any, **kwargs: Any) -> None:
-        real_unlink(self, *args, **kwargs)
-        if self == copy_tmp:
-            self.symlink_to(elsewhere)  # planted in the window
+    copy_tmp = copy_vault.with_name(copy_vault.name + "." + "0" * 16 + ".tmp")
+    copy_tmp.symlink_to(elsewhere)
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(Path, "unlink", relink)
+        patch.setattr(crypto.secrets, "token_hex", lambda _n: "0" * 16)
         with pytest.raises(OSError) as excinfo:
             write_rollback_copy(vault_path, sidecar_path)
 
@@ -2659,14 +2653,19 @@ def test_the_rollback_copys_wal_sibling_is_fsynced_like_its_database_half(
     for suffix in ("-wal", "-shm"):
         _suffixed(vault_path, suffix).write_bytes(b"frames the copy must not lose")
 
-    fsynced: list[Path] = []
-    real_fsync = vault_migration._fsync
+    real_fsync, real_replace = os.fsync, os.replace
+    events: list[tuple[str, int, str]] = []
 
-    def recording_fsync(path: Path) -> None:
-        fsynced.append(Path(path))
-        real_fsync(path)
+    def recording_fsync(fd: int) -> None:
+        events.append(("fsync", os.fstat(fd).st_ino, ""))
+        real_fsync(fd)
 
-    monkeypatch.setattr(vault_migration, "_fsync", recording_fsync)
+    def recording_replace(src: Any, dst: Any) -> None:
+        events.append(("replace", os.stat(src).st_ino, Path(dst).name))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "fsync", recording_fsync)
+    monkeypatch.setattr(os, "replace", recording_replace)
 
     copy_db, _copy_sidecar = write_rollback_copy(vault_path, sidecar_path)
 
@@ -2678,14 +2677,17 @@ def test_the_rollback_copys_wal_sibling_is_fsynced_like_its_database_half(
     # -shm is deliberately not asserted: SQLite rebuilds it, so it carries no
     # rows and its durability buys nothing. The bytes are flushed under the
     # temp name the copy is written through, before it is renamed into place
-    # (FIBR-0499).
-    copied_wal_tmp = copied_wal.with_name(copied_wal.name + ".tmp")
-    assert copied_wal_tmp in fsynced, (
+    # (FIBR-0499), so the flush is matched to the rename by inode.
+    renamed = [e for e in events if e[0] == "replace" and e[2] == copied_wal.name]
+    assert renamed, f"precondition: the -wal copy was renamed into place: {events}"
+    inode = renamed[0][1]
+    flushed = events[: events.index(renamed[0])]
+    assert ("fsync", inode, "") in flushed, (
         "INV-13: the rollback copy's -wal reached disk unflushed while its "
         "database half was fsynced, so a copy that opens can still be missing "
         "recent rows.\n"
-        f"  expected: {copied_wal_tmp.name} fsynced\n"
-        f"  actual:   fsynced {[p.name for p in fsynced]}"
+        f"  expected: {copied_wal.name}'s temp file fsynced before its rename\n"
+        f"  actual:   {events}"
     )
 
 
@@ -2935,9 +2937,11 @@ def test_FIBR0403_migration_artefacts_names_the_temp_and_journal_files(
     tmp_path: Path,
 ) -> None:
     """Start-over and the post-restore prune delete what this lists. A crash
-    mid-write leaves ``write_sidecar_json``'s ``<name>.tmp`` beside the rollback
-    or migrating sidecar, and the migrating database is opened with a rollback
-    journal, so either can survive a start-over that should leave nothing."""
+    mid-write leaves a temp file beside the rollback or migrating sidecar or a
+    copied database file, and the migrating database is opened with a rollback
+    journal, so any of them can survive a start-over that should leave nothing.
+    A temp file's name is random (FIBR-0544); the one planted here has the
+    writer's shape."""
     vault_path, sidecar_path = tmp_path / "vault.db", tmp_path / "vault.kdf.json"
     rollback_db, rollback_sidecar = vault_migration.rollback_copy_paths(
         vault_path, sidecar_path
@@ -2948,16 +2952,25 @@ def test_FIBR0403_migration_artefacts_names_the_temp_and_journal_files(
     migrating_sidecar = vault_migration._suffixed(
         sidecar_path, vault_migration.MIGRATING_SUFFIX
     )
+    crashed = ".0123456789abcdef.tmp"
+    temps = [
+        p.with_name(p.name + crashed)
+        for p in (
+            rollback_sidecar,
+            migrating_sidecar,
+            # `_copy_owner_only`'s temp files, one per copied file (FIBR-0499).
+            rollback_db,
+            rollback_db.with_name(rollback_db.name + "-wal"),
+            rollback_db.with_name(rollback_db.name + "-shm"),
+        )
+    ]
+    for temp in temps:
+        temp.write_bytes(b"a part-written copy")
     listed = set(vault_migration.migration_artefacts(vault_path, sidecar_path))
     for expected in (
-        rollback_sidecar.with_name(rollback_sidecar.name + ".tmp"),
-        migrating_sidecar.with_name(migrating_sidecar.name + ".tmp"),
+        *temps,
         migrating_db.with_name(migrating_db.name + "-journal"),
         rollback_db.with_name(rollback_db.name + "-journal"),
-        # `_copy_owner_only`'s temp files, one per copied file (FIBR-0499).
-        rollback_db.with_name(rollback_db.name + ".tmp"),
-        rollback_db.with_name(rollback_db.name + "-wal.tmp"),
-        rollback_db.with_name(rollback_db.name + "-shm.tmp"),
     ):
         assert expected in listed, expected.name
 
@@ -2998,3 +3011,33 @@ def test_a_copy_that_fails_part_way_leaves_the_previous_copy_intact(
     )
     leftovers = sorted(p.name for p in copy_vault.parent.glob("*.tmp"))
     assert leftovers == [], f"the failed copy left its temp file behind: {leftovers}"
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0544 — S6 removes the rollback copy's temp files too
+# --------------------------------------------------------------------------- #
+def test_FIBR0544_s6_removes_a_crashed_copys_temp_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A crash mid-copy leaves _copy_owner_only's temp file beside the rollback
+    copy. S6 removed the copy and its WAL siblings but never that temp file, so
+    a part-copied vault could outlive a completed migration."""
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "s6tmp")
+
+    def crash(*_args: Any) -> None:
+        raise OSError(errno.EIO, "power lost before the rename")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", crash)
+        patch.setattr(Path, "unlink", lambda *_a, **_k: None)  # no cleanup ran
+        with pytest.raises(OSError, match="power lost"):
+            write_rollback_copy(vault_path, sidecar_path)
+    left = sorted(p.name for p in vault_path.parent.glob("*.tmp"))
+    assert left, "precondition: the crash left a temp file"
+
+    monkeypatch.setattr(vault_migration, "write_sidecar_v2", lambda *_a, **_k: None)
+    monkeypatch.setattr(vault_migration, "replace", lambda record, **_k: record)
+    vault_migration._finish(sidecar_path, object(), vault_path)  # type: ignore[arg-type]
+
+    after = sorted(p.name for p in vault_path.parent.glob("*.tmp"))
+    assert after == [], f"a completed migration left the copy's temp files: {after}"

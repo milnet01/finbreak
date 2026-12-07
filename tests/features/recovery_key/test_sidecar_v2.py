@@ -12,6 +12,7 @@ import errno
 import json
 import os
 import stat
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from _recovery_helpers import (
     unwrap_slot,
 )
 
+from finbreak import crypto
 from finbreak.errors import KdfPolicyError
 from finbreak.keywrap import NONCE_LEN, SLOT_MASTER, SLOT_RECOVERY, WRAPPED_DEK_LEN
 from finbreak.models import SIDECAR_VERSION
@@ -795,12 +797,8 @@ def test_a_planted_temp_file_does_not_set_the_sidecars_mode(
 ) -> None:
     """FIBR-0337 L3 — ``write_sidecar_json`` opened its ``.tmp`` without
     ``O_EXCL``, so a pre-existing one was reused with ITS mode, and
-    ``os.replace`` carried that onto the sidecar.
-
-    Its two siblings — ``vault_migration._copy_owner_only`` and
-    ``BackupService._write_owner_only`` — both unlink first and pass
-    ``O_EXCL``, and the first says why: ``O_EXCL`` refuses a path that exists at
-    all by the time we get there, a planted symlink included.
+    ``os.replace`` carried that onto the sidecar. ``O_EXCL`` refuses a path
+    that exists at all by the time we get there, a planted symlink included.
 
     The sidecar carries no unwrapped key material, so this is the salt and the
     cost parameters rather than a secret; the mode is still the one coding.md
@@ -815,18 +813,24 @@ def test_a_planted_temp_file_does_not_set_the_sidecars_mode(
     service.lock()
     payload = read_v2_sidecar(sidecar_path)
 
-    planted = sidecar_path.with_name(sidecar_path.name + ".tmp")
+    # The temp name is random (FIBR-0544); pinned here so the plant lands on
+    # the very name the writer picks, the case O_EXCL exists for.
+    planted = sidecar_path.with_name(sidecar_path.name + "." + "0" * 16 + ".tmp")
     planted.write_text("{}", encoding="utf-8")
     planted.chmod(0o644)
 
-    write_sidecar_json(sidecar_path, payload)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(crypto.secrets, "token_hex", lambda _n: "0" * 16)
+        with pytest.raises(FileExistsError):
+            write_sidecar_json(sidecar_path, payload)
 
     mode = stat.S_IMODE(sidecar_path.stat().st_mode)
     assert mode == 0o600, (
-        "a leftover .tmp file's mode reached the sidecar, so anything that can "
+        "a planted temp file's mode reached the sidecar, so anything that can "
         "create that path decides the sidecar's permissions.\n"
         f"  expected: 0o600\n  actual:   {oct(mode)}"
     )
+    assert read_v2_sidecar(sidecar_path) == payload, "the plant was renamed in"
 
 
 def _v1_from(kdf: dict[str, Any], **override: object) -> dict[str, Any]:
@@ -923,17 +927,15 @@ def test_FIBR0401_a_sidecar_number_or_flag_of_the_wrong_type_is_refused(
         getattr(crypto, reader)(sidecar_path)
 
 
-@pytest.mark.parametrize("failing", ["fchmod", "fsync"])
+@pytest.mark.parametrize("failing", ["fdopen", "fsync"])
 def test_FIBR0499_a_failed_sidecar_write_closes_and_removes_its_temp_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str
 ) -> None:
     """A failure between the open and the rename leaked the descriptor (when
-    ``fchmod`` raised before the ``with``) and left a part-written ``.tmp``
+    a call raised before the ``with``) and left a part-written ``.tmp``
     beside the sidecar. The sidecar itself must be untouched either way."""
     from finbreak.crypto import write_sidecar_json
 
-    if failing == "fchmod" and not hasattr(os, "fchmod"):
-        pytest.skip("fchmod is Unix-only")
     sidecar_path = tmp_path / "vault.kdf.json"
     sidecar_path.write_text('{"old": true}', encoding="utf-8")
     opened: list[int] = []
@@ -960,3 +962,117 @@ def test_FIBR0499_a_failed_sidecar_write_closes_and_removes_its_temp_file(
     leftovers = sorted(p.name for p in tmp_path.glob("*.tmp"))
     assert leftovers == [], f"a failed write left its temp file behind: {leftovers}"
     assert sidecar_path.read_text(encoding="utf-8") == '{"old": true}'
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0544 — each sidecar write gets its own temp file
+# --------------------------------------------------------------------------- #
+def test_FIBR0544_two_writers_at_once_leave_a_readable_sidecar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two copies of finbreak writing the sidecar at once (the single-instance
+    guard fails open) shared one fixed temp file. The shorter write then landed
+    over the longer one's bytes, and the sidecar became the short JSON plus the
+    long one's tail: unreadable, and it is the only copy of the wrapped data
+    key. Each writer here opens its temp file before either writes, and the
+    short one writes after the long one has flushed."""
+    from finbreak.crypto import write_sidecar_json
+
+    sidecar_path = tmp_path / "vault.kdf.json"
+    sidecar_path.write_text('{"old": true}', encoding="utf-8")
+    payloads = {
+        "long": {"writer": "long", "padding": "x" * 4096},
+        "short": {"writer": "short"},
+    }
+    both_open = threading.Barrier(2, timeout=10)
+    long_flushed = threading.Event()
+    real_open, real_fsync = os.open, os.fsync
+
+    def open_together(path: Any, flags: int, *args: Any, **kwargs: Any) -> int:
+        fd = real_open(path, flags, *args, **kwargs)
+        if Path(path).parent == tmp_path:  # a temp file, not fsync_dir's open
+            both_open.wait()
+            if threading.current_thread().name == "short":
+                long_flushed.wait(timeout=10)
+        return fd
+
+    def fsync_then_signal(fd: int) -> None:
+        real_fsync(fd)
+        if threading.current_thread().name == "long":
+            long_flushed.set()
+
+    monkeypatch.setattr(os, "open", open_together)
+    monkeypatch.setattr(os, "fsync", fsync_then_signal)
+    errors: dict[str, BaseException] = {}
+
+    def write(name: str) -> None:
+        try:
+            write_sidecar_json(sidecar_path, payloads[name])
+        except BaseException as exc:  # one writer may lose; the file must not
+            errors[name] = exc
+
+    threads = [threading.Thread(target=write, args=(n,), name=n) for n in payloads]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=20)
+    assert not any(t.is_alive() for t in threads), "a writer hung"
+    assert len(errors) < 2, f"neither write landed: {errors}"
+
+    text = sidecar_path.read_text(encoding="utf-8")
+    try:
+        landed = json.loads(text)
+    except ValueError:
+        landed = None
+    assert landed in payloads.values(), (
+        "two writers at once left a sidecar that is neither write.\n"
+        f"  expected: one of the two payloads whole\n"
+        f"  actual:   {text[:80]!r}... ({len(text)} chars)"
+    )
+    assert sorted(p.name for p in tmp_path.glob("*.tmp")) == []
+
+
+def test_FIBR0544_a_write_removes_the_temp_files_a_crash_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a fresh temp name per write, nothing reuses a crash's leftover, so
+    the next write must remove it: a leftover can hold a wrap under a password
+    the user has since changed."""
+    from finbreak.crypto import write_sidecar_json
+
+    sidecar_path = tmp_path / "vault.kdf.json"
+    sidecar_path.write_text('{"old": true}', encoding="utf-8")
+
+    def crash(*_args: Any) -> None:
+        raise OSError(errno.EIO, "power lost before the rename")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", crash)
+        patch.setattr(Path, "unlink", lambda *_a, **_k: None)  # no cleanup ran
+        with pytest.raises(OSError, match="power lost"):
+            write_sidecar_json(sidecar_path, {"crashed": True})
+    assert list(tmp_path.glob("*.tmp")), "precondition: the crash left a temp file"
+
+    write_sidecar_json(sidecar_path, {"new": True})
+
+    leftovers = sorted(p.name for p in tmp_path.glob("*.tmp"))
+    assert leftovers == [], f"a crash's temp file outlived the next write: {leftovers}"
+    assert json.loads(sidecar_path.read_text(encoding="utf-8")) == {"new": True}
+
+
+def test_FIBR0544_a_write_removes_an_older_builds_fixed_temp_file(
+    tmp_path: Path,
+) -> None:
+    """Builds up to 1.1.0 wrote through one fixed ``<sidecar>.tmp``, and a crash
+    left it there. The random-name sweep must take that name too, or a wrap
+    under an old password outlives every later write."""
+    from finbreak.crypto import write_sidecar_json
+
+    sidecar_path = tmp_path / "vault.kdf.json"
+    sidecar_path.write_text('{"old": true}', encoding="utf-8")
+    legacy = sidecar_path.with_name(sidecar_path.name + ".tmp")
+    legacy.write_text('{"wrapped under": "an old password"}', encoding="utf-8")
+
+    write_sidecar_json(sidecar_path, {"new": True})
+
+    assert not legacy.exists(), "an older build's temp file outlived the write"

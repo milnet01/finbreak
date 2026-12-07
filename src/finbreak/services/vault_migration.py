@@ -34,7 +34,9 @@ from finbreak.crypto import (
     load_and_validate_params,
     new_sidecar,
     read_sidecar_v2,
+    replace_owner_only,
     sidecar_version,
+    temp_files_of,
     write_sidecar_json,
     write_sidecar_v2,
 )
@@ -100,43 +102,16 @@ def _fsync(path: Path) -> None:
 def _copy_owner_only(source: Path, dest: Path) -> None:
     """Copy ``source`` over ``dest``, owner-only from the first byte written.
 
-    ``shutil.copyfile`` creates at the process umask and a ``chmod`` afterwards
-    closes the mode only once the bytes are already there — so the copy of an
-    entire vault sat world-readable for the length of the copy, which on a large
-    vault is the length of the exposure. ``vault.py`` mounts the answer twice
-    (``create`` and ``export_to``): pre-create the target ``0o600`` before
-    anything writes into it (FIBR-0310 P3).
-
-    ``O_EXCL`` and ``O_NOFOLLOW`` close the other half. The old sequence was
-    unlink-then-copy, and a symlink planted at ``dest`` in between was followed,
-    writing the vault wherever it pointed. ``O_EXCL`` refuses a path that exists
-    at all by the time we get there, which includes a symlink;
-    ``O_NOFOLLOW`` says so explicitly and is absent on Windows, where
-    ``getattr`` makes it a no-op — the same idiom ``crypto.write_sidecar_json``
-    uses.
-
-    **The bytes go to ``<dest>.tmp`` and are flushed before one rename puts
-    them over ``dest``**, so an existing ``dest`` survives a copy that fails
-    part-way. That matters on § 13.3's branch-3 retake: a disk-full error can
-    make an intact S0 copy fail its verify, and the same full disk then fails
-    the retake. Deleting first lost the good copy there. ``os.replace`` swaps
-    a link planted at ``dest`` without following it.
+    :func:`~finbreak.crypto.replace_owner_only` does the writing: a fresh
+    ``0o600`` temp file, flushed, then renamed over ``dest``. So no copy of the
+    vault is readable by others while it is written, a planted link is refused
+    rather than followed, and an existing ``dest`` survives a copy that fails
+    part-way. That last matters on § 13.3's branch-3 retake: a disk-full error
+    can make an intact S0 copy fail its verify, and the same full disk then
+    fails the retake.
     """
-    tmp = dest.with_name(dest.name + ".tmp")
-    tmp.unlink(missing_ok=True)
-    fd = os.open(
-        tmp,
-        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
-        0o600,
-    )
-    try:
-        with os.fdopen(fd, "wb") as out, open(source, "rb") as handle:
-            shutil.copyfileobj(handle, out)
-        _fsync(tmp)
-        os.replace(tmp, dest)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
+    with open(source, "rb") as handle:
+        replace_owner_only(dest, lambda out: shutil.copyfileobj(handle, out))
 
 
 def _drop_wal_siblings(db_path: Path) -> None:
@@ -681,6 +656,8 @@ def _finish(sidecar_path: Path, sidecar: VaultSidecar, vault_path: Path) -> None
     _suffixed(vault_path, ROLLBACK_SUFFIX).unlink(missing_ok=True)
     _drop_wal_siblings(_suffixed(vault_path, ROLLBACK_SUFFIX))
     _suffixed(sidecar_path, ROLLBACK_SUFFIX).unlink(missing_ok=True)
+    for temp in _rollback_temp_files(vault_path, sidecar_path):
+        temp.unlink(missing_ok=True)
     # The unlinks are in the vault's directory; the sidecar write below flushes
     # only its own. Flush this one first, or a cleared flag can outlive a lost
     # unlink where the two directories differ (FIBR-0403).
@@ -697,31 +674,33 @@ def migration_artefacts(vault_path: Path, sidecar_path: Path) -> list[Path]:
     auth enumerated it by hand, reaching into this module's private
     ``_WAL_SIBLINGS`` to do so, and backup named none of it.
 
-    Naming a path says nothing about it existing; every caller unlinks with
-    ``missing_ok``.
+    A fixed name says nothing about it existing, so every caller unlinks with
+    ``missing_ok``. The temp files a crash left have random names and are
+    listed as found.
     """
     rollback_db, rollback_sidecar = rollback_copy_paths(vault_path, sidecar_path)
     migrating_db = _suffixed(vault_path, MIGRATING_SUFFIX)
-    paths: list[Path] = []
     migrating_sidecar = _suffixed(sidecar_path, MIGRATING_SUFFIX)
+    paths: list[Path] = []
     for base in (rollback_db, migrating_db):
         paths.append(base)
         paths.extend(_suffixed(base, sfx) for sfx in _WAL_SIBLINGS)
-        if base is rollback_db:
-            # `_copy_owner_only`'s temp files, left by a crash mid-copy.
-            paths.extend(
-                p.with_name(p.name + ".tmp")
-                for p in (base, *(_suffixed(base, sfx) for sfx in _WAL_SIBLINGS))
-            )
         # A rollback journal too: these databases are opened outside WAL. Safe
         # here only because the database it belongs to goes in the same sweep;
         # _WAL_SIBLINGS stays without it, since a live database's -journal is
         # its crash recovery (FIBR-0403).
         paths.append(_suffixed(base, "-journal"))
-    for sidecar in (rollback_sidecar, migrating_sidecar):
-        # write_sidecar_json's temp file, left by a crash mid-write (FIBR-0403).
-        paths.extend((sidecar, sidecar.with_name(sidecar.name + ".tmp")))
+    paths.extend((rollback_sidecar, migrating_sidecar))
+    paths.extend(_rollback_temp_files(vault_path, sidecar_path))
+    paths.extend(temp_files_of(migrating_sidecar))
     return paths
+
+
+def _rollback_temp_files(vault_path: Path, sidecar_path: Path) -> list[Path]:
+    """The temp files a crash mid-copy left beside the rollback pair (S0)."""
+    rollback_db, rollback_sidecar = rollback_copy_paths(vault_path, sidecar_path)
+    copied = (rollback_db, *(_suffixed(rollback_db, s) for s in _WAL_SIBLINGS))
+    return [t for p in (*copied, rollback_sidecar) for t in temp_files_of(p)]
 
 
 def rollback_copy_paths(vault_path: Path, sidecar_path: Path) -> tuple[Path, Path]:

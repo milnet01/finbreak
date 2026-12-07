@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=564 -->
+<!-- ants-roadmap-id-high-water: FIBR=565 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -3418,7 +3418,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: investigate.
   Source: in-session-2026-09-29 (FIBR-0405 gate run).
 
-- 📋 [FIBR-0544] **Give each sidecar write its own temp file, so two writers cannot mix their bytes.**
+- 🚧 [FIBR-0544] **Give each sidecar write its own temp file, so two writers cannot mix their bytes.**
   crypto.write_sidecar_json writes through one fixed `<sidecar>.tmp`
   with O_TRUNC, so two writers (single_instance fails open) can mix
   their bytes into the only copy of the wrapped data key.
@@ -3561,7 +3561,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-04, P1; review-readability lane 3).
 
-- 📋 [FIBR-0549] **Backup: refuse a damaged params.json as not a backup, and tidy the check screen.**
+- 🚧 [FIBR-0549] **Backup: refuse a damaged params.json as not a backup, and tidy the check screen.**
   Review type: Codebase
   - src/finbreak/services/backup.py:777 and crypto.py:111 — a huge
     integer in params.json raises a plain ValueError that
@@ -3875,6 +3875,21 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** Stops a specially made PDF from hanging finbreak or exhausting memory through its font data.
   Kind: security.
   Source: FIBR-0545 review round 2 (2026-12-03), finding F3.
+
+- 📋 [FIBR-0565] **Backup: a KDF record Argon2id cannot allocate must be refused, not raised.**
+  src/finbreak/services/backup.py _open_backup_vault — derive_key on a
+  params.json inside validate_untrusted_params' limits (memory up to the
+  1 GiB ceiling) can still fail to allocate, and argon2 then raises
+  HashingError, which is not a ValueError. restore_backup's except tuple,
+  verify_backup's handlers and main_window's restore and verify slots do
+  not catch it, so it leaves a Qt slot. Map it to BackupError on restore
+  and to a stable reason on verify; red test first (monkeypatch
+  derive_key to raise HashingError).
+  Found by the FIBR-0549/FIBR-0544 review-code run, 2026-12-07 (lane 02),
+  on older code outside that change.
+  **Layman:** Makes checking or restoring a backup that needs more memory than the computer has show a clear message instead of an error.
+  Kind: fix.
+  Source: review-code-2026-12-07 (FIBR-0549/0544 review, lane 02).
 
 ## v1.0.x — patch stream
 

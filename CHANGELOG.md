@@ -33,6 +33,17 @@ signaling per
 
 ### Fixed
 
+- **Checking a backup with damaged security settings says so** (FIBR-0549)
+  A backup whose settings file held an absurdly long number made Verify
+  backup stop with an error. It now says the backup's security settings are
+  unreadable.
+
+- **Two copies of finbreak saving the key file at once can no longer damage it** (FIBR-0544)
+  Each save of the key file, the rollback copy and a saved recovery code now
+  goes through its own temporary file, so two saves at the same moment can no
+  longer mix their bytes. A temporary file left by a crash is removed by the
+  next save, by a finished upgrade and by "Start over".
+
 - **Importing several files behaves when one is declined, stopped or fails** (FIBR-0548, FIBR-0502)
   Skipping a file that needs its columns set, or one stopped by the memory
   limit, no longer makes every later file in the batch hit that limit too.

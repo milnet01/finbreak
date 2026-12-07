@@ -769,11 +769,10 @@ class BackupService:
         except (
             zipfile.BadZipFile,
             OSError,
-            json.JSONDecodeError,
-            UnicodeDecodeError,  # a non-UTF-8 manifest.json (json.loads raises this)
-            # An integer literal past CPython's 4,300-digit conversion limit:
-            # json.loads raises a plain ValueError, not JSONDecodeError, and such
-            # a manifest fits well under MAX_MANIFEST_BYTES.
+            # JSONDecodeError, the UnicodeDecodeError of a non-UTF-8
+            # manifest.json, and the plain ValueError json.loads raises for an
+            # integer literal past CPython's 4,300-digit conversion limit (such
+            # a manifest fits well under MAX_MANIFEST_BYTES).
             ValueError,
             # An entry whose bytes end before its declared size, as when the
             # file shrinks while it is read: ZipExtFile raises EOFError, which
@@ -781,7 +780,7 @@ class BackupService:
             # the next entry as overlapped, a BadZipFile.)
             EOFError,
             # A deeply nested manifest. json.loads raises RecursionError, which
-            # is NOT a ValueError, so JSONDecodeError above does not cover it —
+            # is NOT a ValueError, so ValueError above does not cover it —
             # measured 2026-08-25 on 200k nested brackets. Same class of hostile
             # input as the zip bomb below and the same answer: a refused backup
             # (FIBR-0310 P2).

@@ -32,6 +32,7 @@ from _recovery_helpers import (
 )
 from PySide6.QtWidgets import QMessageBox
 
+from finbreak import crypto
 from finbreak.datetime_format import today as app_today
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import generate_code
@@ -233,7 +234,7 @@ def test_a_failed_write_leaves_the_existing_file_whole(
             raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(
-        recovery_module.os,
+        os,
         "fdopen",
         lambda fd, *a, **k: _FailingHandle(real_fdopen(fd, *a, **k)),
     )
@@ -252,16 +253,18 @@ def test_a_failed_write_leaves_the_existing_file_whole(
 
 
 @pytest.mark.skipif(os.name != "posix", reason="symlinks are a POSIX question here")
-def test_a_planted_part_file_is_never_written_through(
+def test_a_leftover_temp_link_is_removed_never_written_through(
     qtbot: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The temp name is derived from the name the user chose, so it is
-    predictable, and in a shared directory someone can plant a link there
-    first. Writing through it would put the code in their file."""
+    """The code goes through a temp file beside the chosen name, and a crashed
+    save leaves one. Something at such a name, a link included, must be
+    removed by the next save and never written through: that would put the
+    code in someone else's file."""
     target = tmp_path / "code.txt"
     decoy = tmp_path / "someone-elses-file.txt"
     decoy.write_text("not the user's\n", encoding="utf-8")
-    (tmp_path / "code.txt.part").symlink_to(decoy)
+    leftover = tmp_path / "code.txt.0123456789abcdef.tmp"
+    leftover.symlink_to(decoy)
     _save_to(monkeypatch, target)
     warnings = _capture_warnings(monkeypatch)
 
@@ -270,35 +273,29 @@ def test_a_planted_part_file_is_never_written_through(
     qtbot.addWidget(dialog)
     dialog._save()
 
-    assert warnings == [], f"a stale .part must be cleared, not refused: {warnings}"
+    assert warnings == [], f"a leftover must be cleared, not refused: {warnings}"
     assert decoy.read_text(encoding="utf-8") == "not the user's\n"
+    assert not leftover.is_symlink(), "the leftover outlived the save"
     assert target.read_text(encoding="utf-8") == code + "\n"
     assert not target.is_symlink()
     assert target.stat().st_mode & 0o777 == 0o600
 
 
 @pytest.mark.skipif(os.name != "posix", reason="symlinks are a POSIX question here")
-def test_a_link_planted_after_the_stale_part_is_cleared_is_refused(
+def test_a_link_planted_at_the_temp_name_is_refused(
     qtbot: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Clearing a stale .part leaves a window before the create. A link planted
-    in it must make the save fail, never redirect the code into another file.
-    The re-plant is the attacker's move, made deterministic."""
+    """The temp name is random (FIBR-0544); it is pinned here to the name a
+    link was planted at, as someone who guessed it in a shared directory
+    would. The save must fail, never redirect the code into another file."""
     target = tmp_path / "code.txt"
-    part = tmp_path / "code.txt.part"
     decoy = tmp_path / "someone-elses-file.txt"
     decoy.write_text("not the user's\n", encoding="utf-8")
+    (tmp_path / ("code.txt." + "0" * 16 + ".tmp")).symlink_to(decoy)
     _save_to(monkeypatch, target)
     warnings = _capture_warnings(monkeypatch)
+    monkeypatch.setattr(crypto.secrets, "token_hex", lambda _n: "0" * 16)
 
-    real_unlink = Path.unlink
-
-    def unlink_then_plant(self: Path, missing_ok: bool = False) -> None:
-        real_unlink(self, missing_ok=missing_ok)
-        if self == part and not part.is_symlink():
-            part.symlink_to(decoy)
-
-    monkeypatch.setattr(Path, "unlink", unlink_then_plant)
     dialog = RecoveryCodeDialog("ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345")
     qtbot.addWidget(dialog)
     dialog._save()

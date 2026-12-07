@@ -82,8 +82,9 @@ class BackupVerifyDialog(QDialog):
         layout.addWidget(self._result)
         layout.addWidget(buttons)
 
-        self._source_field.textChanged.connect(self._sync_ok)
-        self._backup_password.textChanged.connect(self._sync_ok)
+        for field in (self._source_field, self._backup_password):
+            field.textChanged.connect(self._clear_verdict)
+            field.textChanged.connect(self._sync_ok)
         self._sync_ok()
 
     def source_path(self) -> Path | None:
@@ -168,10 +169,13 @@ class BackupVerifyDialog(QDialog):
             self._source_field.setText(path)
 
     @Slot()
-    def _sync_ok(self) -> None:
+    def _clear_verdict(self) -> None:
         # A verdict belongs to the file and password it was given. Once either
         # changes it would sit beside a file nobody checked, so it is cleared.
         self._result.clear()
+
+    @Slot()
+    def _sync_ok(self) -> None:
         self._ok.setEnabled(self._is_valid())
 
     @Slot()

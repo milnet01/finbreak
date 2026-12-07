@@ -23,6 +23,7 @@ from sqlcipher3.dbapi2 import DatabaseError
 
 import finbreak
 from conftest import _PW
+from finbreak import crypto
 from finbreak.crypto import (
     ARGON2_MEMORY_KIB,
     ARGON2_PARALLELISM,
@@ -936,16 +937,19 @@ def test_INV7_data_dir_is_owner_only(tmp_path, monkeypatch):
 )
 def test_INV7_sidecar_write_refuses_to_follow_symlink(paths, tmp_path):
     """The sidecar's temp-file write refuses to follow a pre-planted symlink at
-    its .tmp path, rather than truncating/writing through it. (indie-review
-    M-crypto3)"""
+    its temp path, rather than truncating/writing through it. (indie-review
+    M-crypto3) The temp name is random (FIBR-0544), so it is pinned here to
+    the name the symlink sits at: the case an attacker who guessed it makes."""
     vault_path, sidecar_path = paths
     target = tmp_path / "evil-target"
-    tmp_link = sidecar_path.with_name(sidecar_path.name + ".tmp")
+    tmp_link = sidecar_path.with_name(sidecar_path.name + "." + "0" * 16 + ".tmp")
     os.symlink(target, tmp_link)
 
     vault = Vault(vault_path, sidecar_path)
-    with pytest.raises(OSError):
-        vault._write_sidecar(_params(bytes(SALT_LEN)))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(crypto.secrets, "token_hex", lambda _n: "0" * 16)
+        with pytest.raises(OSError):
+            vault._write_sidecar(_params(bytes(SALT_LEN)))
     assert not target.exists(), "the write must not follow the symlink to its target"
 
 
