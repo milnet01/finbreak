@@ -1836,7 +1836,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 🚧 [FIBR-0502] **Import wizard and batch: stop, error and statement-switch paths.**
+- ✅ [FIBR-0502] **Import wizard and batch: stop, error and statement-switch paths.**
   Review type: Codebase
   - src/finbreak/ui/import_wizard.py:2143 — _run_next's catch-all
     marks an already-committed record failed when
@@ -1864,6 +1864,8 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     already-imported box only when isVisible(), so a hidden live box
     keeps the callback holding the file's bytes past a lock — disconnect
     whenever the box is valid.
+  Shipped 2026-12-07 in 981ebf8 (session 4 of the fix plan). Each defect
+  reproduced red first; gate green (3082 passed).
   **Layman:** Fixes how importing several files behaves when one file fails or is stopped, so the summary is always right.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -3527,7 +3529,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: full-review-2026-12-03 (review-code lane-03, lane-04; review-readability lane 1; review-tests T8).
 
-- 🚧 [FIBR-0548] **Batch import: fix the held-text cap and the named-pipe freeze in scan.**
+- ✅ [FIBR-0548] **Batch import: fix the held-text cap and the named-pipe freeze in scan.**
   Review type: Codebase
   - src/finbreak/services/batch_import.py:700-712 answer — a record
     leaving needs_mapping by decline or cap refusal keeps source_text,
@@ -3547,6 +3549,8 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
   (lane-04, P1); message2.md part 3; review-readability/message-1.md
   (lane 3).
+  Shipped 2026-12-07 in 981ebf8 (session 4 of the fix plan). Each defect
+  reproduced red first; gate green (3082 passed).
   **Layman:** Stops one large batch file from blocking every later file, and stops a special file from freezing the window.
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-04, P1; review-readability lane 3).
