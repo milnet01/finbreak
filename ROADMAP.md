@@ -3971,7 +3971,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: in-session-2026-12-22 (full gate run).
 
-- 🚧 [FIBR-0570] **Backup: a restore that fails half-way must offer the original vault back, not first-run setup.**
+- ✅ [FIBR-0570] **Backup: a restore that fails half-way must offer the original vault back, not first-run setup.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _route_pre_login — when _install fails
     after moving the live pair aside, Cancel opens first-run setup while
@@ -3981,6 +3981,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     before routing, and handle InterruptedRestoreError.
   - src/finbreak/services/backup.py restore_backup — the same failure is
     reported as nothing changed on disk; its docstring says so too.
+  Resolved (2026-12-22, a716b46): an install that fails part-way undoes
+  itself before restore_backup raises. Where the undo fails too, the
+  window names the safety copy and closes. Older faults in the start-up
+  recovery are FIBR-0575.
   **Layman:** If a restore breaks off part-way, finbreak puts your old vault back at once instead of offering to create a new one.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
@@ -3996,7 +4000,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
 
-- 🚧 [FIBR-0572] **Backup and restore: small message bugs around the wait cursor and status bar.**
+- ✅ [FIBR-0572] **Backup and restore: small message bugs around the wait cursor and status bar.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _on_restore_requested and
     _on_backup_export_requested — failure messages open inside the except
@@ -4004,6 +4008,9 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   - src/finbreak/ui/main_window.py _on_restore_requested — "Backup
     restored" is replaced at once by _enter_unlocked's "Unlocked".
   Both found by reading; reproduce first.
+  Resolved (2026-12-22, a716b46): failure messages open after the wait
+  cursor is gone, the PDF export's too; "Backup restored" stays in the
+  status bar.
   **Layman:** Backup messages appear with the normal mouse pointer, and the note that a restore worked stays visible.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
@@ -4023,7 +4030,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: screenshot-refresh-2026-12-22.
 
-- 🚧 [FIBR-0574] **Updater: an update found while the window is closing opens a prompt and keeps finbreak running.**
+- ✅ [FIBR-0574] **Updater: an update found while the window is closing opens a prompt and keeps finbreak running.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _drain_update_workers — waits for a
     running check but does not silence its result. With the vault unlocked,
@@ -4034,6 +4041,8 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     vault, exits at once.
   - Likely fix: set a closing flag in the drain, and return early from
     the update slots while it is set.
+  Resolved (2026-12-22, a716b46): once the window is closing, no update
+  result opens a prompt, and a finished download is deleted, not installed.
   **Layman:** Closing finbreak while it checks for updates always closes it, instead of leaving an update question behind.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0567 review).
