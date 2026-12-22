@@ -34,6 +34,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from argon2.exceptions import HashingError
 from sqlcipher3.dbapi2 import DatabaseError
 
 import finbreak
@@ -50,6 +51,7 @@ from finbreak.crypto import (
 from finbreak.errors import (
     BackupDestinationError,
     BackupError,
+    BackupMemoryError,
     BackupStorageError,
     KdfPolicyError,
     SchemaVersionError,
@@ -401,6 +403,12 @@ class BackupService:
             self._prune_superseded_old_copies(made)  # INV-17
             self._prune_migration_artefacts()  # FIBR-0337 M5
             log.info("backup restored")
+        except HashingError as exc:
+            # The params passed every check, so what argon2 lacked is memory (the
+            # accepted ceiling is 1 GiB) or, rarely, a thread for a record with
+            # more than one lane. Not a ValueError, so it escaped the window's
+            # slot (FIBR-0565).
+            raise BackupMemoryError(str(exc)) from exc
         except (
             KdfPolicyError,
             SchemaVersionError,
@@ -498,6 +506,10 @@ class BackupService:
             return VerifyResult(False, None, None, "wrong_password")
         except KdfPolicyError:
             return VerifyResult(False, None, None, "bad_kdf_params")
+        except HashingError:
+            # Too little memory for the backup's own (accepted) KDF cost, which
+            # says nothing about the file or the password (FIBR-0565).
+            return VerifyResult(False, None, None, "no_memory")
         except SchemaVersionError:
             return VerifyResult(False, None, None, "too_new")
         except BackupError:
@@ -530,7 +542,8 @@ class BackupService:
         and **wipes both in its own finally on every path** (INV-7). Failures
         propagate **raw** — ``_read_fbk`` / ``_guard_manifest`` raise
         ``BackupError``; ``load_and_validate_params`` raises ``KdfPolicyError``;
-        ``open`` raises ``DatabaseError`` / ``SchemaVersionError`` — so each caller
+        ``derive_key`` raises argon2's ``HashingError``; ``open`` raises
+        ``DatabaseError`` / ``SchemaVersionError`` — so each caller
         can map a class to its own outcome (the ``BackupError`` normalisation stays
         in ``restore_backup``, D1)."""
         manifest, params_bytes, db_bytes = self._read_fbk(src)  # INV-12

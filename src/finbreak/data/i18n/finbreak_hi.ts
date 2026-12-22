@@ -374,6 +374,10 @@ Remove the partial data files to start over.</source>
         <translation>यह फ़ाइल मान्य finbreak बैकअप नहीं है (हो सकता है यह ग़लत फ़ाइल हो या ख़राब हो)।</translation>
     </message>
     <message>
+        <source>Checking this backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>इस बैकअप को जाँचने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
         <translation>बैकअप जाँचने के लिए एक अस्थायी फ़ाइल नहीं लिखी जा सकी। डिस्क में कुछ जगह ख़ाली करें और दोबारा कोशिश करें।</translation>
     </message>
@@ -1612,6 +1616,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>There isn&apos;t enough free disk space to restore that backup. Free up some space, then try again.</source>
         <translation>उस बैकअप को रीस्टोर करने के लिए डिस्क में पर्याप्त ख़ाली जगह नहीं है। कुछ जगह ख़ाली करें, फिर दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
+        <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>उस बैकअप को रीस्टोर करने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

@@ -374,6 +374,10 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
         <translation>Ce fichier n&apos;est pas une sauvegarde finbreak valide (ce n&apos;est peut-être pas le bon fichier, ou il est endommagé).</translation>
     </message>
     <message>
+        <source>Checking this backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>La vérification de cette sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
         <translation>Impossible d&apos;écrire un fichier temporaire pour vérifier la sauvegarde. Libérez de l&apos;espace disque et réessayez.</translation>
     </message>
@@ -1612,6 +1616,10 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
     <message>
         <source>There isn&apos;t enough free disk space to restore that backup. Free up some space, then try again.</source>
         <translation>Il n&apos;y a pas assez d&apos;espace disque libre pour restaurer cette sauvegarde. Libérez de l&apos;espace, puis réessayez.</translation>
+    </message>
+    <message>
+        <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>La restauration de cette sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

@@ -147,6 +147,10 @@ class BackupVerifyDialog(QDialog):
                 "That file isn't a valid finbreak backup (it may be the wrong file "
                 "or damaged)."
             ),
+            "no_memory": self.tr(
+                "Checking this backup needs more memory than this computer has "
+                "free. Close some other programs, then try again."
+            ),
             "io_error": self.tr(
                 "Couldn't write a temporary file to check the backup. Free up some "
                 "disk space and try again."

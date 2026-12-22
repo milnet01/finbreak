@@ -80,6 +80,7 @@ from finbreak.datetime_format import today as app_today
 from finbreak.errors import (
     BackupDestinationError,
     BackupError,
+    BackupMemoryError,
     BackupStorageError,
     InterruptedRestoreError,
     UpdateDownloadError,
@@ -1756,6 +1757,16 @@ class MainWindow(QMainWindow):
                 self.tr(
                     "There isn't enough free disk space to restore that backup. "
                     "Free up some space, then try again."
+                ),
+            )
+            return  # on-disk vault unchanged; dialog stays open to retry
+        except BackupMemoryError:
+            QMessageBox.warning(
+                self,
+                self.tr("Restore failed"),
+                self.tr(
+                    "Restoring that backup needs more memory than this computer "
+                    "has free. Close some other programs, then try again."
                 ),
             )
             return  # on-disk vault unchanged; dialog stays open to retry

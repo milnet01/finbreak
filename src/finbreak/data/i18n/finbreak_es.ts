@@ -374,6 +374,10 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
         <translation>Ese archivo no es una copia de seguridad válida de finbreak (puede que sea el archivo equivocado o que esté dañado).</translation>
     </message>
     <message>
+        <source>Checking this backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>Comprobar esta copia de seguridad necesita más memoria de la que este equipo tiene libre. Cierra otros programas y vuelve a intentarlo.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
         <translation>No se pudo escribir un archivo temporal para comprobar la copia de seguridad. Libera espacio en disco y vuelve a intentarlo.</translation>
     </message>
@@ -1612,6 +1616,10 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
     <message>
         <source>There isn&apos;t enough free disk space to restore that backup. Free up some space, then try again.</source>
         <translation>No hay suficiente espacio libre en disco para restaurar esa copia de seguridad. Libera espacio y vuelve a intentarlo.</translation>
+    </message>
+    <message>
+        <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>Restaurar esa copia de seguridad necesita más memoria de la que este equipo tiene libre. Cierra otros programas y vuelve a intentarlo.</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

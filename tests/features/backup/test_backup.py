@@ -2472,3 +2472,69 @@ def test_FIBR0549_a_huge_integer_in_params_is_refused_not_raised(tmp_path):
     assert res == VerifyResult(False, None, None, "bad_kdf_params"), (
         f"verify must answer, not raise, for a damaged params.json.\n  actual: {res!r}"
     )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0565 — a KDF record Argon2id cannot allocate
+# --------------------------------------------------------------------------- #
+def _argon2_out_of_memory(monkeypatch, *, on_call: int) -> None:
+    """Make the ``on_call``-th derivation fail as argon2 does when it cannot
+    allocate; the earlier ones run for real."""
+    from argon2.exceptions import HashingError
+
+    from finbreak.services import backup
+
+    calls = 0
+
+    def fake(password, salt, params):
+        nonlocal calls
+        calls += 1
+        if calls == on_call:
+            raise HashingError("Memory allocation error")
+        return derive_key(password, salt, params)
+
+    monkeypatch.setattr(backup, "derive_key", fake)
+
+
+@pytest.mark.parametrize(
+    "on_call", [1, 2], ids=["the backup's key", "the new master's key"]
+)
+def test_FIBR0565_restore_refuses_a_kdf_it_cannot_allocate(
+    tmp_path, monkeypatch, on_call
+):
+    """A params.json may record up to 1 GiB and pass every check, and argon2
+    then raises HashingError on a machine without that much free. It is not a
+    ValueError, so it left restore unnormalised and escaped the window's slot."""
+    from finbreak import errors
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    _argon2_out_of_memory(monkeypatch, on_call=on_call)
+    raised: BaseException | None = None
+    try:
+        BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
+    except Exception as exc:
+        raised = exc
+    assert isinstance(raised, BackupError), (
+        "restore must refuse, not let argon2's error out.\n"
+        f"  expected: BackupError\n  actual:   {raised!r}"
+    )
+    assert type(raised) is errors.BackupMemoryError, (
+        f"the window cannot name memory from a {type(raised).__name__}"
+    )
+    _assert_unchanged(d, vb, sb)
+
+
+def test_FIBR0565_verify_answers_when_the_kdf_cannot_be_allocated(
+    tmp_path, monkeypatch
+):
+    fbk, _snap = _export_from_seed(tmp_path)
+    service = _verify_service(tmp_path)
+    _argon2_out_of_memory(monkeypatch, on_call=1)
+    try:
+        res = service.verify_backup(fbk, _BACKUP_PW)
+    except Exception as exc:
+        res = exc  # type: ignore[assignment]
+    assert res == VerifyResult(False, None, None, "no_memory"), (
+        f"verify must answer, not raise, when memory runs short.\n  actual: {res!r}"
+    )

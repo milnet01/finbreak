@@ -33,6 +33,11 @@ signaling per
 
 ### Fixed
 
+- **A backup whose password check needs more memory than is free says so** (FIBR-0565)
+  Checking or restoring such a backup stopped with an error. finbreak now
+  says memory is short and asks you to close other programs, and nothing on
+  disk is changed.
+
 - **Checking a backup with damaged security settings says so** (FIBR-0549)
   A backup whose settings file held an absurdly long number made Verify
   backup stop with an error. It now says the backup's security settings are

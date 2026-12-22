@@ -155,7 +155,7 @@ def validate_params(params: KdfParams) -> None:
     ``memory_kib`` stays at-or-above the unchanged floor).
     ``time_cost`` and ``parallelism`` are floored at 1, Argon2id's own minimum,
     so a recorded 0 is refused here instead of escaping ``derive_key`` as a
-    ``HashingError`` no caller catches (FIBR-0341). The same holds for a record
+    ``HashingError`` (FIBR-0341). The same holds for a record
     past what Argon2id's API accepts: a field over 32 bits, too many lanes, or
     under 8 KiB of memory per lane. Those are the algorithm's limits, not a
     cost policy, and a record inside them may still be too costly to run. No
@@ -193,8 +193,9 @@ def validate_params(params: KdfParams) -> None:
     # raises HashingError or OverflowError, so such a damaged record reads as
     # damaged. A record inside them can still be more than this machine can
     # run: a failed allocation still raises HashingError from derive_key (the
-    # unlock screen reports it as short of memory), and a huge time_cost just
-    # runs long. Only validate_untrusted_params bounds those (INV-2).
+    # unlock, restore and verify screens report it as short of memory), and a
+    # huge time_cost just runs long. Only validate_untrusted_params bounds those
+    # (INV-2).
     for name in ("memory_kib", "time_cost"):
         value = getattr(params, name)
         if value > _ARGON2_UINT32_MAX:
@@ -227,8 +228,8 @@ def validate_untrusted_params(params: KdfParams) -> None:
     Two vectors, and neither needs the other: `memory_kib` forces an arbitrarily
     large allocation, and `time_cost` an arbitrarily long derivation needing no
     memory at all. Below Argon2id's own minimum of 1, `argon2-cffi` raises
-    `HashingError`, which is in no caller's except tuple — so the low side is
-    refused here too, as `KdfPolicyError`, which is.
+    `HashingError`, which restore and verify report as short of memory — so the
+    low side is refused here too, as `KdfPolicyError`.
 
     Call this IN ADDITION to `validate_params`, at the trust boundary only.
     """

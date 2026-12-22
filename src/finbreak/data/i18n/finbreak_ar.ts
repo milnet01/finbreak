@@ -378,6 +378,10 @@ Remove the partial data files to start over.</source>
         <translation>هذا الملف ليس نسخة احتياطية صالحة من finbreak (قد يكون الملف الخطأ أو قد يكون تالفًا).</translation>
     </message>
     <message>
+        <source>Checking this backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>يتطلب فحص هذه النسخة الاحتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
         <translation>تعذّرت كتابة ملف مؤقت للتحقق من النسخة الاحتياطية. حرّر بعض المساحة على القرص وحاول مجددًا.</translation>
     </message>
@@ -1632,6 +1636,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>There isn&apos;t enough free disk space to restore that backup. Free up some space, then try again.</source>
         <translation>لا توجد مساحة فارغة كافية على القرص لاستعادة تلك النسخة الاحتياطية. حرّر بعض المساحة، ثم حاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>تتطلب استعادة تلك النسخة الاحتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

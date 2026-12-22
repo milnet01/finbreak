@@ -246,6 +246,54 @@ def test_FIBR0436_a_full_disk_restore_names_the_disk(qtbot, tmp_path, monkeypatc
     assert "password" not in shown[0], "it must not send the user to the password"
 
 
+def test_FIBR0565_a_restore_short_of_memory_names_the_memory(
+    qtbot, tmp_path, monkeypatch
+):
+    """The file and the password are both right, so "check the file and the
+    backup password" would send the user the wrong way."""
+    from argon2.exceptions import HashingError
+
+    from finbreak.services import backup
+    from finbreak.ui import main_window
+    from finbreak.ui.main_window import MainWindow
+
+    fbk = _make_fbk(tmp_path)
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    window = MainWindow(AuthService(dest / "vault.db", dest / "vault.kdf.json"))
+    qtbot.addWidget(window)
+    window._open_restore()
+    restore = window._dialog
+    assert isinstance(restore, BackupRestoreDialog)
+    restore._source_field.setText(str(fbk))
+    restore._backup_password.setText(_BACKUP_PW)
+    restore._new_master.setText(_M2)
+    restore._confirm_master.setText(_M2)
+
+    def _no_memory(*a, **k):
+        raise HashingError("Memory allocation error")
+
+    shown: list[str] = []
+    monkeypatch.setattr(backup, "derive_key", _no_memory)
+    monkeypatch.setattr(
+        main_window.QMessageBox, "warning", lambda _p, _t, text: shown.append(text)
+    )
+    window._on_restore_requested()
+
+    assert len(shown) == 1 and "memory" in shown[0], shown
+    assert "password" not in shown[0], "it must not send the user to the password"
+    assert window._dialog is restore, "the dialog stays open to retry"
+
+
+def test_FIBR0565_the_verify_dialog_names_the_memory(qtbot):
+    from finbreak.ui.backup_verify import BackupVerifyDialog
+
+    dialog = BackupVerifyDialog()
+    qtbot.addWidget(dialog)
+    dialog.show_result(VerifyResult(False, None, None, "no_memory"))
+    assert "memory" in dialog._result.text(), dialog._result.text()
+
+
 def test_FIBR0394_restore_clears_the_replaced_vaults_hint_and_lockout(qtbot, tmp_path):
     """A restore always sets a NEW master password (INV-3), so the window.ini
     hint and unlock-throttle count belong to a password that no longer opens the

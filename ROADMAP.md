@@ -3876,7 +3876,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: FIBR-0545 review round 2 (2026-12-03), finding F3.
 
-- 📋 [FIBR-0565] **Backup: a KDF record Argon2id cannot allocate must be refused, not raised.**
+- 🚧 [FIBR-0565] **Backup: a KDF record Argon2id cannot allocate must be refused, not raised.**
   src/finbreak/services/backup.py _open_backup_vault — derive_key on a
   params.json inside validate_untrusted_params' limits (memory up to the
   1 GiB ceiling) can still fail to allocate, and argon2 then raises

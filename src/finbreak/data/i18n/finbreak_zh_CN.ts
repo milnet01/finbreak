@@ -373,6 +373,10 @@ Remove the partial data files to start over.</source>
         <translation>该文件不是有效的 finbreak 备份（可能选错了文件，或文件已损坏）。</translation>
     </message>
     <message>
+        <source>Checking this backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>检查此备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
         <translation>无法写入用于检查备份的临时文件。请释放一些磁盘空间后重试。</translation>
     </message>
@@ -1607,6 +1611,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>There isn&apos;t enough free disk space to restore that backup. Free up some space, then try again.</source>
         <translation>磁盘可用空间不足，无法恢复该备份。请释放一些空间后重试。</translation>
+    </message>
+    <message>
+        <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>恢复该备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
