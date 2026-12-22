@@ -4047,7 +4047,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0567 review).
 
-- 🚧 [FIBR-0575] **Backup: the start-up recovery of a broken-off restore can lose the original vault when it fails too.**
+- ✅ [FIBR-0575] **Backup: the start-up recovery of a broken-off restore can lose the original vault when it fails too.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _reconcile_interrupted_restore — moves
     the database back before its sidecar. If the sidecar then sticks, the
@@ -4069,11 +4069,15 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   - src/finbreak/services/backup.py restore_backup — an I/O or permission
     error while installing tells the user to check the file and password.
   Reproduce each before changing code. Do this before FIBR-0571.
+  Shipped in fab25c0 and 6a9de1c. Start-up recovery renames and never
+  deletes, repairs the state finbreak 1.1.0 could leave, and finishes a
+  crashed first restore. Older problems the review found are FIBR-0577 to
+  FIBR-0580.
   **Layman:** If putting your old vault back fails twice in a row, finbreak still keeps every file it needs to try again.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0570 review).
 
-- 🚧 [FIBR-0576] **Backup: warn before a second restore deletes the original vault's safety copy.**
+- ✅ [FIBR-0576] **Backup: warn before a second restore deletes the original vault's safety copy.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _on_restore_requested — a successful
     restore removes every older .old set
@@ -4083,6 +4087,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     Decided by the user 2026-12-22.
   - Update FIBR-0014 INV-5 and tests/features/backup/spec.md INV-17.
   Do it with FIBR-0575, after it.
+  Shipped in 809bf3c and 6a9de1c.
   **Layman:** If restoring again would delete the last copy of your original vault, finbreak asks you first.
   Kind: fix.
   Source: user decision 2026-12-22 (open question from the FIBR-0566 review).
