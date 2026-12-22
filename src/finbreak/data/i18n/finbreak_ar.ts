@@ -1642,6 +1642,24 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>لا توجد مساحة فارغة كافية على القرص لاستعادة تلك النسخة الاحتياطية. حرّر بعض المساحة، ثم حاول مجددًا.</translation>
     </message>
     <message>
+        <source>Delete the older safety copy?</source>
+        <translation>هل تريد حذف نسخة الأمان الأقدم؟</translation>
+    </message>
+    <message>
+        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>تحتفظ كل عملية استعادة بنسخة أمان من الخزنة التي تستبدلها. لا يزال لدى finbreak نسخة من استعادة سابقة، والاستعادة مرة أخرى تحذفها. قد تكون هذه هي النسخة الوحيدة من تلك البيانات.
+
+للاحتفاظ بها، اضغط على «إلغاء» وانسخ هذا المجلد إلى مكان آمن أولًا:
+{folder}
+
+هل تريد الاستعادة على أي حال وحذف نسخة الأمان الأقدم؟</translation>
+    </message>
+    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>تتطلب استعادة تلك النسخة الاحتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
     </message>

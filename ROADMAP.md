@@ -4073,7 +4073,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0570 review).
 
-- 📋 [FIBR-0576] **Backup: warn before a second restore deletes the original vault's safety copy.**
+- 🚧 [FIBR-0576] **Backup: warn before a second restore deletes the original vault's safety copy.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _on_restore_requested — a successful
     restore removes every older .old set

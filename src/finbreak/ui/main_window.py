@@ -1778,14 +1778,31 @@ class MainWindow(QMainWindow):
         source = dialog.source_path()
         if source is None:
             return
+        backups = BackupService(self._service.vault, self._service)
+        if backups.restore_would_delete_an_old_copy():
+            # It may hold the only copy of the user's original data (FIBR-0576).
+            choice = QMessageBox.warning(
+                self,
+                self.tr("Delete the older safety copy?"),
+                self.tr(
+                    "Each restore keeps a safety copy of the vault it replaces. "
+                    "finbreak still has one from an earlier restore, and restoring "
+                    "again deletes it. It may be the only copy of that data.\n\n"
+                    "To keep it, press Cancel and copy this folder somewhere safe "
+                    "first:\n{folder}\n\n"
+                    "Restore anyway, and delete the older safety copy?"
+                ).format(folder=self._service.vault.vault_path.parent),
+                QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Yes,
+                QMessageBox.StandardButton.Cancel,  # default = the safe choice
+            )
+            if choice != QMessageBox.StandardButton.Yes:
+                return  # nothing changed on disk; the dialog stays open
         new_master = dialog.new_master_password()
         stranded: VaultStateError | None = None
         failure = ""  # shown once the wait cursor is gone (FIBR-0572)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            BackupService(self._service.vault, self._service).restore_backup(
-                source, dialog.backup_password(), new_master
-            )
+            backups.restore_backup(source, dialog.backup_password(), new_master)
         except VaultStateError as exc:  # broke off, and could not be undone
             stranded = exc
         except BackupStorageError:

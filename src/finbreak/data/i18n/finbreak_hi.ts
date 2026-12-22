@@ -1622,6 +1622,24 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>उस बैकअप को रीस्टोर करने के लिए डिस्क में पर्याप्त ख़ाली जगह नहीं है। कुछ जगह ख़ाली करें, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
+        <source>Delete the older safety copy?</source>
+        <translation>पुरानी सुरक्षा कॉपी हटाएँ?</translation>
+    </message>
+    <message>
+        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>हर रीस्टोर उस वॉल्ट की एक सुरक्षा कॉपी रखता है जिसे वह बदलता है। finbreak के पास पिछले रीस्टोर की एक कॉपी अब भी है, और दोबारा रीस्टोर करने पर वह हट जाएगी। हो सकता है कि उस डेटा की यही एकमात्र कॉपी हो।
+
+उसे रखने के लिए, रद्द करें दबाएँ और पहले इस फ़ोल्डर को किसी सुरक्षित जगह कॉपी करें:
+{folder}
+
+फिर भी रीस्टोर करें और पुरानी सुरक्षा कॉपी हटाएँ?</translation>
+    </message>
+    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>उस बैकअप को रीस्टोर करने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
     </message>

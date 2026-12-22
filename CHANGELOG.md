@@ -31,6 +31,14 @@ signaling per
   currency to forecast. A currency can be changed only while its account is
   still empty, and a statement moves only to an account in its own currency.
 
+### Changed
+
+- **finbreak asks before a restore deletes an older vault** (FIBR-0576)
+  Each restore keeps a safety copy of the vault it replaces, and the next
+  restore deletes the copy before it. That older copy can be your original
+  vault. finbreak now asks first and names the folder to copy if you want to
+  keep it.
+
 ### Fixed
 
 - **Your old vault survives a restore that goes wrong more than once** (FIBR-0575)

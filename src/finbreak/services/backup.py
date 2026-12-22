@@ -634,6 +634,26 @@ class BackupService:
         except Exception:
             log.exception("could not prune migration artefacts")
 
+    def _whole_old_copies(self, sets: dict[str, list[Path]]) -> list[str]:
+        """The stamps of the ``*.old`` sets with a sidecar, oldest first."""
+        sidecar = self._vault.sidecar_path.name
+        return sorted(
+            stamp
+            for stamp, paths in sets.items()
+            if any(path.name == f"{sidecar}.{stamp}.old" for path in paths)
+        )
+
+    def restore_would_delete_an_old_copy(self) -> bool:
+        """Whether a restore now would delete a vault an earlier restore set aside,
+        so the window can ask first (FIBR-0576). ``_prune_superseded_old_copies``
+        decides which: a whole live vault becomes the set that is kept, and without
+        one the newest whole set stays."""
+        whole = self._whole_old_copies(
+            old_copy_sets(self._vault.vault_path, self._vault.sidecar_path)
+        )
+        live = self._vault.vault_path.exists() and self._vault.sidecar_path.exists()
+        return len(whole) > (0 if live else 1)
+
     def _prune_superseded_old_copies(self, made: str | None) -> None:
         """Keep the ``*.old`` set this restore made and drop the rest (INV-17).
 
@@ -660,13 +680,8 @@ class BackupService:
         tidy must not turn that into a reported failure. The caller normalises
         ``OSError`` to ``BackupError``, which would do exactly that.
         """
-        sidecar = self._vault.sidecar_path.name
         sets = old_copy_sets(self._vault.vault_path, self._vault.sidecar_path)
-        whole = sorted(
-            stamp
-            for stamp, paths in sets.items()
-            if any(path.name == f"{sidecar}.{stamp}.old" for path in paths)
-        )
+        whole = self._whole_old_copies(sets)
         keep = {made} if made in whole else {made, *whole[-1:]}
         for stamp in set(sets) - keep:
             for path in sets[stamp]:

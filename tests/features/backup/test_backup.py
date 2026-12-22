@@ -911,6 +911,31 @@ def test_row24_a_clock_set_back_does_not_prune_the_set_just_made(tmp_path):
     assert kept_db.read_bytes() == vault_bytes, "and it is the vault it replaced"
 
 
+@pytest.mark.parametrize("live", ["whole", "database only", "none"])
+@pytest.mark.parametrize("older", [0, 1, 2])
+def test_FIBR0576_the_question_matches_what_the_restore_deletes(tmp_path, live, older):
+    """Asked exactly when a whole older set goes: silence would lose a vault, and
+    a false alarm teaches the user to click through."""
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, vault_bytes, sidecar_bytes = _dest_with_vault(tmp_path)
+    for year in range(older):
+        stamp = f"200{year}0101T000000000000"
+        (d / f"vault.db.{stamp}.old").write_bytes(vault_bytes)
+        (d / f"vault.kdf.json.{stamp}.old").write_bytes(sidecar_bytes)
+    if live != "whole":
+        (d / "vault.kdf.json").unlink()
+    if live == "none":
+        (d / "vault.db").unlink()
+    before = set(d.glob("vault.kdf.json.*.old"))
+    service = BackupService(auth.vault, auth)
+
+    asks = service.restore_would_delete_an_old_copy()
+    service.restore_backup(fbk, _BACKUP_PW, _M2)
+
+    deleted = before - set(d.glob("vault.kdf.json.*.old"))
+    assert asks == bool(deleted), deleted
+
+
 def test_row24_a_retry_after_a_partial_install_keeps_the_original(tmp_path):
     """A first restore moved the original pair aside and then failed installing
     the sidecar, leaving the restored database alone. The retry moved that

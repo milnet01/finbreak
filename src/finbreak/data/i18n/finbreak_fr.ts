@@ -1622,6 +1622,24 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Il n&apos;y a pas assez d&apos;espace disque libre pour restaurer cette sauvegarde. Libérez de l&apos;espace, puis réessayez.</translation>
     </message>
     <message>
+        <source>Delete the older safety copy?</source>
+        <translation>Supprimer l&apos;ancienne copie de sécurité&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>Chaque restauration conserve une copie de sécurité du coffre-fort qu&apos;elle remplace. finbreak en a encore une d&apos;une restauration précédente, et une nouvelle restauration la supprime. C&apos;est peut-être la seule copie de ces données.
+
+Pour la conserver, appuyez sur Annuler et copiez d&apos;abord ce dossier en lieu sûr&#xa0;:
+{folder}
+
+Restaurer quand même et supprimer l&apos;ancienne copie de sécurité&#xa0;?</translation>
+    </message>
+    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>La restauration de cette sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
     </message>

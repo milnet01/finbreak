@@ -1622,6 +1622,24 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>No hay suficiente espacio libre en disco para restaurar esa copia de seguridad. Libera espacio y vuelve a intentarlo.</translation>
     </message>
     <message>
+        <source>Delete the older safety copy?</source>
+        <translation>¿Borrar la copia de protección anterior?</translation>
+    </message>
+    <message>
+        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>Cada restauración guarda una copia de protección de la bóveda que reemplaza. finbreak todavía tiene una de una restauración anterior, y restaurar otra vez la borra. Puede ser la única copia de esos datos.
+
+Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
+{folder}
+
+¿Restaurar de todos modos y borrar la copia de protección anterior?</translation>
+    </message>
+    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>Restaurar esa copia de seguridad necesita más memoria de la que este equipo tiene libre. Cierra otros programas y vuelve a intentarlo.</translation>
     </message>

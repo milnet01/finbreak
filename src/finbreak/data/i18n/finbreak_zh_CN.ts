@@ -1617,6 +1617,24 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>磁盘可用空间不足，无法恢复该备份。请释放一些空间后重试。</translation>
     </message>
     <message>
+        <source>Delete the older safety copy?</source>
+        <translation>要删除较早的安全副本吗？</translation>
+    </message>
+    <message>
+        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>每次恢复都会为被替换的保险库保留一份安全副本。finbreak 仍保存着上一次恢复时留下的副本，再次恢复会将其删除。它可能是那些数据的唯一副本。
+
+如需保留，请按“取消”，并先将此文件夹复制到安全的位置：
+{folder}
+
+仍要恢复并删除较早的安全副本吗？</translation>
+    </message>
+    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>恢复该备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
     </message>

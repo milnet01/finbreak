@@ -705,6 +705,11 @@ def test_FIBR0575_recovery_picks_the_vault_the_broken_restore_replaced(
             b"older " + name.encode()
         )
     monkeypatch.setattr(main_window.QMessageBox, "critical", lambda *a: None)
+    monkeypatch.setattr(  # yes, the older copy may go (FIBR-0576)
+        main_window.QMessageBox,
+        "warning",
+        lambda *a: main_window.QMessageBox.StandardButton.Yes,
+    )
     with monkeypatch.context() as scoped:
         _refuse_replace(
             scoped,
@@ -810,6 +815,59 @@ def test_FIBR0575_a_disk_error_during_a_restore_does_not_blame_the_password(
     assert len(told) == 1 and "password" not in told[0], told
     assert "folder" in told[0], told
     assert isinstance(window._dialog, BackupRestoreDialog), "still open to retry"
+
+
+@pytest.mark.parametrize("answer", ["Cancel", "Yes"])
+def test_FIBR0576_a_restore_asks_before_it_deletes_an_older_vault(
+    qtbot, tmp_path, monkeypatch, answer
+):
+    """A second restore deleted the vault the first one had set aside, often the
+    user's original, without a word."""
+    from finbreak.ui import main_window
+
+    window, service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    older = [
+        dest / f"{name}.20250101T000000000000.old"
+        for name in ("vault.db", "vault.kdf.json")
+    ]
+    for path in older:
+        path.write_bytes(b"the user's original")
+    before = {p.name: p.read_bytes() for p in dest.iterdir()}
+    button = main_window.QMessageBox.StandardButton
+    asked: list[tuple] = []
+
+    def ask(*args):
+        asked.append(args)
+        assert {p.name: p.read_bytes() for p in dest.iterdir()} == before
+        return getattr(button, answer)
+
+    monkeypatch.setattr(main_window.QMessageBox, "warning", ask)
+    window._on_restore_requested()
+
+    assert len(asked) == 1, asked
+    assert str(dest) in asked[0][2], "it says what to copy to keep the older vault"
+    assert asked[0][-1] == button.Cancel, "Enter must not delete it"
+    if answer == "Cancel":
+        assert {p.name: p.read_bytes() for p in dest.iterdir()} == before
+        assert window._dialog._source_field.text(), "still open, still filled in"
+    else:
+        assert not any(path.exists() for path in older)
+        assert window._dialog is None and service.vault.is_open, "restored"
+        service.lock()
+
+
+def test_FIBR0576_a_first_restore_over_a_vault_asks_nothing(
+    qtbot, tmp_path, monkeypatch
+):
+    from finbreak.ui import main_window
+
+    window, service, _dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    monkeypatch.setattr(
+        main_window.QMessageBox, "warning", lambda *a: pytest.fail(str(a[1:3]))
+    )
+    window._on_restore_requested()
+    assert service.vault.is_open, "restored"
+    service.lock()
 
 
 def test_FIBR0570_an_orphan_that_cannot_be_removed_closes_finbreak(
