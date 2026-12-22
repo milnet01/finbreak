@@ -74,9 +74,17 @@ trap stop_audits EXIT
 # (compared package by package: 72 of 73, the one missing being finbreak), and
 # --no-deps --disable-pip audits it as pinned, with no resolver run.
 pip freeze --all --exclude finbreak > "$AUDIT_DIR/requirements.txt"
-pip-audit -r "$AUDIT_DIR/requirements.txt" --no-deps --disable-pip > "$AUDIT_DIR/pypi" 2>&1 &
+# One advisory is ignored, for one version (user, 2026-12-22, FIBR-0569): a crash
+# in Pillow's ImageMath, which neither finbreak nor any installed package uses,
+# and no release fixes it. Any other Pillow version is audited in full, so this
+# lapses on the next bump; delete it then.
+IGNORED=()
+if grep -qx 'pillow==13.0.0' "$AUDIT_DIR/requirements.txt"; then
+    IGNORED=(--ignore-vuln CVE-2026-137940)
+fi
+pip-audit -r "$AUDIT_DIR/requirements.txt" --no-deps --disable-pip "${IGNORED[@]}" > "$AUDIT_DIR/pypi" 2>&1 &
 PYPI_PID=$!
-pip-audit -s osv -r "$AUDIT_DIR/requirements.txt" --no-deps --disable-pip > "$AUDIT_DIR/osv" 2>&1 &
+pip-audit -s osv -r "$AUDIT_DIR/requirements.txt" --no-deps --disable-pip "${IGNORED[@]}" > "$AUDIT_DIR/osv" 2>&1 &
 OSV_PID=$!
 
 # `src tests scripts`, not the whole tree, and that is a decision rather than
