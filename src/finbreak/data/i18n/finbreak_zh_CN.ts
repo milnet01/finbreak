@@ -1561,6 +1561,10 @@ Remove the partial data files to start over.</source>
         <translation>该文件就是保险库本身，因此 finbreak 不会用备份覆盖它。请选择其他名称或文件夹。</translation>
     </message>
     <message>
+        <source>Saving a backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>保存备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
+    </message>
+    <message>
         <source>Sorry, this vault is too large to back up. finbreak won&apos;t write a backup it wouldn&apos;t be able to restore.</source>
         <translation>抱歉，此保险库太大，无法备份。finbreak 不会写入一个它自己无法恢复的备份。</translation>
     </message>
@@ -1623,6 +1627,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Backup restored</source>
         <translation>备份已恢复</translation>
+    </message>
+    <message>
+        <source>Your backup was restored, but finbreak couldn&apos;t open the vault yet. This can happen when the computer is short of memory. Close some other programs, then unlock with your new master password.</source>
+        <translation>您的备份已恢复，但 finbreak 暂时无法打开保险库。电脑内存不足时可能会出现这种情况。请关闭一些其他程序，然后使用新的主密码解锁。</translation>
     </message>
     <message>
         <source>Settings saved</source>

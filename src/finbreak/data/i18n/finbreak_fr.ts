@@ -1566,6 +1566,10 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
         <translation>Ce fichier est le coffre-fort lui-même&#xa0;: finbreak n&apos;écrira pas de sauvegarde par-dessus. Choisissez un autre nom ou un autre dossier.</translation>
     </message>
     <message>
+        <source>Saving a backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>L&apos;enregistrement d&apos;une sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
+    </message>
+    <message>
         <source>Sorry, this vault is too large to back up. finbreak won&apos;t write a backup it wouldn&apos;t be able to restore.</source>
         <translation>Désolé, ce coffre-fort est trop volumineux pour être sauvegardé. finbreak n&apos;écrira pas une sauvegarde qu&apos;il ne pourrait pas restaurer.</translation>
     </message>
@@ -1628,6 +1632,10 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
     <message>
         <source>Backup restored</source>
         <translation>Sauvegarde restaurée</translation>
+    </message>
+    <message>
+        <source>Your backup was restored, but finbreak couldn&apos;t open the vault yet. This can happen when the computer is short of memory. Close some other programs, then unlock with your new master password.</source>
+        <translation>Votre sauvegarde a été restaurée, mais finbreak n&apos;a pas encore pu ouvrir le coffre-fort. Cela peut arriver lorsque l&apos;ordinateur manque de mémoire. Fermez d&apos;autres programmes, puis déverrouillez-le avec votre nouveau mot de passe principal.</translation>
     </message>
     <message>
         <source>Settings saved</source>

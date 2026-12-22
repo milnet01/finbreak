@@ -1566,6 +1566,10 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
         <translation>Ese archivo es la propia bóveda, así que finbreak no escribirá una copia de seguridad encima. Elige otro nombre u otra carpeta.</translation>
     </message>
     <message>
+        <source>Saving a backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>Guardar una copia de seguridad necesita más memoria de la que este equipo tiene libre. Cierra otros programas y vuelve a intentarlo.</translation>
+    </message>
+    <message>
         <source>Sorry, this vault is too large to back up. finbreak won&apos;t write a backup it wouldn&apos;t be able to restore.</source>
         <translation>Lo sentimos, esta bóveda es demasiado grande para hacer una copia de seguridad. finbreak no escribirá una copia de seguridad que luego no podría restaurar.</translation>
     </message>
@@ -1628,6 +1632,10 @@ Elimina los archivos de datos parciales para empezar de nuevo.</translation>
     <message>
         <source>Backup restored</source>
         <translation>Copia de seguridad restaurada</translation>
+    </message>
+    <message>
+        <source>Your backup was restored, but finbreak couldn&apos;t open the vault yet. This can happen when the computer is short of memory. Close some other programs, then unlock with your new master password.</source>
+        <translation>Tu copia de seguridad se ha restaurado, pero finbreak todavía no ha podido abrir la bóveda. Esto puede ocurrir cuando el equipo tiene poca memoria. Cierra otros programas y desbloquéala con tu nueva contraseña maestra.</translation>
     </message>
     <message>
         <source>Settings saved</source>

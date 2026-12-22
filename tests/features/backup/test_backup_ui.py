@@ -285,6 +285,157 @@ def test_FIBR0565_a_restore_short_of_memory_names_the_memory(
     assert window._dialog is restore, "the dialog stays open to retry"
 
 
+@pytest.mark.parametrize("failure", ["memory", "other"])
+def test_FIBR0566_a_failed_unlock_after_a_restore_keeps_the_original_vault(
+    qtbot, tmp_path, monkeypatch, failure
+):
+    """The restore is done by the time the window unlocks the new vault. An
+    unlock that raised left the restore dialog open, and a second Restore press
+    pruned the ``.old`` copy of the user's ORIGINAL vault. The old password's
+    hint and lockout stayed too."""
+    from datetime import UTC, datetime
+
+    from argon2.exceptions import HashingError
+
+    from finbreak.services import auth as auth_module
+    from finbreak.ui import main_window
+    from finbreak.ui._password_hint import read_hint, write_hint
+    from finbreak.ui._unlock_throttle import UnlockThrottle
+    from finbreak.ui.main_window import MainWindow
+
+    fbk = _make_fbk(tmp_path, account="From the backup")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    service = _seeded((dest / "vault.db", dest / "vault.kdf.json"))
+    service.lock()
+    original = (dest / "vault.db").read_bytes()
+    write_hint("the old vault's hint")
+    UnlockThrottle().record_failure(datetime.now(UTC))
+
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    window._open_restore()
+    restore = window._dialog
+    assert isinstance(restore, BackupRestoreDialog)
+    restore._source_field.setText(str(fbk))
+    restore._backup_password.setText(_BACKUP_PW)
+    restore._new_master.setText(_M2)
+    restore._confirm_master.setText(_M2)
+
+    def _fails(*a, **k):
+        if failure == "memory":
+            raise HashingError("Memory allocation error")
+        raise OSError("the disk went away")
+
+    shown: list[tuple[str, object]] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox,
+        "warning",
+        lambda _p, _t, text: shown.append((text, window._dialog)),
+    )
+    escaped: list[Exception] = []
+    with monkeypatch.context() as scoped:
+        scoped.setattr(auth_module, "derive_key", _fails)  # the unlock's own only
+        for _press in range(2):  # the user presses Restore again
+            try:
+                window._on_restore_requested()
+            except Exception as exc:
+                escaped.append(exc)
+
+    kept = [p.read_bytes() for p in dest.glob("vault.db.*.old")]
+    assert original in kept, "the original vault's safety copy was deleted"
+    assert escaped == [], f"the failure left the window's slot: {escaped!r}"
+    assert len(shown) == 1, shown
+    text, dialog_behind = shown[0]
+    assert "was restored" in text and "memory" in text, text
+    assert "new master password" in text, text
+    assert dialog_behind is None, "no Restore button is left behind the message"
+    assert isinstance(window._dialog, UnlockDialog)
+    assert read_hint() == ""
+    assert UnlockThrottle().load().fail_count == 0
+    assert service.unlock(bytearray(_M2, "utf-8")), "the restored vault opens"
+    service.lock()
+
+
+def test_FIBR0566_the_restore_dialog_closes_before_the_hint_is_cleared(
+    qtbot, tmp_path, monkeypatch
+):
+    """Clearing the hint or lockout can raise too (it touches the data folder).
+    With the dialog still open, the next Restore press cost the original vault."""
+    from finbreak.ui import main_window
+    from finbreak.ui.main_window import MainWindow
+
+    fbk = _make_fbk(tmp_path)
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    service = _seeded((dest / "vault.db", dest / "vault.kdf.json"))
+    service.lock()
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    window._open_restore()
+    restore = window._dialog
+    assert isinstance(restore, BackupRestoreDialog)
+    restore._source_field.setText(str(fbk))
+    restore._backup_password.setText(_BACKUP_PW)
+    restore._new_master.setText(_M2)
+    restore._confirm_master.setText(_M2)
+
+    def _fails():
+        raise OSError("the settings could not be written")
+
+    monkeypatch.setattr(main_window, "clear_hint", _fails)
+    with pytest.raises(OSError, match="settings"):
+        window._on_restore_requested()
+
+    assert window._dialog is None, "the restore dialog outlived a finished restore"
+    assert service._key is None, "no key is held behind the locked screen"
+
+
+def test_FIBR0566_an_export_short_of_memory_names_the_memory(qtbot, paths, monkeypatch):
+    from argon2.exceptions import HashingError
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from finbreak.services import backup
+    from finbreak.ui.main_window import MainWindow
+
+    auth = _seeded(paths)
+    window = MainWindow(auth)
+    qtbot.addWidget(window)
+    window._enter_unlocked()
+    window._open_backup_export()
+    export = window._dialog
+    assert isinstance(export, BackupExportDialog)
+    export._password.setText(_BACKUP_PW)
+    export._confirm.setText(_BACKUP_PW)
+    out = paths[0].parent / "x.fbk"
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(out), ""))
+    )
+
+    def _no_memory(*a, **k):
+        raise HashingError("Memory allocation error")
+
+    monkeypatch.setattr(backup, "derive_key", _no_memory)
+    warned: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "warning",
+        staticmethod(lambda _parent, _title, text, *a, **k: warned.append(text)),
+    )
+    escaped: Exception | None = None
+    try:
+        window._on_backup_export_requested()
+    except Exception as exc:
+        escaped = exc
+
+    assert escaped is None, f"the failure left the window's slot: {escaped!r}"
+    assert len(warned) == 1 and "memory" in warned[0], warned
+    assert "too large" not in warned[0] and "location" not in warned[0], warned[0]
+    assert window._dialog is export, "the dialog stays open to retry"
+    assert not out.exists()
+    auth.lock()
+
+
 def test_FIBR0565_the_verify_dialog_names_the_memory(qtbot):
     from finbreak.ui.backup_verify import BackupVerifyDialog
 

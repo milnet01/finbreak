@@ -1566,6 +1566,10 @@ Remove the partial data files to start over.</source>
         <translation>यह फ़ाइल ख़ुद वॉल्ट है, इसलिए finbreak इसके ऊपर बैकअप नहीं लिखेगा। कृपया कोई दूसरा नाम या फ़ोल्डर चुनें।</translation>
     </message>
     <message>
+        <source>Saving a backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>बैकअप सेव करने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
         <source>Sorry, this vault is too large to back up. finbreak won&apos;t write a backup it wouldn&apos;t be able to restore.</source>
         <translation>माफ़ करें, यह वॉल्ट बैकअप के लिए बहुत बड़ा है। finbreak ऐसा बैकअप नहीं लिखेगा जिसे वह रीस्टोर न कर सके।</translation>
     </message>
@@ -1628,6 +1632,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Backup restored</source>
         <translation>बैकअप रीस्टोर हो गया</translation>
+    </message>
+    <message>
+        <source>Your backup was restored, but finbreak couldn&apos;t open the vault yet. This can happen when the computer is short of memory. Close some other programs, then unlock with your new master password.</source>
+        <translation>आपका बैकअप रीस्टोर हो गया, लेकिन finbreak अभी वॉल्ट नहीं खोल सका। कंप्यूटर में मेमोरी कम होने पर ऐसा हो सकता है। कुछ दूसरे प्रोग्राम बंद करें, फिर अपने नए मास्टर पासवर्ड से अनलॉक करें।</translation>
     </message>
     <message>
         <source>Settings saved</source>

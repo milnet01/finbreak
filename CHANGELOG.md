@@ -33,6 +33,14 @@ signaling per
 
 ### Fixed
 
+- **Running short of memory right after a restore no longer risks your old vault** (FIBR-0566)
+  If finbreak could not open the vault it had just restored, or tidy up
+  after it, the restore window stayed open, and pressing Restore again
+  deleted the safety copy of your original vault. The window now closes as
+  soon as the restore is done. If the vault cannot be opened yet, finbreak
+  says the backup was restored and takes you to the unlock screen. Saving a
+  backup without enough memory now says so instead of stopping with an error.
+
 - **Update problems are matched to the right update and the right cause** (FIBR-0550)
   If finbreak locked itself during an update download and you started the
   update again, the first download could install itself, or close the new

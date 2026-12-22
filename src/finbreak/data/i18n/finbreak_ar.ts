@@ -1586,6 +1586,10 @@ Remove the partial data files to start over.</source>
         <translation>هذا الملف هو الخزنة نفسها، لذا لن يكتب finbreak نسخة احتياطية فوقه. يُرجى اختيار اسم أو مجلد آخر.</translation>
     </message>
     <message>
+        <source>Saving a backup needs more memory than this computer has free. Close some other programs, then try again.</source>
+        <translation>يتطلب حفظ نسخة احتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
+    </message>
+    <message>
         <source>Sorry, this vault is too large to back up. finbreak won&apos;t write a backup it wouldn&apos;t be able to restore.</source>
         <translation>عذرًا، هذه الخزنة أكبر من أن يُنسخ احتياطيًا. لن يكتب finbreak نسخة احتياطية لن يتمكن من استعادتها.</translation>
     </message>
@@ -1648,6 +1652,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Backup restored</source>
         <translation>تمت استعادة النسخة الاحتياطية</translation>
+    </message>
+    <message>
+        <source>Your backup was restored, but finbreak couldn&apos;t open the vault yet. This can happen when the computer is short of memory. Close some other programs, then unlock with your new master password.</source>
+        <translation>تمت استعادة نسختك الاحتياطية، لكن تعذّر على finbreak فتح الخزنة بعد. قد يحدث هذا عندما تكون ذاكرة الكمبيوتر غير كافية. أغلق بعض البرامج الأخرى، ثم افتح القفل بكلمة المرور الرئيسية الجديدة.</translation>
     </message>
     <message>
         <source>Settings saved</source>

@@ -132,6 +132,14 @@ def _is_storage_error(exc: DatabaseError) -> bool:
     return (getattr(exc, "sqlite_errorcode", 0) & 0xFF) in _STORAGE_ERROR_CODES
 
 
+def _is_memory_error(exc: BaseException) -> bool:
+    """True when argon2 or SQLite could not get memory. ``sqlcipher_export``
+    reports it under the generic code, so only the message tells (FIBR-0566)."""
+    return isinstance(exc, (HashingError, MemoryError)) or (
+        isinstance(exc, DatabaseError) and str(exc) == "out of memory"
+    )
+
+
 @contextmanager
 def _assembly_dir(parent: Path) -> Iterator[str]:
     """The restore's assembly dir, removed on exit — best-effort. Its removal
@@ -285,9 +293,11 @@ class BackupService:
             os.replace(staged, dest)
             fsync_dir(dest.parent)
             log.info("backup exported")
-        except BaseException:
+        except BaseException as exc:
             if tmp_zip is not None:
                 tmp_zip.unlink(missing_ok=True)
+            if _is_memory_error(exc):
+                raise BackupMemoryError(str(exc)) from exc
             raise
         finally:
             _wipe(backup_key)
@@ -400,8 +410,7 @@ class BackupService:
                 made = self._install(
                     backup_vault.vault_path, backup_vault.sidecar_path, on_key
                 )  # INV-5
-            self._prune_superseded_old_copies(made)  # INV-17
-            self._prune_migration_artefacts()  # FIBR-0337 M5
+            self._tidy_after_restore(made)
             log.info("backup restored")
         except HashingError as exc:
             # The params passed every check, so what argon2 lacked is memory (the
@@ -599,6 +608,19 @@ class BackupService:
         if schema_version > LATEST_SCHEMA_VERSION:
             raise BackupError("backup was made by a newer version of finbreak")
         return compat
+
+    def _tidy_after_restore(self, made: str | None) -> None:
+        """Remove what the finished restore supersedes; never raises. Reported as
+        a failed restore, an error here invites a second one, which would prune
+        the original vault's ``*.old`` copy (FIBR-0566)."""
+        try:
+            self._prune_superseded_old_copies(made)  # INV-17
+        except Exception:
+            log.exception("could not prune older vault copies")
+        try:
+            self._prune_migration_artefacts()  # FIBR-0337 M5
+        except Exception:
+            log.exception("could not prune migration artefacts")
 
     def _prune_superseded_old_copies(self, made: str | None) -> None:
         """Keep the ``*.old`` set this restore made and drop the rest (INV-17).

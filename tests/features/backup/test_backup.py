@@ -13,6 +13,8 @@ import os
 import secrets
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 import zipfile
 from collections.abc import Callable
@@ -2538,3 +2540,102 @@ def test_FIBR0565_verify_answers_when_the_kdf_cannot_be_allocated(
     assert res == VerifyResult(False, None, None, "no_memory"), (
         f"verify must answer, not raise, when memory runs short.\n  actual: {res!r}"
     )
+
+
+@pytest.mark.parametrize("where", ["the backup's key", "the database copy"])
+def test_FIBR0566_export_short_of_memory_raises_backup_memory_error(
+    tmp_path, monkeypatch, where
+):
+    """argon2's HashingError, and the MemoryError sqlite3 raises for
+    SQLITE_NOMEM, are neither OSError nor ValueError, so they escaped the
+    window's export slot."""
+    from finbreak.errors import BackupMemoryError
+
+    auth, d, _vb, _sb = _dest_with_vault(tmp_path)
+    assert auth.unlock(bytearray(b"the original dest master"))
+    out = tmp_path / "out"
+    out.mkdir()
+    if where == "the backup's key":
+        _argon2_out_of_memory(monkeypatch, on_call=1)
+    else:
+
+        def _no_memory(*a, **k):
+            raise MemoryError
+
+        monkeypatch.setattr(Vault, "export_to", _no_memory)
+    raised: BaseException | None = None
+    try:
+        BackupService(auth.vault, auth).export_backup(out / "b.fbk", _BACKUP_PW)
+    except Exception as exc:
+        raised = exc
+    finally:
+        auth.lock()
+    assert type(raised) is BackupMemoryError, repr(raised)
+    assert list(out.iterdir()) == [], "a failed export leaves nothing behind"
+
+
+_EXPORT_WITH_SQLITE_OUT_OF_MEMORY = r"""
+import sys
+from pathlib import Path
+from finbreak.services.auth import AuthService
+from finbreak.services.backup import BackupService
+
+base = Path(sys.argv[1])
+auth = AuthService(base / "vault.db", base / "vault.kdf.json")
+auth.first_run(bytearray(b"a made-up master password"), "ZAR")
+conn = auth.vault.connection
+conn.executemany(
+    "INSERT INTO accounts(name, type, created_at) VALUES (?, 'current', '2026-01-01')",
+    [(f"{n}" + "x" * 900,) for n in range(3000)],
+)
+conn.commit()
+auth.lock()  # drops the page cache, or the limit is already exceeded
+assert auth.unlock(bytearray(b"a made-up master password"))
+auth.vault.connection.execute("PRAGMA hard_heap_limit=2000000").fetchone()
+try:
+    BackupService(auth.vault, auth).export_backup(base / "out.fbk", "backup-pass-1234")
+except Exception as exc:
+    print(type(exc).__name__, type(exc.__cause__).__name__, exc)
+"""
+
+
+def test_FIBR0566_sqlite_out_of_memory_during_export_is_named(tmp_path):
+    """Real exhaustion inside ``sqlcipher_export``: SQLite reports it as a plain
+    ``OperationalError`` under the generic code, so only its text tells it from a
+    bad destination. A child process, because the heap limit is process-wide and
+    cannot be raised again."""
+    result = subprocess.run(
+        [sys.executable, "-c", _EXPORT_WITH_SQLITE_OUT_OF_MEMORY, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[3] / "src")},
+    )
+    assert result.stdout.split()[:2] == ["BackupMemoryError", "OperationalError"], (
+        f"stdout: {result.stdout!r}\nstderr: {result.stderr[-2000:]}"
+    )
+    assert not (tmp_path / "out.fbk").exists()
+
+
+@pytest.mark.parametrize(
+    "helper", ["old_copy_sets", "migration_artefacts"], ids=["old copies", "artefacts"]
+)
+def test_FIBR0566_a_failed_tidy_does_not_fail_a_finished_restore(
+    tmp_path, monkeypatch, helper
+):
+    """The tidy runs after the vault is replaced. Reported as a failed restore,
+    it left the dialog open, and the retry pruned the original's ``.old`` copy."""
+    from finbreak.services import backup
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, original, _sb = _dest_with_vault(tmp_path)
+
+    def _fails(*a, **k):
+        raise OSError("the folder could not be listed")
+
+    monkeypatch.setattr(backup, helper, _fails)
+    BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
+
+    assert auth.unlock(bytearray(_M2, "utf-8")), "the restored vault is in place"
+    auth.lock()
+    assert [p.read_bytes() for p in d.glob("vault.db.*.old")] == [original]

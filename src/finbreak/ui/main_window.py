@@ -1320,8 +1320,18 @@ class MainWindow(QMainWindow):
                 ),
             )
             return
+        except BackupMemoryError:
+            QMessageBox.warning(
+                self,
+                self.tr("Backup failed"),
+                self.tr(
+                    "Saving a backup needs more memory than this computer has "
+                    "free. Close some other programs, then try again."
+                ),
+            )
+            return
         except BackupError:
-            # Apart from the destination refusal above, export raises BackupError
+            # Apart from the two refusals above, export raises BackupError
             # from one place — the INV-14 size refusal; every other raise in
             # backup.py is on the restore/verify side — so this message can name
             # the condition. It deliberately is
@@ -1734,7 +1744,9 @@ class MainWindow(QMainWindow):
     def _on_restore_requested(self) -> None:
         # Restore SYNCHRONOUSLY under a wait cursor, then re-enter the unlocked shell
         # under the new master password (D5). A failed restore keeps the dialog open
-        # and changes nothing on disk (INV-4).
+        # and changes nothing on disk (INV-4). A finished one closes it before
+        # anything else can fail: a second Restore press would prune the original
+        # vault's `*.old` copy (FIBR-0566).
         dialog = self._dialog
         if not isinstance(dialog, BackupRestoreDialog):
             return
@@ -1747,9 +1759,6 @@ class MainWindow(QMainWindow):
             BackupService(self._service.vault, self._service).restore_backup(
                 source, dialog.backup_password(), new_master
             )
-            # Open the freshly-restored vault under the new master (both derives run
-            # under the one wait cursor).
-            unlocked = self._service.unlock(bytearray(new_master, "utf-8"))
         except BackupStorageError:
             QMessageBox.warning(
                 self,
@@ -1781,19 +1790,40 @@ class MainWindow(QMainWindow):
             )
             return  # on-disk vault unchanged; dialog stays open to retry
         finally:
-            # Restore on every path (incl. an unlock that raises) — no stuck cursor.
-            QApplication.restoreOverrideCursor()
+            QApplication.restoreOverrideCursor()  # every path — no stuck cursor
+        self._teardown_dialog()
         # The restore set a NEW master password (FIBR-0014 INV-3), so the
         # vault-coupled window.ini keys — the throttle lockout and the hint —
         # belong to a password that no longer opens it. Clear them, as Start over
         # does (FIBR-0394).
         UnlockThrottle().reset()
         clear_hint()
-        if unlocked:
+        if self._unlock_restored(new_master):
             self._status(self.tr("Backup restored"))
             self._enter_unlocked()
-        else:  # should not happen — we just re-keyed to this password
-            self._route_pre_login()
+            return
+        QMessageBox.warning(
+            self,
+            self.tr("Backup restored"),
+            self.tr(
+                "Your backup was restored, but finbreak couldn't open the vault "
+                "yet. This can happen when the computer is short of memory. Close "
+                "some other programs, then unlock with your new master password."
+            ),
+        )
+        self._route_pre_login()
+
+    def _unlock_restored(self, new_master: str) -> bool:
+        """Open the vault a restore just installed; ``False``, logged, on any
+        failure, so the caller always has its one message to show (FIBR-0566)."""
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            return self._service.unlock(bytearray(new_master, "utf-8"))
+        except Exception:
+            log.exception("the restored vault could not be opened")
+            return False
+        finally:
+            QApplication.restoreOverrideCursor()
 
     def _on_settings_saved(self) -> None:
         # Persist the opt-in update flag from the checkbox (D5) — the auto-lock
