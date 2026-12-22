@@ -80,8 +80,8 @@ class DownloadWorker(QThread):
                 self.failed.emit(exc, self._prompt)
             return
         if self.isInterruptionRequested():
-            # Nobody will install it: the shutdown drain asked us to stop, and a
-            # worker it detached has its signals blocked (FIBR-0392).
+            # Nobody will install it: a lock closed its prompt, or the shutdown
+            # drain asked us to stop (FIBR-0392).
             with contextlib.suppress(OSError):
                 path.unlink(missing_ok=True)
             return
@@ -96,4 +96,4 @@ class DownloadWorker(QThread):
 
 
 class _DownloadInterrupted(RuntimeError):
-    """The shutdown drain interrupted a download; nothing is reported."""
+    """A lock or the shutdown drain interrupted a download; nothing is reported."""

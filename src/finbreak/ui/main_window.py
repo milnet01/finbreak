@@ -35,12 +35,14 @@ import shiboken6
 from PySide6.QtCharts import QChartView
 from PySide6.QtCore import (
     QByteArray,
+    QDeadlineTimer,
     QEvent,
     QObject,
     QSettings,
     QSize,
     QStringListModel,
     Qt,
+    QThread,
     QTimer,
     QUrl,
 )
@@ -403,7 +405,6 @@ class MainWindow(QMainWindow):
         self._regeneration_offer_owed: bool = False
         self._offered_update: UpdateInfo | None = None  # the one currently prompted
         self._unlocked = False  # gates the pending offer (D15)
-        self._update_check_worker: UpdateCheckWorker | None = None
         self._manual_check_worker: UpdateCheckWorker | None = None  # Help→Check
         # Whether that check was started unlocked: a lock AFTER the click silences
         # its answer, a check started on the locked screen still answers (FIBR-0394).
@@ -866,6 +867,10 @@ class MainWindow(QMainWindow):
         self._teardown_dialog()
         # (2) close the vault + wipe the key (idempotent after an auto-lock lock()).
         self._service.lock()
+        # A download whose prompt (1) closed would only be dropped (INV-9).
+        download = self._download_worker
+        if download is not None and shiboken6.isValid(download):
+            download.requestInterruption()
         # (3) destroy the workspace (or the import wizard); show 🔒 Locked (INV-3).
         self._clear_live()
         self._content.setCurrentWidget(self._placeholder_locked)
@@ -1957,8 +1962,7 @@ class MainWindow(QMainWindow):
         worker.none.connect(lambda: None)
         worker.failed.connect(lambda _exc: None)
         worker.finished.connect(worker.deleteLater)
-        self._update_check_worker = worker
-        worker.start()
+        worker.start()  # its parent, this window, holds it; close drains it
 
     def _on_update_found(self, info: UpdateInfo) -> None:
         # Hold the offer; show it only once unlocked + idle (D15). The network
@@ -1995,11 +1999,8 @@ class MainWindow(QMainWindow):
                 ),
             )
             return
-        # A second click would overwrite the attribute that tracks the first,
-        # leaving a running QThread that _drain_update_workers can no longer see
-        # — destroyed by the window's destructor as "QThread: Destroyed while
-        # thread is still running", which is the abort FIBR-0204 added the drain
-        # to stop. Two clicks and a close reproduce it.
+        # One check at a time: a second click would only ask again and report
+        # the same answer twice.
         running = self._manual_check_worker
         if running is not None and shiboken6.isValid(running) and running.isRunning():
             return
@@ -2352,22 +2353,25 @@ class MainWindow(QMainWindow):
     def _drain_update_workers(self) -> None:
         """Stop any in-flight update ``QThread`` before this window is destroyed.
 
-        The three update workers are parented to the window, and nothing used to
-        ``wait()`` on them. Destroying a ``QThread`` that is still running makes Qt
-        print "QThread: Destroyed while thread is still running" and **abort the
-        process** — verified here, exit 134 with a core dump. Two ordinary routes
-        reach it: the launch check is armed a tick after startup and its socket
-        timeout is 30 s, so any quit inside that window on a slow network aborts;
-        and clicking **Update now** on a large AppImage then closing the window
-        does it deterministically.
+        Every update worker is parented to the window. Destroying a ``QThread``
+        that is still running makes Qt print "QThread: Destroyed while thread is
+        still running" and **abort the process** — verified here, exit 134 with a
+        core dump. Two ordinary routes reach it: the launch check is armed a tick
+        after startup and its socket timeout is 30 s, so any quit inside that window
+        on a slow network aborts; and clicking **Update now** on a large AppImage
+        then closing the window does it deterministically.
 
-        Bounded on purpose. Both workers are a single blocking call, so there is
-        no interruption point to honour mid-request — we ask, then wait a short
-        while. If a worker outlasts that, detaching it from the window is what
-        prevents the abort at WINDOW close: an unparented thread is not destroyed
-        by the window's destructor. Interpreter teardown would still destroy it,
-        so ``app._finish`` gives it a grace and then ends the process before
-        teardown (full audit 2026-09-27, row 28).
+        The workers are found as the window's children, not through its
+        attributes: a second **Update now** replaces ``_download_worker`` while the
+        first download may still run (FIBR-0567).
+
+        Bounded on purpose. A check is a single blocking call, and a download can
+        stop only between chunks — we ask, then wait a short while. If a worker
+        outlasts that, detaching it from the window is what prevents the abort at
+        WINDOW close: an unparented thread is not destroyed by the window's
+        destructor. Interpreter teardown would still destroy it, so ``app._finish``
+        gives it a grace and then ends the process before teardown (full audit
+        2026-09-27, row 28).
 
         **Detaching needs two things the C++ reasoning does not cover** (both
         FIBR-0327). ``setParent(None)`` hands ownership back to *Python*, and the
@@ -2378,28 +2382,26 @@ class MainWindow(QMainWindow):
         after this point would otherwise still reach the window's slot, and that
         slot swaps the binary and hard-exits the process during shutdown.
         """
-        for attr in (
-            "_update_check_worker",
-            "_manual_check_worker",
-            "_download_worker",
-        ):
-            worker = getattr(self, attr, None)
-            if worker is None or not shiboken6.isValid(worker):
-                setattr(self, attr, None)
-                continue
-            if worker.isRunning():
-                worker.requestInterruption()
-                worker.quit()
-                if not worker.wait(_WORKER_DRAIN_MS):
-                    # Silence it BEFORE detaching: past this point the window is
-                    # being destroyed and no result may reach one of its slots.
-                    # blockSignals rather than disconnect() -- PySide6 has no
-                    # no-argument disconnect, and blocking covers every signal
-                    # including ones connected elsewhere.
-                    worker.blockSignals(True)
-                    worker.setParent(None)  # outlive the window rather than abort
-                    detach(worker)  # ... and outlive Python's GC
-            setattr(self, attr, None)
+        direct = Qt.FindChildOption.FindDirectChildrenOnly
+        running = [
+            w for w in self.findChildren(QThread, options=direct) if w.isRunning()
+        ]
+        for worker in running:
+            worker.requestInterruption()
+            worker.quit()
+        deadline = QDeadlineTimer(_WORKER_DRAIN_MS)  # shared, so two cost no more
+        for worker in running:
+            if not worker.wait(deadline):
+                # Silence it BEFORE detaching: past this point the window is
+                # being destroyed and no result may reach one of its slots.
+                # blockSignals rather than disconnect() -- PySide6 has no
+                # no-argument disconnect, and blocking covers every signal
+                # including ones connected elsewhere.
+                worker.blockSignals(True)
+                worker.setParent(None)  # outlive the window rather than abort
+                detach(worker)  # ... and outlive Python's GC
+        self._manual_check_worker = None
+        self._download_worker = None
 
     def _center_window(self) -> None:
         """Center the window on its screen. On X11 / Windows / macOS a plain

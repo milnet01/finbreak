@@ -144,7 +144,8 @@ def _relaunch_log_handle() -> TextIO | None:
     if path is None:
         return None
     try:
-        return path.open("a", encoding="utf-8")
+        # A path in a log line may hold bytes that are not UTF-8.
+        return path.open("a", encoding="utf-8", errors="backslashreplace")
     except OSError:  # logging must never block the relaunch
         return None
 
@@ -152,10 +153,11 @@ def _relaunch_log_handle() -> TextIO | None:
 def _log_line(log: TextIO | None, text: str) -> None:
     """Write one relaunch-log line and flush it, never raising. These writes run
     after the swap and the key wipe, so an OSError (a full disk, just after a
-    large download) must not escape into a live GUI holding a wiped key."""
+    large download) or an encoding error must not escape into a live GUI holding
+    a wiped key."""
     if log is None:
         return
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError, ValueError):
         log.write(text)
         log.flush()
 

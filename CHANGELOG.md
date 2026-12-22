@@ -33,6 +33,14 @@ signaling per
 
 ### Fixed
 
+- **Closing finbreak during an update no longer crashes it, and an update always restarts** (FIBR-0567, FIBR-0568)
+  If finbreak locked itself during an update download and you started the
+  update again, closing the window while the first download was still running
+  crashed the app. Locking now stops that first download. An update could also
+  install without restarting finbreak, when its folder or file name held
+  unusual characters. The new program is now saved fully to disk before it
+  replaces the old one, which guards against a power cut leaving half of it.
+
 - **Running short of memory right after a restore no longer risks your old vault** (FIBR-0566)
   If finbreak could not open the vault it had just restored, or tidy up
   after it, the restore window stayed open, and pressing Restore again

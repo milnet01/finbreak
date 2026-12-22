@@ -1028,6 +1028,31 @@ def test_FIBR0099_a_full_disk_relaunch_log_still_relaunches_and_exits(
     assert record["order"] == ["wipe", "relaunch", "exit"]
 
 
+def test_FIBR0568_a_path_that_is_not_utf8_still_relaunches_and_exits(
+    monkeypatch, tmp_path
+):
+    """The log line names the image. A folder or file name with bytes that are
+    not UTF-8 made that write raise UnicodeEncodeError after the swap and the key
+    wipe, so finbreak neither restarted nor closed (D8)."""
+    appimage = tmp_path / os.fsdecode(b"app-\xff.AppImage")
+    appimage.write_bytes(b"OLD-APP")
+    new_file = tmp_path / "new.AppImage"
+    new_file.write_bytes(b"NEW-APP")
+    log = tmp_path / "relaunch.log"
+    record = _capture_relaunch(monkeypatch)
+    monkeypatch.setattr(update_installer, "_relaunch_log_path", lambda: log)
+    order = record["order"]
+
+    escaped: Exception | None = None
+    try:
+        AppImageInstaller(appimage).apply(new_file, lambda: order.append("wipe"))
+    except Exception as exc:
+        escaped = exc
+
+    assert (escaped, order) == (None, ["wipe", "relaunch", "exit"])
+    assert "udcff.AppImage" in log.read_text(encoding="utf-8")
+
+
 def test_FIBR0099_a_full_disk_log_after_a_failed_spawn_still_exits(
     monkeypatch, tmp_path
 ):
@@ -1133,6 +1158,35 @@ def test_FIBR0500_windows_a_full_disk_relaunch_log_still_spawns_wipes_and_exits(
     WindowsInstaller(exe).apply(new_file, lambda: record["order"].append("wipe"))
 
     assert record["order"] == ["relaunch", "wipe", "exit"]
+
+
+def test_FIBR0568_the_verified_download_is_flushed_before_the_hand_off(
+    monkeypatch, tmp_path
+):
+    """The Windows helper renames this file into place after finbreak has gone,
+    so this is the last point where finbreak can flush it. Unflushed, a power cut
+    after the rename can leave a truncated program."""
+    blob = b"REAL-EXE-BYTES"
+    priv = _signing_key(monkeypatch)
+    fetcher = _FakeFetcher(
+        blobs={"https://dl/app.exe": blob, "https://dl/sig": priv.sign(blob)}
+        | _manifest(priv, _line(blob, "finbreak-0.2.0-x86_64.exe"))
+    )
+    svc = _service(
+        tmp_path, installer=WindowsInstaller(tmp_path / "finbreak.exe"), fetcher=fetcher
+    )
+    flushed: dict[str, int] = {}
+    real_fsync = os.fsync
+
+    def fsync(fd: int) -> None:
+        flushed[os.readlink(f"/proc/self/fd/{fd}")] = os.fstat(fd).st_size
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    path = svc.download_and_verify(
+        _info("0.2.0", "https://dl/app.exe", "https://dl/sig")
+    )
+    assert flushed.get(str(path)) == len(blob), flushed
 
 
 def test_FIBR0131_windows_download_stages_exe_extension_temp(monkeypatch, tmp_path):
@@ -2769,6 +2823,12 @@ def test_FIBR0550_an_old_download_leaves_a_newer_prompt_alone(
         "finbreak.ui.main_window.QMessageBox.warning", lambda *a, **k: warned.append(a)
     )
 
+    # The lock now interrupts the first download (FIBR-0567). Muted here, so this
+    # covers the result that was already on its way when the lock came.
+    from finbreak.ui._update_worker import DownloadWorker
+
+    monkeypatch.setattr(DownloadWorker, "requestInterruption", lambda _self: None)
+
     window._enter_unlocked()
     window._on_update_found(info)
     first = window._dialog
@@ -2803,6 +2863,70 @@ def test_FIBR0550_an_old_download_leaves_a_newer_prompt_alone(
     qtbot.waitUntil(lambda: installer.applied != [], timeout=5000)
     assert [path for path, _wipe in installer.applied] == [new_file]
     assert progress == [(2, 9)], "the new prompt must still hear its own download"
+
+
+def _two_downloads_running(qtbot, service, tmp_path, monkeypatch):
+    """Update now, an auto-lock, unlock and Update now again, with both
+    downloads held inside the service. Returns (window, downloads, workers)."""
+    from finbreak.ui import main_window
+
+    monkeypatch.setattr(main_window, "_WORKER_DRAIN_MS", 50)
+    monkeypatch.setattr(main_window.QMessageBox, "warning", lambda *a, **k: None)
+    info = _sample_info()
+    downloads = _HeldDownloads(info, [UpdateError("one"), UpdateError("two")])
+    window = MainWindow(
+        service,
+        update_service=_as_update_service(downloads),
+        installer=_as_installer(_FakeInstaller(tmp_path / "app.AppImage")),
+    )
+    qtbot.addWidget(window)
+    workers = []
+    for turn in (1, 2):
+        window._enter_unlocked()
+        window._on_update_found(info)
+        window._on_update_now()
+        workers.append(window._download_worker)
+        qtbot.waitUntil(lambda n=turn: downloads._started == n, timeout=5000)
+        if turn == 1:
+            window._lock()
+            assert service.unlock(bytearray(_PW)) is True
+    return window, downloads, workers
+
+
+def test_FIBR0567_closing_drains_a_superseded_download_too(
+    qtbot, service, tmp_path, monkeypatch
+):
+    """Only the newest download was tracked, so the window's destructor reached
+    the older one still running: "QThread: Destroyed while thread is still
+    running", and the process aborted."""
+    window, downloads, workers = _two_downloads_running(
+        qtbot, service, tmp_path, monkeypatch
+    )
+    window.close()
+    left = [w.isRunning() and w.parent() is not None for w in workers]
+    for gate in downloads.gates:  # before asserting, so no thread outlives a failure
+        gate.set()
+    for worker in workers:
+        worker.wait(5000)
+    assert left == [False, False], (
+        f"a running download still belongs to the closed window: {left}"
+    )
+
+
+def test_FIBR0567_a_lock_interrupts_the_download_whose_prompt_it_closed(
+    qtbot, service, tmp_path, monkeypatch
+):
+    """Its result would be dropped (INV-9), so it must not go on downloading."""
+    window, downloads, workers = _two_downloads_running(
+        qtbot, service, tmp_path, monkeypatch
+    )
+    asked = [w.isInterruptionRequested() for w in workers]
+    for gate in downloads.gates:
+        gate.set()
+    for worker in workers:
+        worker.wait(5000)
+    window.close()
+    assert asked == [True, False], asked
 
 
 def test_FIBR0498_update_now_installs_on_the_gui_thread(qtbot, service, tmp_path):

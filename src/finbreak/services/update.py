@@ -480,7 +480,12 @@ class UpdateService:
             # a same-user attacker could swap the payload from "the whole
             # download" to the moment before the installer's os.replace().
             verified_tmp = _stage_temp(directory, asset_ext)
-            verified_tmp.write_bytes(data)
+            # Flushed here because on Windows the rename into place happens after
+            # finbreak has exited: a power cut must not leave a truncated program.
+            with verified_tmp.open("wb") as staged:
+                staged.write(data)
+                staged.flush()
+                os.fsync(staged.fileno())
             _unlink(asset_tmp)
             return verified_tmp
         except UpdateVerificationError:
