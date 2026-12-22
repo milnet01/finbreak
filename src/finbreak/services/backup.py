@@ -53,8 +53,10 @@ from finbreak.errors import (
     BackupError,
     BackupMemoryError,
     BackupStorageError,
+    InterruptedRestoreError,
     KdfPolicyError,
     SchemaVersionError,
+    VaultStateError,
 )
 from finbreak.keywrap import SLOT_MASTER, wrap_dek
 from finbreak.migrations import LATEST_SCHEMA_VERSION
@@ -323,8 +325,10 @@ class BackupService:
         ``AppDataLocation`` (so the install ``os.replace`` can't cross-device),
         moves any existing vault aside to ``*.old`` (INV-5), then installs the
         restored pair (``vault.db`` first). Every derived key + password buffer is
-        wiped on all paths; any underlying failure changes nothing on disk and is
-        normalised to ``BackupError`` (INV-4)."""
+        wiped on all paths. Any underlying failure changes nothing on disk and is
+        normalised to ``BackupError`` (INV-4), except that a failed install which
+        cannot be undone raises ``InterruptedRestoreError``, or a plain
+        ``VaultStateError`` where there was no old vault (FIBR-0570)."""
         on_key = on_key or _noop_on_key
         if self._vault.is_open:
             # INV-8 makes restore pre-login only, and `_install` depends on it:
@@ -435,7 +439,7 @@ class BackupService:
             RecursionError,
         ) as exc:
             # Normalise every underlying failure to BackupError; on-disk state is
-            # untouched (nothing installed) or recoverable from *.old (INV-4/5).
+            # as it was (INV-4/5).
             # A full disk keeps its own subtype, so the window names the disk
             # rather than the password (FIBR-0436, as verify does).
             if (isinstance(exc, DatabaseError) and _is_storage_error(exc)) or (
@@ -706,6 +710,10 @@ class BackupService:
         Unlinking would discard an uncommitted tail from exactly the vault the
         user is stepping away from — and a leftover ``-wal`` means the app did
         not close cleanly, which is one of the reasons someone restores.
+
+        **A failure puts it all back** (FIBR-0570), so the caller can truthfully
+        report that nothing changed. Where that fails too, it raises what
+        ``_undo_install`` says.
         """
         real_db = self._vault.vault_path
         real_sidecar = self._vault.sidecar_path
@@ -721,55 +729,98 @@ class BackupService:
             real_db.with_name(real_db.name + suffix) for suffix in _WAL_SIBLINGS
         ]
         stamp: str | None = None  # the set moved aside, for the prune (INV-17)
-        if (
-            real_db.exists()
-            or real_sidecar.exists()
-            or any(sibling.exists() for sibling in wal_siblings)
-        ):
-            # Microseconds, not seconds (FIBR-0216): two restores inside the same
-            # second produced the same stamp, so the second one's os.replace
-            # silently overwrote the first recoverable copy — on the files that
-            # exist to be recoverable.
-            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
-            if real_db.exists():
-                os.replace(real_db, real_db.with_name(f"{real_db.name}.{stamp}.old"))
-            for suffix, sibling in zip(_WAL_SIBLINGS, wal_siblings, strict=True):
-                if sibling.exists():
-                    os.replace(
-                        sibling,
-                        real_db.with_name(f"{real_db.name}.{stamp}.old{suffix}"),
+        aside: list[tuple[Path, Path]] = []  # (live, kept), in the order moved
+
+        def move_aside(live: Path, kept: Path) -> None:
+            os.replace(live, kept)
+            aside.append((live, kept))
+
+        installed = False
+        try:
+            if (
+                real_db.exists()
+                or real_sidecar.exists()
+                or any(sibling.exists() for sibling in wal_siblings)
+            ):
+                # Microseconds, not seconds (FIBR-0216): two restores inside the same
+                # second produced the same stamp, so the second one's os.replace
+                # silently overwrote the first recoverable copy — on the files that
+                # exist to be recoverable.
+                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+                if real_db.exists():
+                    move_aside(
+                        real_db, real_db.with_name(f"{real_db.name}.{stamp}.old")
                     )
-            if real_sidecar.exists():
-                os.replace(
-                    real_sidecar,
-                    real_sidecar.with_name(f"{real_sidecar.name}.{stamp}.old"),
-                )
-            # The *.old pair IS the recovery copy (INV-5), so its directory
-            # entries are made durable HERE, before the seam below -- whose whole
-            # premise is that the old pair is already safely aside. A fsync
-            # landing after the seam would leave that promise false for exactly
-            # the crash the seam models.
+                for suffix, sibling in zip(_WAL_SIBLINGS, wal_siblings, strict=True):
+                    if sibling.exists():
+                        move_aside(
+                            sibling,
+                            real_db.with_name(f"{real_db.name}.{stamp}.old{suffix}"),
+                        )
+                if real_sidecar.exists():
+                    move_aside(
+                        real_sidecar,
+                        real_sidecar.with_name(f"{real_sidecar.name}.{stamp}.old"),
+                    )
+                # The *.old pair IS the recovery copy (INV-5), so its directory
+                # entries are made durable HERE, before the seam below -- whose whole
+                # premise is that the old pair is already safely aside. A fsync
+                # landing after the seam would leave that promise false for exactly
+                # the crash the seam models.
+                for directory in install_dirs:
+                    fsync_dir(directory)
+            on_key("post_move_aside", bytearray())  # INV-5 failure-injection seam
+            # Contents, then the rename, then the directory ENTRY the rename created
+            # -- the order export_backup already uses, now applied to the install it
+            # was missing from entirely (FIBR-0313 M2). Without it a power loss right
+            # after a restore had no durability guarantee at all, on the one path
+            # whose purpose is recovering a vault.
+            #
+            # Only the database needs the file half: the sidecar arrives already
+            # fsynced by `write_sidecar_json`, which flushes before its own
+            # os.replace. Measured rather than assumed -- mutation_probe showed a
+            # second fsync of it changed nothing the suite could see. INV-15 still
+            # pins the sidecar's durability as an OUTCOME, so if that writer ever
+            # stops flushing the test goes red rather than the guarantee going quiet.
+            _fsync_file(new_db)
+            os.replace(new_db, real_db)
+            installed = True
+            os.replace(new_sidecar, real_sidecar)
             for directory in install_dirs:
                 fsync_dir(directory)
-        on_key("post_move_aside", bytearray())  # INV-5 failure-injection seam
-        # Contents, then the rename, then the directory ENTRY the rename created
-        # -- the order export_backup already uses, now applied to the install it
-        # was missing from entirely (FIBR-0313 M2). Without it a power loss right
-        # after a restore had no durability guarantee at all, on the one path
-        # whose purpose is recovering a vault.
-        #
-        # Only the database needs the file half: the sidecar arrives already
-        # fsynced by `write_sidecar_json`, which flushes before its own
-        # os.replace. Measured rather than assumed -- mutation_probe showed a
-        # second fsync of it changed nothing the suite could see. INV-15 still
-        # pins the sidecar's durability as an OUTCOME, so if that writer ever
-        # stops flushing the test goes red rather than the guarantee going quiet.
-        _fsync_file(new_db)
-        os.replace(new_db, real_db)
-        os.replace(new_sidecar, real_sidecar)
-        for directory in install_dirs:
-            fsync_dir(directory)
+        except BaseException:
+            self._undo_install(installed, aside)
+            raise
         return stamp
+
+    def _undo_install(self, installed: bool, aside: list[tuple[Path, Path]]) -> None:
+        """Remove the database a failed install put in place, then move each
+        ``(live, kept)`` back, last moved first.
+
+        The old database goes back last, once the rest is on disk, so it never
+        sits live beside the wrong sidecar or without its journal: a stop before
+        that leaves a state the next start recognises
+        (``MainWindow._reconcile_interrupted_restore``)."""
+        real_db = self._vault.vault_path
+        directories = {real_db.parent, self._vault.sidecar_path.parent}
+        try:
+            if installed:
+                real_db.unlink()
+            for live, kept in reversed(aside):
+                if live == real_db:
+                    for directory in directories:
+                        fsync_dir(directory)
+                os.replace(kept, live)
+        except OSError:
+            log.exception("could not undo a restore that broke off")
+            if any(live == real_db for live, _kept in aside):
+                raise InterruptedRestoreError(real_db.parent) from None
+            if installed:  # no old vault, so nothing for the next start to recover
+                raise VaultStateError(
+                    f"a half-restored vault could not be removed: {real_db}"
+                ) from None
+        for directory in directories:
+            fsync_dir(directory)
 
     def _read_fbk(self, src: Path) -> tuple[dict[str, object], bytes, bytes]:
         """Read exactly the three fixed entries of the `.fbk` safely (INV-12): only

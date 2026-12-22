@@ -33,6 +33,22 @@ signaling per
 
 ### Fixed
 
+- **A restore that breaks off part-way puts your old vault back at once** (FIBR-0570)
+  If a disk error stopped a restore half-way, finbreak said nothing had
+  changed, but your old vault was left only in its safety copy, and Cancel
+  offered to create a new vault. The old vault is now put back straight
+  away. If the disk will not allow even that, finbreak tells you where the
+  safety copy is and closes, and tries again the next time it starts.
+
+- **Backup messages show the normal mouse pointer** (FIBR-0572)
+  A failed backup, restore or PDF export showed its message under the "busy"
+  pointer. "Backup restored" now also stays in the status bar, instead of
+  being replaced at once by "Unlocked".
+
+- **Closing finbreak while it checks for updates always closes it** (FIBR-0574)
+  If the check found an update just as you closed the window, the update
+  question opened anyway and kept finbreak running until you answered it.
+
 - **Closing finbreak during an update no longer crashes it, and an update always restarts** (FIBR-0567, FIBR-0568)
   If finbreak locked itself during an update download and you started the
   update again, closing the window while the first download was still running

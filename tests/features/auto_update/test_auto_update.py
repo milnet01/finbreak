@@ -2913,6 +2913,75 @@ def test_FIBR0567_closing_drains_a_superseded_download_too(
     )
 
 
+@pytest.mark.parametrize("outcome", ["found", "none", "failed"])
+def test_FIBR0574_a_check_that_ends_while_closing_opens_nothing(
+    qtbot, service, tmp_path, monkeypatch, outcome
+):
+    """The drain waits for a running check, and the check's answer then opened a
+    prompt over the closed window, which kept the process running."""
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+
+    class _Slow(_FakeUpdateService):
+        def check_for_update(self, *, force=False):
+            started.set()
+            release.wait(5)
+            if outcome == "failed":
+                raise RuntimeError("no network")
+            return _sample_info() if outcome == "found" else None
+
+    boxes: list[str] = []
+    for box in ("information", "warning"):
+        monkeypatch.setattr(
+            f"finbreak.ui.main_window.QMessageBox.{box}",
+            lambda _p, _t, text: boxes.append(text),
+        )
+    window = MainWindow(
+        service,
+        update_service=_as_update_service(_Slow()),
+        installer=_as_installer(_FakeInstaller(tmp_path / "app.AppImage")),
+    )
+    qtbot.addWidget(window)
+    window.show()
+    window._enter_unlocked()
+    window._check_for_updates_now()
+    worker = window._manual_check_worker
+    assert worker is not None and started.wait(3), "precondition: a check is running"
+    threading.Timer(0.2, release.set).start()  # it answers inside the drain's wait
+    window.close()
+    ended_in_the_drain = worker.isFinished()
+    qtbot.wait(100)  # deliver what the worker queued for the window
+
+    assert ended_in_the_drain, "precondition: the answer came during the close"
+    assert window._dialog is None and boxes == [], (window._dialog, boxes)
+
+
+def test_FIBR0574_a_download_that_ended_before_the_close_is_not_installed(
+    qtbot, service, tmp_path
+):
+    """Its result can be queued when the window closes. Installing it then would
+    restart finbreak, which the user had just closed."""
+    info = _sample_info()
+    installer = _FakeInstaller(tmp_path / "app.AppImage")
+    window = MainWindow(
+        service,
+        update_service=_as_update_service(_FakeUpdateService(info=info)),
+        installer=_as_installer(installer),
+    )
+    qtbot.addWidget(window)
+    window._enter_unlocked()
+    window._on_update_found(info)
+    prompt = window._dialog
+    verified = tmp_path / "verified"
+    verified.write_bytes(b"new")
+    window.close()
+    window._on_download_ready(verified, prompt)
+
+    assert installer.applied == []
+    assert not verified.exists(), "nobody will install it, so it goes"
+
+
 def test_FIBR0567_a_lock_interrupts_the_download_whose_prompt_it_closed(
     qtbot, service, tmp_path, monkeypatch
 ):

@@ -64,6 +64,7 @@ row key (they refine a shipped invariant rather than adding a numbered one):
 | FIBR-0152 | Accumulated "what's new": `update_fetch.fetch_releases` reads the same host's `…/releases` list; the slicer keeps every non-draft, non-prerelease body newer than the running version and no newer than the offered one, newest first, each headed by its version; one-behind yields just that release; a failed list read falls back to the single offered body (the offer never depends on it). |
 | FIBR-0170 | `download_and_verify` returns a **fresh** temp written from the verified in-memory buffer, and deletes the download temp it re-read those bytes from — so the file the installer swaps in is the file the signature check passed. |
 | FIBR-0567 | A lock interrupts the download whose prompt it closes, and closing the window drains every update worker still running, a superseded download included. |
+| FIBR-0574 | Once the window is closing, no update result opens a prompt or a message, and a download already verified is deleted, not installed. |
 | FIBR-0568 | A relaunch-log line naming a path that is not UTF-8 is written escaped, so the relaunch and the exit still happen; the verified download is flushed to disk before the installer gets it. |
 
 **Coverage honesty (INV-3/INV-4):** the Linux gate tests the **command/env

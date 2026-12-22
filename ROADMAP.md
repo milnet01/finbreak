@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=574 -->
+<!-- ants-roadmap-id-high-water: FIBR=575 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -3971,7 +3971,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: in-session-2026-12-22 (full gate run).
 
-- 📋 [FIBR-0570] **Backup: a restore that fails half-way must offer the original vault back, not first-run setup.**
+- 🚧 [FIBR-0570] **Backup: a restore that fails half-way must offer the original vault back, not first-run setup.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _route_pre_login — when _install fails
     after moving the live pair aside, Cancel opens first-run setup while
@@ -3996,7 +3996,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
 
-- 📋 [FIBR-0572] **Backup and restore: small message bugs around the wait cursor and status bar.**
+- 🚧 [FIBR-0572] **Backup and restore: small message bugs around the wait cursor and status bar.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _on_restore_requested and
     _on_backup_export_requested — failure messages open inside the except
@@ -4023,7 +4023,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: screenshot-refresh-2026-12-22.
 
-- 📋 [FIBR-0574] **Updater: an update found while the window is closing opens a prompt and keeps finbreak running.**
+- 🚧 [FIBR-0574] **Updater: an update found while the window is closing opens a prompt and keeps finbreak running.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _drain_update_workers — waits for a
     running check but does not silence its result. With the vault unlocked,
@@ -4037,6 +4037,32 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** Closing finbreak while it checks for updates always closes it, instead of leaving an update question behind.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0567 review).
+
+- 📋 [FIBR-0575] **Backup: the start-up recovery of a broken-off restore can lose the original vault when it fails too.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _reconcile_interrupted_restore — moves
+    the database back before its sidecar. If the sidecar then sticks, the
+    next start finds no matching pair, and where an older .old set exists
+    it puts that older database over the original. Confirmed by a probe.
+    Use _undo_install's order: sidecar, journals, flush, database last.
+  - same function — takes the highest stamp as the interrupted restore's.
+    After a clock set back that is an older set, and the original's only
+    sidecar can be overwritten. Confirmed by a probe. Likely fix: _install
+    picks a stamp above every existing one.
+  - src/finbreak/ui/main_window.py _recover_unpaired_db — moves the
+    database before its journal; a stuck journal is then never put back,
+    so recent transactions go missing silently. Confirmed by a probe.
+  - FIBR-0014 D4 (ii) — a crash in a first restore leaves a lone vault.db;
+    the launch is promised to clean it up, and does not.
+  - src/finbreak/ui/main_window.py broken_vault_text — tells the user to
+    keep the .old files only; the sidecar may already be back and journals
+    end in .old-wal. Say to leave every file in the folder alone.
+  - src/finbreak/services/backup.py restore_backup — an I/O or permission
+    error while installing tells the user to check the file and password.
+  Reproduce each before changing code. Do this before FIBR-0571.
+  **Layman:** If putting your old vault back fails twice in a row, finbreak still keeps every file it needs to try again.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0570 review).
 
 ## v1.0.x — patch stream
 

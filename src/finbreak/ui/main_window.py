@@ -35,6 +35,7 @@ import shiboken6
 from PySide6.QtCharts import QChartView
 from PySide6.QtCore import (
     QByteArray,
+    QCoreApplication,
     QDeadlineTimer,
     QEvent,
     QObject,
@@ -359,6 +360,27 @@ for (var i = 0; i < wins.length; i++) {
 """
 
 
+def broken_vault_text(exc: VaultStateError) -> str:
+    """What to tell the user when the vault files on disk do not make a vault
+    and finbreak must close; shared by ``app.run`` and the window's restore."""
+    if not isinstance(exc, InterruptedRestoreError):
+        return QCoreApplication.translate(
+            "App",
+            "The vault install is incomplete or corrupt:\n{error}\n\n"
+            "Remove the partial data files to start over.",
+        ).format(error=exc)
+    return QCoreApplication.translate(
+        "App",
+        "finbreak was interrupted while restoring a backup, and could not "
+        "put your previous data back.\n\n"
+        "Your previous data is safe. It is kept in files ending in "
+        "“.old” in this folder:\n{folder}\n\n"
+        "Do not delete those files. If the folder is read-only or the disk "
+        "is full, fix that and start finbreak again: it will finish putting "
+        "your data back by itself.",
+    ).format(folder=exc.directory)
+
+
 class MainWindow(QMainWindow):
     def __init__(
         self,
@@ -410,6 +432,7 @@ class MainWindow(QMainWindow):
         # its answer, a check started on the locked screen still answers (FIBR-0394).
         self._manual_check_started_unlocked = True
         self._download_worker: DownloadWorker | None = None
+        self._closing = False  # set by closeEvent: no update result may act (FIBR-0574)
         self._dialog: QDialog | None = None  # the current modal dialog, if any
         self._live: QWidget | None = None  # the current content widget, if any
         self._workspace: QTabWidget | None = None  # the tabbed workspace, when live
@@ -1242,6 +1265,7 @@ class MainWindow(QMainWindow):
             return  # Cancelled the save dialog — a clean no-op (dialog stays open).
         if self._locked_during_picker(dialog):
             return
+        failure = ""  # shown once the wait cursor is gone (FIBR-0572)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             PdfExportService(self._service.vault).export(options, path, today)
@@ -1252,15 +1276,10 @@ class MainWindow(QMainWindow):
             # retry or pick another location. Anything else is a genuine bug and is
             # left to propagate (coding.md § 2) rather than mis-reported as a save
             # error.
-            QMessageBox.warning(
-                self,
-                self.tr("Export failed"),
-                self.tr(
-                    "Sorry, the report couldn't be saved there. Please choose "
-                    "another location and try again."
-                ),
+            failure = self.tr(
+                "Sorry, the report couldn't be saved there. Please choose "
+                "another location and try again."
             )
-            return
         finally:
             # `finally`, not a restore on each of the three exits (FIBR-0216). The
             # two enumerated paths each had one and the "genuine bug propagates"
@@ -1268,6 +1287,9 @@ class MainWindow(QMainWindow):
             # wait cursor was the one not covered. Both backup handlers already got
             # this right; this one is now their shape.
             QApplication.restoreOverrideCursor()
+        if failure:
+            QMessageBox.warning(self, self.tr("Export failed"), failure)
+            return  # the dialog stays open to retry
         self._teardown_dialog()
         self._status(self.tr("Report exported"))
 
@@ -1308,6 +1330,7 @@ class MainWindow(QMainWindow):
             return  # cancelled the save dialog — clean no-op, dialog stays open
         if self._locked_during_picker(dialog):
             return
+        failure = ""  # shown once the wait cursor is gone (FIBR-0572)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             BackupService(self._service.vault, self._service).export_backup(
@@ -1316,25 +1339,15 @@ class MainWindow(QMainWindow):
         except BackupDestinationError:
             # The picked file IS the vault (or beside it, owned by the open
             # connection); writing there would destroy what is being backed up.
-            QMessageBox.warning(
-                self,
-                self.tr("Backup failed"),
-                self.tr(
-                    "That file is the vault itself, so finbreak won't write a "
-                    "backup over it. Please choose another name or folder."
-                ),
+            failure = self.tr(
+                "That file is the vault itself, so finbreak won't write a "
+                "backup over it. Please choose another name or folder."
             )
-            return
         except BackupMemoryError:
-            QMessageBox.warning(
-                self,
-                self.tr("Backup failed"),
-                self.tr(
-                    "Saving a backup needs more memory than this computer has "
-                    "free. Close some other programs, then try again."
-                ),
+            failure = self.tr(
+                "Saving a backup needs more memory than this computer has "
+                "free. Close some other programs, then try again."
             )
-            return
         except BackupError:
             # Apart from the two refusals above, export raises BackupError
             # from one place — the INV-14 size refusal; every other raise in
@@ -1343,33 +1356,26 @@ class MainWindow(QMainWindow):
             # NOT the generic copy below: no other location makes an over-cap
             # vault fit, so "choose another location" would send the user round a
             # loop that cannot succeed.
-            QMessageBox.warning(
-                self,
-                self.tr("Backup failed"),
-                self.tr(
-                    "Sorry, this vault is too large to back up. finbreak won't "
-                    "write a backup it wouldn't be able to restore."
-                ),
+            failure = self.tr(
+                "Sorry, this vault is too large to back up. finbreak won't "
+                "write a backup it wouldn't be able to restore."
             )
-            return
         except (VaultLockedError, OSError, ValueError, DatabaseError):
             # A vault auto-lock mid-export (VaultLockedError), an unwritable path /
             # disk-full (OSError), or a SQLCipher engine error while sqlcipher_export
             # writes the intermediate DB (DatabaseError — an OperationalError isn't an
             # OSError). export_backup left no partial .fbk; keep the dialog open.
-            QMessageBox.warning(
-                self,
-                self.tr("Backup failed"),
-                self.tr(
-                    "Sorry, the backup couldn't be saved there. Please choose "
-                    "another location and try again."
-                ),
+            failure = self.tr(
+                "Sorry, the backup couldn't be saved there. Please choose "
+                "another location and try again."
             )
-            return
         finally:
             # Restore on EVERY path — success, the caught set, or an uncaught bug —
             # so a stuck wait cursor never survives the export.
             QApplication.restoreOverrideCursor()
+        if failure:
+            QMessageBox.warning(self, self.tr("Backup failed"), failure)
+            return  # the dialog stays open to retry
         self._teardown_dialog()
         self._status(self.tr("Backup saved"))
 
@@ -1759,43 +1765,44 @@ class MainWindow(QMainWindow):
         if source is None:
             return
         new_master = dialog.new_master_password()
+        stranded: VaultStateError | None = None
+        failure = ""  # shown once the wait cursor is gone (FIBR-0572)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             BackupService(self._service.vault, self._service).restore_backup(
                 source, dialog.backup_password(), new_master
             )
+        except VaultStateError as exc:  # broke off, and could not be undone
+            stranded = exc
         except BackupStorageError:
-            QMessageBox.warning(
-                self,
-                self.tr("Restore failed"),
-                self.tr(
-                    "There isn't enough free disk space to restore that backup. "
-                    "Free up some space, then try again."
-                ),
+            failure = self.tr(
+                "There isn't enough free disk space to restore that backup. "
+                "Free up some space, then try again."
             )
-            return  # on-disk vault unchanged; dialog stays open to retry
         except BackupMemoryError:
-            QMessageBox.warning(
-                self,
-                self.tr("Restore failed"),
-                self.tr(
-                    "Restoring that backup needs more memory than this computer "
-                    "has free. Close some other programs, then try again."
-                ),
+            failure = self.tr(
+                "Restoring that backup needs more memory than this computer "
+                "has free. Close some other programs, then try again."
             )
-            return  # on-disk vault unchanged; dialog stays open to retry
         except (BackupError, ValueError):
-            QMessageBox.warning(
-                self,
-                self.tr("Restore failed"),
-                self.tr(
-                    "That backup couldn't be restored. Check the file and the "
-                    "backup password, then try again."
-                ),
+            failure = self.tr(
+                "That backup couldn't be restored. Check the file and the "
+                "backup password, then try again."
             )
-            return  # on-disk vault unchanged; dialog stays open to retry
         finally:
             QApplication.restoreOverrideCursor()  # every path — no stuck cursor
+        if stranded is not None:
+            # What a start in this state says and does. Any screen here would
+            # offer a new vault, or a second restore, over the only copy of the
+            # old one (FIBR-0570).
+            self._closing = True  # no update answer may open over the message
+            self._teardown_dialog()
+            QMessageBox.critical(self, "finbreak", broken_vault_text(stranded))
+            self.close()
+            return
+        if failure:
+            QMessageBox.warning(self, self.tr("Restore failed"), failure)
+            return  # on-disk vault unchanged; the dialog stays open to retry
         self._teardown_dialog()
         # The restore set a NEW master password (FIBR-0014 INV-3), so the
         # vault-coupled window.ini keys — the throttle lockout and the hint —
@@ -1804,8 +1811,8 @@ class MainWindow(QMainWindow):
         UnlockThrottle().reset()
         clear_hint()
         if self._unlock_restored(new_master):
-            self._status(self.tr("Backup restored"))
             self._enter_unlocked()
+            self._status(self.tr("Backup restored"))  # over its "Unlocked"
             return
         QMessageBox.warning(
             self,
@@ -1973,8 +1980,14 @@ class MainWindow(QMainWindow):
     def _maybe_show_pending_offer(self) -> None:
         info = self._pending_update
         # Only when we hold an offer, are unlocked, and no other dialog is up —
-        # two app-modals cannot share the single self._dialog slot (D15).
-        if info is None or not self._unlocked or self._dialog is not None:
+        # two app-modals cannot share the single self._dialog slot (D15). Nor
+        # once closing: the prompt would keep the process running (FIBR-0574).
+        if (
+            info is None
+            or self._closing
+            or not self._unlocked
+            or self._dialog is not None
+        ):
             return
         self._pending_update = None  # shown at most once per launch (D15)
         self._offered_update = info
@@ -2013,16 +2026,18 @@ class MainWindow(QMainWindow):
         self._manual_check_worker = worker
         worker.start()
 
-    def _locked_since_manual_check(self) -> bool:
-        """True when an idle auto-lock fired between the click and the reply, so
-        the answer must not pop over the lock screen (FIBR-0216). A check started
-        on the locked screen — reachable after Cancel on the unlock dialog, with
-        Help still enabled — answers there, since it opened over that screen
-        (FIBR-0394)."""
-        return self._manual_check_started_unlocked and not self._unlocked
+    def _manual_check_unwanted(self) -> bool:
+        """True when the window is closing (FIBR-0574), or when an idle auto-lock
+        fired between the click and the reply, so the answer must not pop over
+        the lock screen (FIBR-0216). A check started on the locked screen —
+        reachable after Cancel on the unlock dialog, with Help still enabled —
+        answers there, since it opened over that screen (FIBR-0394)."""
+        return self._closing or (
+            self._manual_check_started_unlocked and not self._unlocked
+        )
 
     def _on_manual_check_up_to_date(self) -> None:
-        if self._locked_since_manual_check():
+        if self._manual_check_unwanted():
             return
         QMessageBox.information(
             self,
@@ -2045,7 +2060,7 @@ class MainWindow(QMainWindow):
         # path guards on `self._dialog is prompt`; these own no dialog of their
         # own, so they compare the lock flag `_lock` clears with its value at the
         # click (FIBR-0216, FIBR-0394).
-        if self._locked_since_manual_check():
+        if self._manual_check_unwanted():
             return
         QMessageBox.warning(
             self,
@@ -2085,9 +2100,12 @@ class MainWindow(QMainWindow):
     def _download_prompt_live(self, prompt: QDialog | None) -> bool:
         """Whether *prompt*, the one a download started from, still holds the
         dialog slot. An auto-lock tears it down mid-download, and then the result
-        is dropped (INV-9)."""
+        is dropped (INV-9), as it is once the window is closing (FIBR-0574)."""
         return (
-            self._dialog is prompt and prompt is not None and shiboken6.isValid(prompt)
+            not self._closing
+            and self._dialog is prompt
+            and prompt is not None
+            and shiboken6.isValid(prompt)
         )
 
     def _on_download_progress(
@@ -2347,6 +2365,9 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self._save_geometry()  # persist size/position/state/tab on quit (D7)
+        # Before the drain: a worker that ends inside its wait has its result
+        # queued for this window, and it arrives after the close (FIBR-0574).
+        self._closing = True
         self._drain_update_workers()
         super().closeEvent(event)
 

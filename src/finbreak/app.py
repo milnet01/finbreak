@@ -22,7 +22,7 @@ from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from finbreak import paths, single_instance
-from finbreak.errors import FinbreakError, InterruptedRestoreError, VaultStateError
+from finbreak.errors import FinbreakError, VaultStateError
 from finbreak.loader_env import restore_system_loader_env
 from finbreak.log_file import install_log_file
 from finbreak.services.auth import AuthService
@@ -31,7 +31,7 @@ from finbreak.services.update_installer import detect_installer
 from finbreak.ui._worker import settle_detached_workers
 from finbreak.ui.icons import app_icon
 from finbreak.ui.language import LanguageController, load_language_pref
-from finbreak.ui.main_window import MainWindow
+from finbreak.ui.main_window import MainWindow, broken_vault_text
 from finbreak.ui.theme import ThemeController, load_theme_pref
 
 # Translation outside a QObject (this module is not one) calls
@@ -159,32 +159,8 @@ def run(argv: list[str] | None = None) -> int:
             theme_controller=theme_controller,
             language_controller=language_controller,
         )
-    except InterruptedRestoreError as exc:
-        QMessageBox.critical(
-            None,
-            "finbreak",
-            QCoreApplication.translate(
-                "App",
-                "finbreak was interrupted while restoring a backup, and could not "
-                "put your previous data back.\n\n"
-                "Your previous data is safe. It is kept in files ending in "
-                "“.old” in this folder:\n{folder}\n\n"
-                "Do not delete those files. If the folder is read-only or the disk "
-                "is full, fix that and start finbreak again: it will finish putting "
-                "your data back by itself.",
-            ).format(folder=exc.directory),
-        )
-        return 1
     except VaultStateError as exc:
-        QMessageBox.critical(
-            None,
-            "finbreak",
-            QCoreApplication.translate(
-                "App",
-                "The vault install is incomplete or corrupt:\n{error}\n\n"
-                "Remove the partial data files to start over.",
-            ).format(error=exc),
-        )
+        QMessageBox.critical(None, "finbreak", broken_vault_text(exc))
         return 1
 
     window.show()

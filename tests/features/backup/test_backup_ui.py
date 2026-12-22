@@ -445,6 +445,268 @@ def test_FIBR0565_the_verify_dialog_names_the_memory(qtbot):
     assert "memory" in dialog._result.text(), dialog._result.text()
 
 
+def _restore_window(qtbot, tmp_path, *, over_a_vault: bool):
+    """A window with the restore dialog filled in, ready for
+    ``_on_restore_requested``. Returns (window, service, data directory)."""
+    from finbreak.ui.main_window import MainWindow
+
+    fbk = _make_fbk(tmp_path, account="From the backup")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    pair = (dest / "vault.db", dest / "vault.kdf.json")
+    if over_a_vault:
+        service = _seeded(pair)
+        service.lock()
+    else:
+        service = AuthService(*pair)
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    window._open_restore()
+    restore = window._dialog
+    assert isinstance(restore, BackupRestoreDialog)
+    restore._source_field.setText(str(fbk))
+    restore._backup_password.setText(_BACKUP_PW)
+    restore._new_master.setText(_M2)
+    restore._confirm_master.setText(_M2)
+    return window, service, dest
+
+
+def _refuse_replace(monkeypatch, refused) -> None:
+    """Make ``os.replace`` fail for each (src, dst) that ``refused`` picks."""
+    from pathlib import Path
+
+    from finbreak.services import backup
+
+    real = backup.os.replace
+
+    def replace(src, dst):
+        if refused(Path(src), Path(dst)):
+            raise OSError(5, "Input/output error")
+        return real(src, dst)
+
+    monkeypatch.setattr(backup.os, "replace", replace)
+
+
+_BREAKS = {
+    # the sidecar cannot be moved aside, so only the database was
+    "sidecar aside": lambda src, dst: dst.name.startswith("vault.kdf.json."),
+    # both are aside, and nothing can be installed
+    "database install": lambda src, dst: (
+        dst.name == "vault.db" and src.parent.name.startswith("restore-")
+    ),
+    # the restored database is in, its sidecar is not
+    "sidecar install": lambda src, dst: (
+        dst.name == "vault.kdf.json"
+        and src.parent.name.startswith("restore-")
+        and dst.parent != src.parent  # not the assembly's own sidecar write
+    ),
+}
+
+
+@pytest.mark.parametrize("where", _BREAKS)
+def test_FIBR0570_a_restore_that_breaks_off_puts_the_original_back(
+    qtbot, tmp_path, monkeypatch, where
+):
+    """The original existed only as ``.old`` files, and Cancel then offered to
+    create a new vault, or raised out of the slot."""
+    from finbreak.ui import main_window
+
+    window, service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    before = {p.name: p.read_bytes() for p in dest.iterdir()}
+    at_warning: list[dict[str, bytes]] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox,
+        "warning",
+        lambda *a: at_warning.append({p.name: p.read_bytes() for p in dest.iterdir()}),
+    )
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, _BREAKS[where])
+        window._on_restore_requested()
+
+    assert len(at_warning) == 1, "one failure message"
+    assert at_warning[0].keys() == before.keys(), sorted(at_warning[0])
+    assert at_warning[0] == before, "the original's files are back, unchanged"
+    window._dialog.reject()  # Cancel
+    assert isinstance(window._dialog, UnlockDialog), window._dialog
+    assert service.unlock(bytearray(_PW)), "the original vault opens"
+    service.lock()
+
+
+def test_FIBR0570_a_first_restore_that_breaks_off_leaves_no_orphan(
+    qtbot, tmp_path, monkeypatch
+):
+    """With no vault to put back, the restored database was left without its
+    sidecar, and Cancel raised ``VaultStateError`` out of the slot."""
+    from finbreak.ui import main_window
+
+    window, _service, dest = _restore_window(qtbot, tmp_path, over_a_vault=False)
+    monkeypatch.setattr(main_window.QMessageBox, "warning", lambda *a: None)
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, _BREAKS["sidecar install"])
+        window._on_restore_requested()
+
+    assert list(dest.iterdir()) == []
+    window._dialog.reject()  # Cancel
+    assert isinstance(window._dialog, FirstRunDialog), window._dialog
+
+
+@pytest.mark.parametrize("stuck", ["vault.db", "vault.kdf.json"])
+def test_FIBR0570_an_original_that_cannot_go_back_closes_finbreak(
+    qtbot, tmp_path, monkeypatch, stuck
+):
+    """The original is then only in ``.old`` files. The window says so and closes,
+    as a start in that state does, and the next start finishes the job."""
+    from finbreak.ui import main_window
+
+    window, _service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    window.show()
+    original = {p.name: p.read_bytes() for p in dest.iterdir()}
+    told: list[str] = []
+    closing: list[bool] = []
+
+    def tell(_p, _t, text):
+        told.append(text)
+        closing.append(window._closing)
+
+    for box in ("warning", "critical"):
+        monkeypatch.setattr(main_window.QMessageBox, box, tell)
+    with monkeypatch.context() as scoped:
+        _refuse_replace(
+            scoped,
+            lambda src, dst: (
+                _BREAKS["sidecar install"](src, dst)
+                or (src.name.endswith(".old") and dst.name == stuck)
+            ),
+        )
+        window._on_restore_requested()
+
+    assert len(told) == 1, told
+    assert ".old" in told[0] and str(dest) in told[0], told[0]
+    assert closing == [True], "an update answer may not open over the message"
+    assert window._dialog is None, "no first-run or restore window is left"
+    assert window.isHidden(), "finbreak closes"
+
+    reopened = AuthService(dest / "vault.db", dest / "vault.kdf.json")
+    window2 = main_window.MainWindow(reopened)
+    qtbot.addWidget(window2)
+    assert isinstance(window2._dialog, UnlockDialog)
+    assert {n: (dest / n).read_bytes() for n in original} == original
+    assert reopened.unlock(bytearray(_PW)), "the original vault opens"
+    reopened.lock()
+
+
+def test_FIBR0570_an_orphan_that_cannot_be_removed_closes_finbreak(
+    qtbot, tmp_path, monkeypatch
+):
+    """With no old vault, that was reported as an ordinary failure, and Cancel
+    then raised out of the slot."""
+    from pathlib import Path
+
+    from finbreak.ui import main_window
+
+    window, _service, dest = _restore_window(qtbot, tmp_path, over_a_vault=False)
+    window.show()
+    told: list[str] = []
+    for box in ("warning", "critical"):
+        monkeypatch.setattr(
+            main_window.QMessageBox, box, lambda _p, _t, text: told.append(text)
+        )
+    real_unlink = Path.unlink
+
+    def unlink(self, *a, **k):
+        if self == dest / "vault.db":
+            raise OSError(5, "Input/output error")
+        return real_unlink(self, *a, **k)
+
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, _BREAKS["sidecar install"])
+        scoped.setattr(Path, "unlink", unlink)
+        window._on_restore_requested()
+
+    assert len(told) == 1 and str(dest / "vault.db") in told[0], told
+    assert ".old" not in told[0], "there is no old vault to point at"
+    assert window._dialog is None and window.isHidden()
+
+
+def test_FIBR0572_a_restore_failure_shows_with_the_normal_pointer(
+    qtbot, tmp_path, monkeypatch
+):
+    """The message opened inside the except arm, so the wait cursor stayed up
+    until it was dismissed."""
+    from PySide6.QtWidgets import QApplication
+
+    from finbreak.errors import BackupError, BackupMemoryError, BackupStorageError
+    from finbreak.ui import main_window
+
+    window, _service, _dest = _restore_window(qtbot, tmp_path, over_a_vault=False)
+    cursors: list[object] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox,
+        "warning",
+        lambda *a: cursors.append(QApplication.overrideCursor()),
+    )
+    for error in (BackupStorageError, BackupMemoryError, BackupError):
+
+        def fails(*a, error=error, **k):
+            raise error("no")
+
+        monkeypatch.setattr(BackupService, "restore_backup", fails)
+        window._on_restore_requested()
+    assert cursors == [None, None, None]
+
+
+def test_FIBR0572_an_export_failure_shows_with_the_normal_pointer(
+    qtbot, paths, monkeypatch
+):
+    """The backup export and the PDF report share the shape, so both are here."""
+    from PySide6.QtWidgets import QApplication, QFileDialog
+
+    from finbreak.errors import (
+        BackupDestinationError,
+        BackupError,
+        BackupMemoryError,
+    )
+    from finbreak.services.pdf_export import PdfExportService
+    from finbreak.ui import main_window
+
+    auth = _seeded(paths)
+    window = main_window.MainWindow(auth)
+    qtbot.addWidget(window)
+    window._enter_unlocked()
+    out = paths[0].parent / "x.out"
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(out), ""))
+    )
+    cursors: list[object] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox,
+        "warning",
+        lambda *a: cursors.append(QApplication.overrideCursor()),
+    )
+    window._open_backup_export()
+    for error in (BackupDestinationError, BackupMemoryError, BackupError, OSError):
+
+        def fails(*a, error=error, **k):
+            raise error("no")
+
+        monkeypatch.setattr(BackupService, "export_backup", fails)
+        window._on_backup_export_requested()
+    monkeypatch.setattr(PdfExportService, "export", fails)
+    window._teardown_dialog()
+    window._open_export()
+    window._on_export_requested()
+    assert cursors == [None] * 5
+    auth.lock()
+
+
+def test_FIBR0572_a_finished_restore_stays_in_the_status_bar(qtbot, tmp_path):
+    """ "Unlocked" replaced it in the same call."""
+    window, service, _dest = _restore_window(qtbot, tmp_path, over_a_vault=False)
+    window._on_restore_requested()
+    assert window.statusBar().currentMessage() == "Backup restored"
+    service.lock()
+
+
 def test_FIBR0394_restore_clears_the_replaced_vaults_hint_and_lockout(qtbot, tmp_path):
     """A restore always sets a NEW master password (INV-3), so the window.ini
     hint and unlock-throttle count belong to a password that no longer opens the

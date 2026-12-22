@@ -507,14 +507,18 @@ def test_INV5_existing_vault_moved_aside_not_destroyed(tmp_path):
     assert dest.unlock(bytearray(b"the original dest master")) is False
 
 
-def test_INV5_failure_after_move_aside_leaves_recoverable_old_pair(tmp_path):
+def test_INV5_failure_after_move_aside_puts_the_old_pair_back(tmp_path):
     fbk, _snapshot = _export_from_seed(tmp_path)
     dest = _dest_auth(tmp_path)
     dest.first_run(bytearray(b"the original dest master"), "USD")
     dest.lock()
 
+    before = {p.name: p.read_bytes() for p in (tmp_path / "dest").iterdir()}
+
     def boom(role: str, buf: bytearray) -> None:
         if role == "post_move_aside":
+            olds = list((tmp_path / "dest").glob("*.old"))
+            assert len(olds) == 2, "the old pair is aside before the install"
             raise RuntimeError("injected failure right after the move-aside")
 
     with pytest.raises(RuntimeError):
@@ -522,14 +526,72 @@ def test_INV5_failure_after_move_aside_leaves_recoverable_old_pair(tmp_path):
             fbk, _BACKUP_PW, _M2, on_key=boom
         )
 
-    olds = sorted((tmp_path / "dest").glob("*.old"))
-    assert len(olds) == 2, "the old vault is recoverable from the *.old pair"
-    assert all(p.stat().st_size > 0 for p in olds), "the *.old copies are intact"
-    # The failure fired after move-aside, before install, so the live vault.db was
-    # renamed to *.old and no new one installed — nothing silently lost (INV-5).
-    assert not (tmp_path / "dest" / "vault.db").exists(), (
-        "the original vault.db is safely moved aside, not overwritten in place"
-    )
+    after = {p.name: p.read_bytes() for p in (tmp_path / "dest").iterdir()}
+    assert after == before, "the original pair is back in place, unchanged (INV-5)"
+
+
+def test_FIBR0570_the_undo_flushes_before_the_old_database_goes_back(
+    tmp_path, monkeypatch
+):
+    """The renames of an undo are not ordered on disk until the folder is
+    flushed, so a power cut could keep the database's and lose the sidecar's."""
+    import finbreak.services.backup as backup_mod
+
+    fbk, _snapshot = _export_from_seed(tmp_path)
+    auth, d, _vb, _sb = _dest_with_vault(tmp_path)
+    events: list[str] = []
+    real_replace, real_flush = backup_mod.os.replace, backup_mod.fsync_dir
+
+    def replace(src, dst):
+        real_replace(src, dst)
+        if Path(src).suffix == ".old":
+            events.append(Path(dst).name)
+
+    def flush(directory):
+        events.append("flush")
+        real_flush(directory)
+
+    def boom(role: str, buf: bytearray) -> None:
+        if role == "post_move_aside":
+            events.clear()
+            raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(backup_mod.os, "replace", replace)
+    monkeypatch.setattr(backup_mod, "fsync_dir", flush)
+    with pytest.raises(BackupError):
+        BackupService(auth.vault, auth).restore_backup(
+            fbk, _BACKUP_PW, _M2, on_key=boom
+        )
+    assert events == ["vault.kdf.json", "flush", "vault.db", "flush"], events
+
+
+def test_FIBR0570_a_lone_journal_that_cannot_go_back_is_no_old_vault(
+    tmp_path, monkeypatch
+):
+    """With only an orphan journal moved aside, a failed undo must not say an
+    old vault is kept in ``.old`` files: there is none."""
+    import finbreak.services.backup as backup_mod
+
+    fbk, _snapshot = _export_from_seed(tmp_path)
+    dest = _dest_auth(tmp_path)
+    (tmp_path / "dest" / "vault.db-wal").write_bytes(b"orphan")
+    real_replace = backup_mod.os.replace
+
+    def replace(src, dst):
+        if Path(src).name.endswith(".old-wal"):
+            raise OSError(5, "Input/output error")
+        real_replace(src, dst)
+
+    def boom(role: str, buf: bytearray) -> None:
+        if role == "post_move_aside":
+            raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(backup_mod.os, "replace", replace)
+    with pytest.raises(BackupError):
+        BackupService(dest.vault, dest).restore_backup(
+            fbk, _BACKUP_PW, _M2, on_key=boom
+        )
+    assert dest.state() == "first_run"
 
 
 def test_INV15_install_fsyncs_files_and_each_distinct_parent_dir(tmp_path, monkeypatch):
