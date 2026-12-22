@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=575 -->
+<!-- ants-roadmap-id-high-water: FIBR=576 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -4063,6 +4063,20 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** If putting your old vault back fails twice in a row, finbreak still keeps every file it needs to try again.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0570 review).
+
+- 📋 [FIBR-0576] **Backup: warn before a second restore deletes the original vault's safety copy.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _on_restore_requested — a successful
+    restore removes every older .old set
+    (src/finbreak/services/backup.py _prune_superseded_old_copies), so a
+    second restore deletes the original vault's copy with no warning.
+    Ask first when an older set would go; Cancel changes nothing on disk.
+    Decided by the user 2026-12-22.
+  - Update FIBR-0014 INV-5 and tests/features/backup/spec.md INV-17.
+  Do it with FIBR-0575, after it.
+  **Layman:** If restoring again would delete the last copy of your original vault, finbreak asks you first.
+  Kind: fix.
+  Source: user decision 2026-12-22 (open question from the FIBR-0566 review).
 
 ## v1.0.x — patch stream
 
