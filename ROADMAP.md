@@ -4015,6 +4015,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     the toolbar icons listen to themeChanged. Seen in v1.1.0 on Forecast:
     dark to light left the axis labels nearly invisible. Home is by
     reading. Redraw the charts on themeChanged.
+  2026-12-22: confirmed on Home too, in v1.1.0. scripts/capture_screenshots.py
+  switches the theme on an open window, and the Midnight dashboard's chart
+  legends come out nearly black on dark. After the fix, recapture the
+  screenshots; the dashboard picture on the website shows the same fault.
   **Layman:** Chart labels stay readable when you switch between the light and dark look.
   Kind: fix.
   Source: screenshot-refresh-2026-12-22.
