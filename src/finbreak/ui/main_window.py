@@ -25,6 +25,7 @@ import contextlib
 import errno
 import logging
 import os
+import shutil
 import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -86,6 +87,7 @@ from finbreak.errors import (
     BackupError,
     BackupMemoryError,
     BackupStorageError,
+    BackupWriteError,
     InterruptedRestoreError,
     UpdateDownloadError,
     UpdateError,
@@ -167,6 +169,7 @@ from finbreak.ui.transfers import TransfersWidget
 from finbreak.ui.unlock import UnlockDialog
 from finbreak.ui.update_dialog import UpdateDialog
 from finbreak.ui.user_text import user_text
+from finbreak.vault import restore_assembly_dirs
 
 # The three .github/FUNDING.yml donate URLs (D6/INV-8). Kept in sync with that
 # file by hand — the INV-8a test reads FUNDING.yml and fails on any drift.
@@ -373,11 +376,11 @@ def broken_vault_text(exc: VaultStateError) -> str:
         "App",
         "finbreak was interrupted while restoring a backup, and could not "
         "put your previous data back.\n\n"
-        "Your previous data is safe. It is kept in files ending in "
-        "“.old” in this folder:\n{folder}\n\n"
-        "Do not delete those files. If the folder is read-only or the disk "
-        "is full, fix that and start finbreak again: it will finish putting "
-        "your data back by itself.",
+        "Your previous data is safe. It is kept in this folder:\n{folder}\n\n"
+        "Leave every file in that folder alone: do not delete, move or rename "
+        "any of them. If the folder is read-only or the disk is full, fix that "
+        "and start finbreak again: it will finish putting your data back by "
+        "itself.",
     ).format(folder=exc.directory)
 
 
@@ -1629,9 +1632,11 @@ class MainWindow(QMainWindow):
         crash between those two renames leaves a **mixed** live pair. This acts ONLY
         on that exact signature — a mixed live state AND ``*.old`` copies present —
         which never occurs in normal operation, so a healthy or clean-first-run
-        vault is untouched. The original is restored into place (the half-installed
-        orphan discarded); the user lands on the unlock screen, whose 'Restore from
-        a backup' affordance lets them retry if they were locked out."""
+        vault is untouched. With no copies at all, a crashed FIRST restore is
+        finished instead (``_finish_crashed_first_restore``). The original is
+        restored into place (the half-installed orphan discarded); the user lands on
+        the unlock screen, whose 'Restore from a backup' affordance lets them retry if
+        they were locked out."""
         vault_path = self._service.vault.vault_path
         sidecar_path = self._service.vault.sidecar_path
 
@@ -1653,13 +1658,15 @@ class MainWindow(QMainWindow):
         if db_olds and not vault_path.exists() and sidecar_path.exists():
             newest = max(db_olds)
             if newest not in sidecar_olds:
-                self._recover_unpaired_db(db_olds[newest], vault_path, newest)
+                self._recover_original(db_olds[newest], None)
                 return
         # A restore moves BOTH files aside under one stamp, so only a shared stamp is
         # a real original pair — pairing db[-1] with sidecar[-1] independently could
         # mismatch a db with an unrelated sidecar (wrong salt → un-openable).
         common = sorted(set(db_olds) & set(sidecar_olds))
         if not common:
+            if not db_olds and not sidecar_olds:
+                self._finish_crashed_first_restore()
             return  # no complete *.old pair — leave routing to state()
         # Three routes, and only the first is "leave it alone":
         #   "unlock"          -> a clean live pair; the *.old are safety leftovers.
@@ -1676,73 +1683,80 @@ class MainWindow(QMainWindow):
                 return
         except VaultStateError:
             pass
-        # Put the most-recent complete original pair back, discarding the
-        # half-installed orphan (the *.old kept their 0o600 through the rename).
-        #
-        # No unlink first: os.replace overwrites atomically on POSIX and Windows
-        # alike, and unlinking opened the very window described above.
-        #
-        # The WAL siblings travel too. backup.py moves them aside WITH the
-        # database (its _WAL_SIBLINGS loop) and says why: a restored database
-        # installed beside a WAL belonging to a DIFFERENT database under a
-        # DIFFERENT key, and a .old copy left without its journal. Only the
-        # move-aside half of that was fixed (FIBR-0310 P5); this is the move-back
-        # half. Without it the recovered original loses any committed-but-not-
-        # checkpointed tail, and the aborted restore's -wal is left beside it.
-        stamp = common[-1]
+        self._recover_original(db_olds[common[-1]], sidecar_olds[common[-1]])
+
+    def _recover_original(self, old_db: Path, old_sidecar: Path | None) -> None:
+        """Move the vault a broken-off restore set aside back into place. With no
+        ``old_sidecar`` it was never moved, and nothing was installed.
+
+        The order is ``BackupService._undo_install``'s, for the same reason: the
+        old database goes back last, once the rest is on disk, so every stopping
+        point is a state the next start recovers (FIBR-0575). Put back first, a
+        database whose sidecar then stuck had no matching pair left, and the next
+        start put an older vault over it.
+
+        The WAL siblings travel with the database, as ``BackupService._install``
+        moved them aside (FIBR-0313 H4)."""
+        vault_path = self._service.vault.vault_path
+        sidecar_path = self._service.vault.sidecar_path
         # Guarded: this runs inside MainWindow.__init__, on a vault that is
         # mid-surgery, and a read-only or full data directory made an OSError here
         # the app's whole startup -- unlaunchable, with a traceback (FIBR-0327).
-        # A failure leaves everything in place and raises InterruptedRestoreError,
-        # which run() turns into a message naming the situation and what to do.
         try:
-            for suffix in ("", *_WAL_SIBLINGS):
-                live_db = vault_path.with_name(vault_path.name + suffix)
-                old_db = db_olds[stamp].with_name(db_olds[stamp].name + suffix)
-                if old_db.exists():
-                    os.replace(old_db, live_db)
-                else:
-                    live_db.unlink(missing_ok=True)
-            os.replace(sidecar_olds[stamp], sidecar_path)
-            # The renames are atomic; their directory ENTRIES are not durable
-            # until the parent is flushed. Without this a power loss just after
-            # the only recovery path that exists could revert it (FIBR-0314) --
-            # the same rule `backup._install` and
-            # `vault_migration.restore_rollback_copy` already follow, and this
-            # was the last site in that family. `fsync_dir` is best-effort and
-            # cannot raise, so it adds no failure mode to the guard below. A set,
-            # because everything else here treats the two parents as possibly
-            # different while they are normally one directory.
+            if old_sidecar is not None:
+                # The half-installed database, and any journal of its own. On disk
+                # before the sidecar goes back: the two together would pass for a
+                # healthy vault. Only here: with no old sidecar, a journal still
+                # live is the original's own (FIBR-0383).
+                for suffix in ("", *_WAL_SIBLINGS):
+                    vault_path.with_name(vault_path.name + suffix).unlink(
+                        missing_ok=True
+                    )
+                fsync_dir(vault_path.parent)
+                os.replace(old_sidecar, sidecar_path)
+            for suffix in _WAL_SIBLINGS:
+                old = old_db.with_name(old_db.name + suffix)
+                if old.exists():
+                    os.replace(old, vault_path.with_name(vault_path.name + suffix))
+            # A set: the two parents may differ, while normally they are one.
             for directory in {vault_path.parent, sidecar_path.parent}:
                 fsync_dir(directory)
+            os.replace(old_db, vault_path)
+            fsync_dir(vault_path.parent)  # or a power loss reverts it (FIBR-0314)
         except OSError:
-            # The *.old copies are untouched by a partial run -- os.replace either
-            # renames or does nothing -- so a retry once the directory is writable
-            # finds the same signature and recovers then.
-            log.exception("could not recover the interrupted restore from %s", stamp)
+            log.exception("could not recover the interrupted restore from %s", old_db)
             # Raised rather than falling through: state() would report the
             # mixed pair generically, or -- with neither live file present --
             # route to first-run over the kept copies. run() says what happened.
             raise InterruptedRestoreError(vault_path.parent) from None
 
-    @staticmethod
-    def _recover_unpaired_db(old_db: Path, vault_path: Path, stamp: str) -> None:
-        """Move a database set aside without its sidecar back into place.
+    def _finish_crashed_first_restore(self) -> None:
+        """A first restore that crashed between its two installs left the restored
+        database live and its sidecar in the assembly folder: put that in place too
+        (FIBR-0014 D4 (ii), FIBR-0575).
 
-        Unlike the paired route, a live journal sibling is never removed: no
-        restored database was installed, so one still live is the original's own,
-        left there by a crash before it could be moved (FIBR-0383). Failure
-        handling is the paired route's, for the same reason.
-        """
+        Any other lone database could be the user's own, so nothing is touched
+        unless exactly one assembly folder holds a sidecar and no database. Nothing
+        is deleted on the strength of that sign: a wrong match only fails to open."""
+        vault_path = self._service.vault.vault_path
+        sidecar_path = self._service.vault.sidecar_path
+        if not vault_path.exists() or sidecar_path.exists():
+            return
+        assemblies = [
+            folder
+            for folder in restore_assembly_dirs(vault_path)
+            if (folder / sidecar_path.name).exists()
+            and not (folder / vault_path.name).exists()
+        ]
+        if len(assemblies) != 1:
+            return
         try:
-            for suffix in ("", *_WAL_SIBLINGS):
-                old = old_db.with_name(old_db.name + suffix)
-                if old.exists():
-                    os.replace(old, vault_path.with_name(vault_path.name + suffix))
-            fsync_dir(vault_path.parent)
+            os.replace(assemblies[0] / sidecar_path.name, sidecar_path)
         except OSError:
-            log.exception("could not recover the interrupted restore from %s", stamp)
-            raise InterruptedRestoreError(vault_path.parent) from None
+            log.exception("could not finish a crashed first restore")
+            return  # nothing changed; state() reports the lone database
+        fsync_dir(sidecar_path.parent)
+        shutil.rmtree(assemblies[0], ignore_errors=True)
 
     def _route_pre_login(self) -> None:
         """Return to the correct pre-login surface (first-run when no vault, unlock
@@ -1783,6 +1797,12 @@ class MainWindow(QMainWindow):
             failure = self.tr(
                 "Restoring that backup needs more memory than this computer "
                 "has free. Close some other programs, then try again."
+            )
+        except BackupWriteError:
+            failure = self.tr(
+                "finbreak couldn't write to its data folder, so the backup was "
+                "not restored. Check that the disk is working and that the folder "
+                "isn't read-only, then try again."
             )
         except (BackupError, ValueError):
             failure = self.tr(

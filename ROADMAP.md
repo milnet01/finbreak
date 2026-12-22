@@ -4047,7 +4047,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0567 review).
 
-- 📋 [FIBR-0575] **Backup: the start-up recovery of a broken-off restore can lose the original vault when it fails too.**
+- 🚧 [FIBR-0575] **Backup: the start-up recovery of a broken-off restore can lose the original vault when it fails too.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _reconcile_interrupted_restore — moves
     the database back before its sidecar. If the sidecar then sticks, the

@@ -581,7 +581,7 @@ def test_FIBR0570_an_original_that_cannot_go_back_closes_finbreak(
         window._on_restore_requested()
 
     assert len(told) == 1, told
-    assert ".old" in told[0] and str(dest) in told[0], told[0]
+    assert "every file" in told[0] and str(dest) in told[0], told[0]
     assert closing == [True], "an update answer may not open over the message"
     assert window._dialog is None, "no first-run or restore window is left"
     assert window.isHidden(), "finbreak closes"
@@ -593,6 +593,223 @@ def test_FIBR0570_an_original_that_cannot_go_back_closes_finbreak(
     assert {n: (dest / n).read_bytes() for n in original} == original
     assert reopened.unlock(bytearray(_PW)), "the original vault opens"
     reopened.lock()
+
+
+def _broken_off(qtbot, tmp_path, *, older_set: bool):
+    """A restore that crashed between its two installs, over a vault with a
+    journal: (vault path, sidecar path, the original's files by live name)."""
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    pair = (dest / "vault.db", dest / "vault.kdf.json")
+    if older_set:
+        older = AuthService(*pair)
+        older.first_run(bytearray(b"an older master"), "USD")
+        older.lock()
+        for path in pair:
+            path.rename(dest / f"{path.name}.20250101T000000000000.old")
+    _seeded(pair).lock()
+    (dest / "vault.db-wal").write_bytes(b"the original's journal")
+    original = {
+        name: (dest / name).read_bytes()
+        for name in ("vault.db", "vault.db-wal", "vault.kdf.json")
+    }
+    stamp = "20260101T000000000000"
+    for name in ("vault.db", "vault.kdf.json"):
+        (dest / name).rename(dest / f"{name}.{stamp}.old")
+    (dest / "vault.db-wal").rename(dest / f"vault.db.{stamp}.old-wal")
+    pair[0].write_bytes(b"a half-installed new vault with no sidecar yet")
+    return *pair, original
+
+
+@pytest.mark.parametrize("older_set", [False, True])
+@pytest.mark.parametrize("stuck", ["vault.db", "vault.db-wal", "vault.kdf.json"])
+def test_FIBR0575_a_start_that_cannot_finish_recovery_loses_nothing(
+    qtbot, tmp_path, monkeypatch, stuck, older_set
+):
+    """The database went back first, so a sidecar that would not move left it
+    live with no matching pair: the next start put an older vault over it. A
+    journal that would not move was left behind for good, with no message."""
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, original = _broken_off(qtbot, tmp_path, older_set=older_set)
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, lambda src, dst: dst.name == stuck)
+        for _start in range(2):
+            with pytest.raises(VaultStateError):
+                MainWindow(AuthService(vault_p, sidecar_p))
+
+    window = MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(window)
+    assert isinstance(window._dialog, UnlockDialog)
+    assert {n: (vault_p.parent / n).read_bytes() for n in original} == original
+
+
+def test_FIBR0575_recovery_flushes_before_each_step_that_relies_on_the_last(
+    qtbot, tmp_path, monkeypatch
+):
+    """A power cut may keep a later rename and lose an earlier one. The old
+    sidecar beside the restored database, or the old database without its sidecar,
+    would each pass for a healthy vault or strand it."""
+    from pathlib import Path
+
+    from finbreak.ui import main_window as mw
+
+    vault_p, sidecar_p, _original = _broken_off(qtbot, tmp_path, older_set=False)
+    events: list[str] = []
+    real_replace, real_flush, real_unlink = mw.os.replace, mw.fsync_dir, Path.unlink
+
+    def replace(src, dst):
+        real_replace(src, dst)
+        if Path(dst).parent == vault_p.parent:
+            events.append(Path(dst).name)
+
+    def flush(directory):
+        real_flush(directory)
+        if events and events[-1] != "flush":
+            events.append("flush")
+
+    def unlink(self, *a, **k):
+        if self == vault_p:
+            events.append("orphan removed")
+        return real_unlink(self, *a, **k)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(mw.os, "replace", replace)
+        scoped.setattr(mw, "fsync_dir", flush)
+        scoped.setattr(Path, "unlink", unlink)
+        qtbot.addWidget(mw.MainWindow(AuthService(vault_p, sidecar_p)))
+    assert events == [
+        "orphan removed",
+        "flush",
+        "vault.kdf.json",
+        "vault.db-wal",
+        "flush",
+        "vault.db",
+        "flush",
+    ], events
+
+
+@pytest.mark.parametrize("stuck", ["vault.db", "vault.kdf.json"])
+def test_FIBR0575_recovery_picks_the_vault_the_broken_restore_replaced(
+    qtbot, tmp_path, monkeypatch, stuck
+):
+    """After the clock is set back, an older safety copy carries a later stamp
+    than the restore that broke off. Recovery took the older one, and could put its
+    sidecar over the original's only one."""
+    from finbreak.ui import main_window
+
+    window, _service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    original = {p.name: p.read_bytes() for p in dest.iterdir()}
+    for name in original:
+        (dest / f"{name}.29990101T000000000000.old").write_bytes(
+            b"older " + name.encode()
+        )
+    monkeypatch.setattr(main_window.QMessageBox, "critical", lambda *a: None)
+    with monkeypatch.context() as scoped:
+        _refuse_replace(
+            scoped,
+            lambda src, dst: (
+                _BREAKS["sidecar install"](src, dst)
+                or (src.name.endswith(".old") and dst.name == stuck)
+            ),
+        )
+        window._on_restore_requested()
+
+    window2 = main_window.MainWindow(
+        AuthService(dest / "vault.db", dest / "vault.kdf.json")
+    )
+    qtbot.addWidget(window2)
+    assert {n: (dest / n).read_bytes() for n in original} == original
+
+
+def _crash_a_first_restore(qtbot, tmp_path, monkeypatch):
+    """Stop a first restore dead between its two installs, as a killed process
+    would: no undo runs and nothing is tidied. Returns the data directory."""
+    from finbreak.services import backup
+
+    window, _service, dest = _restore_window(qtbot, tmp_path, over_a_vault=False)
+
+    class Killed(BaseException):
+        pass
+
+    def die(*_a):
+        raise Killed
+
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, _BREAKS["sidecar install"])
+        scoped.setattr(BackupService, "_undo_install", die)
+        scoped.setattr(backup.shutil, "rmtree", lambda *a, **k: None)
+        with pytest.raises(Killed):
+            window._on_restore_requested()
+    window._teardown_dialog()  # its Cancel would raise over the lone database
+    assert (dest / "vault.db").exists() and not (dest / "vault.kdf.json").exists()
+    return dest
+
+
+def test_FIBR0575_a_first_restore_that_crashed_is_finished_at_the_next_start(
+    qtbot, tmp_path, monkeypatch
+):
+    """It left the restored database without its sidecar, and every start then
+    refused with "incomplete or corrupt". The sidecar is still in the assembly
+    folder, so the start can finish the job."""
+    from finbreak.ui.main_window import MainWindow
+
+    dest = _crash_a_first_restore(qtbot, tmp_path, monkeypatch)
+    service = AuthService(dest / "vault.db", dest / "vault.kdf.json")
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+
+    assert isinstance(window._dialog, UnlockDialog)
+    assert sorted(p.name for p in dest.iterdir()) == ["vault.db", "vault.kdf.json"]
+    assert service.unlock(bytearray(_M2, "utf-8")), "the restored vault opens"
+    names = service.vault.connection.execute("SELECT name FROM accounts").fetchall()
+    assert ("From the backup",) in names
+    service.lock()
+
+
+@pytest.mark.parametrize("why", ["no assembly", "a sidecar kept aside"])
+def test_FIBR0575_a_lone_database_that_may_be_the_users_is_left_alone(
+    qtbot, tmp_path, monkeypatch, why
+):
+    """Only a crashed first restore may be finished. Any other lone database
+    could be the user's own, so the start refuses and touches nothing."""
+    import shutil
+
+    from finbreak.ui.main_window import MainWindow
+
+    dest = _crash_a_first_restore(qtbot, tmp_path, monkeypatch)
+    if why == "no assembly":
+        for folder in dest.glob("restore-assembly-*"):
+            shutil.rmtree(folder)
+    else:
+        (dest / "vault.kdf.json.20260101T000000000000.old").write_bytes(b"kept")
+    before = sorted(p.relative_to(dest) for p in dest.rglob("*"))
+    database = (dest / "vault.db").read_bytes()
+
+    with pytest.raises(VaultStateError):
+        MainWindow(AuthService(dest / "vault.db", dest / "vault.kdf.json"))
+    assert sorted(p.relative_to(dest) for p in dest.rglob("*")) == before
+    assert (dest / "vault.db").read_bytes() == database
+
+
+def test_FIBR0575_a_disk_error_during_a_restore_does_not_blame_the_password(
+    qtbot, tmp_path, monkeypatch
+):
+    """An I/O or permission error while installing said to check the file and the
+    backup password, when both were right."""
+    from finbreak.ui import main_window
+
+    window, _service, _dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    told: list[str] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox, "warning", lambda _p, _t, text: told.append(text)
+    )
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, _BREAKS["database install"])
+        window._on_restore_requested()
+    assert len(told) == 1 and "password" not in told[0], told
+    assert "folder" in told[0], told
+    assert isinstance(window._dialog, BackupRestoreDialog), "still open to retry"
 
 
 def test_FIBR0570_an_orphan_that_cannot_be_removed_closes_finbreak(
@@ -624,7 +841,7 @@ def test_FIBR0570_an_orphan_that_cannot_be_removed_closes_finbreak(
         window._on_restore_requested()
 
     assert len(told) == 1 and str(dest / "vault.db") in told[0], told
-    assert ".old" not in told[0], "there is no old vault to point at"
+    assert "previous data" not in told[0], "there is no old vault to point at"
     assert window._dialog is None and window.isHidden()
 
 
@@ -1378,8 +1595,10 @@ def test_a_blocked_recovery_tells_the_user_why_and_not_to_delete(
     message = shown[0]
     assert "restor" in message.lower(), message  # says a restore was interrupted
     assert str(dest) in message, message  # says where the kept copies are
-    assert ".old" in message, message  # names them
-    assert "not delete" in message.lower(), message
+    # Not only the ".old" files: a sidecar already back, and journals kept as
+    # ".old-wal", do not end in ".old" (FIBR-0575).
+    assert "every file" in message and ".old" not in message, message
+    assert "delete" in message.lower(), message
     assert "start over" not in message.lower(), message
     assert "remove" not in message.lower(), message
 

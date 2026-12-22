@@ -33,6 +33,14 @@ signaling per
 
 ### Fixed
 
+- **Your old vault survives a restore that goes wrong more than once** (FIBR-0575)
+  If a restore broke off and finbreak then also failed to put your old vault
+  back when it next started, a later start could replace it with an older copy
+  or lose your latest changes. finbreak now keeps every file it needs and
+  tries again at each start. A first restore cut short by a crash is now
+  finished at the next start, where finbreak used to refuse to open. A disk
+  error during a restore no longer tells you to check your password.
+
 - **A restore that breaks off part-way puts your old vault back at once** (FIBR-0570)
   If a disk error stopped a restore half-way, finbreak said nothing had
   changed, but your old vault was left only in its safety copy, and Cancel

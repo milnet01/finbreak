@@ -210,20 +210,6 @@ If finbreak stops working, close it and open it again.</source>
 अगर finbreak काम करना बंद कर दे, तो उसे बंद करके फिर से खोलें।</translation>
     </message>
     <message>
-        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
-
-Your previous data is safe. It is kept in files ending in “.old” in this folder:
-{folder}
-
-Do not delete those files. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
-        <translation>बैकअप रीस्टोर करते समय finbreak बीच में रुक गया, और आपका पिछला डेटा वापस नहीं रख सका।
-
-आपका पिछला डेटा सुरक्षित है। यह इस फ़ोल्डर में “.old” पर ख़त्म होने वाली फ़ाइलों में रखा है:
-{folder}
-
-इन फ़ाइलों को न हटाएँ। अगर फ़ोल्डर केवल-पढ़ने योग्य (read-only) है या डिस्क भरी हुई है, तो उसे ठीक करें और finbreak फिर से शुरू करें: यह आपका डेटा वापस रखने का काम अपने आप पूरा कर देगा।</translation>
-    </message>
-    <message>
         <source>The vault install is incomplete or corrupt:
 {error}
 
@@ -232,6 +218,20 @@ Remove the partial data files to start over.</source>
 {error}
 
 नए सिरे से शुरू करने के लिए अधूरी डेटा फ़ाइलें हटा दें।</translation>
+    </message>
+    <message>
+        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
+
+Your previous data is safe. It is kept in this folder:
+{folder}
+
+Leave every file in that folder alone: do not delete, move or rename any of them. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
+        <translation>बैकअप रीस्टोर करते समय finbreak बीच में रुक गया, और आपका पिछला डेटा वापस नहीं रख सका।
+
+आपका पिछला डेटा सुरक्षित है। यह इस फ़ोल्डर में रखा है:
+{folder}
+
+उस फ़ोल्डर की किसी भी फ़ाइल को न छेड़ें: किसी को भी न हटाएँ, न कहीं और ले जाएँ, न उसका नाम बदलें। अगर फ़ोल्डर केवल-पढ़ने योग्य (read-only) है या डिस्क भरी हुई है, तो उसे ठीक करें और finbreak फिर से शुरू करें: यह आपका डेटा वापस रखने का काम अपने आप पूरा कर देगा।</translation>
     </message>
 </context>
 <context>
@@ -1624,6 +1624,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>उस बैकअप को रीस्टोर करने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
+        <source>finbreak couldn&apos;t write to its data folder, so the backup was not restored. Check that the disk is working and that the folder isn&apos;t read-only, then try again.</source>
+        <translation>finbreak अपने डेटा फ़ोल्डर में लिख नहीं सका, इसलिए बैकअप रीस्टोर नहीं हुआ। जाँचें कि डिस्क काम कर रही है और फ़ोल्डर केवल-पढ़ने योग्य (read-only) नहीं है, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

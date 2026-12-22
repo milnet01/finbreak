@@ -31,7 +31,7 @@ import zlib
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from argon2.exceptions import HashingError
@@ -53,6 +53,7 @@ from finbreak.errors import (
     BackupError,
     BackupMemoryError,
     BackupStorageError,
+    BackupWriteError,
     InterruptedRestoreError,
     KdfPolicyError,
     SchemaVersionError,
@@ -121,6 +122,9 @@ _DB_ENTRY = "vault.db"
 # with `in_memory_temp` and so keeps a self-contained rollback journal
 # (vault.open, FIBR-0014 INV-1). Mirrors vault_migration._WAL_SIBLINGS.
 _WAL_SIBLINGS = ("-wal", "-shm")
+
+# An `*.old` set's stamp, UTC. Fixed width, so sorting the text is chronological.
+_STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
 
 
 # SQLite's primary result codes for "the disk failed us" — SQLITE_FULL and
@@ -446,6 +450,10 @@ class BackupService:
                 isinstance(exc, OSError) and exc.errno == errno.ENOSPC
             ):
                 raise BackupStorageError(str(exc)) from exc
+            if isinstance(exc, OSError):
+                # `_read_fbk` words its own, so this is the data folder's, and the
+                # file and password may both be right (FIBR-0575).
+                raise BackupWriteError(str(exc)) from exc
             raise BackupError(str(exc)) from exc
         finally:
             _wipe(master_key)
@@ -630,13 +638,12 @@ class BackupService:
         """Keep the ``*.old`` set this restore made and drop the rest (INV-17).
 
         ``made`` is the stamp `_install` moved the replaced vault aside under.
-        Keeping the lexically NEWEST stamp instead deleted the wrong set twice
-        over (audit 2026-09-27 row 24): a clock set back since an older restore
-        made this set sort first; and a retry after a partial install — the
-        original pair aside, the sidecar never installed — moved aside a lone
-        database, so the "newest" set was that orphan and the user's original
-        vault was the one pruned. So when this restore's set is not a whole
-        vault (no sidecar), or it made none, the newest WHOLE set is kept too.
+        Keeping the lexically NEWEST stamp instead deleted the wrong set (audit
+        2026-09-27 row 24): a retry after a partial install — the original pair
+        aside, the sidecar never installed — moved aside a lone database, so the
+        "newest" set was that orphan and the user's original vault was the one
+        pruned. So when this restore's set is not a whole vault (no sidecar), or it
+        made none, the newest WHOLE set is kept too.
 
         INV-5's crash window is the interval between the move-aside and the
         second install ``os.replace``; it shuts the moment the restore returns
@@ -746,7 +753,7 @@ class BackupService:
                 # second produced the same stamp, so the second one's os.replace
                 # silently overwrote the first recoverable copy — on the files that
                 # exist to be recoverable.
-                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+                stamp = self._new_stamp()
                 if real_db.exists():
                     move_aside(
                         real_db, real_db.with_name(f"{real_db.name}.{stamp}.old")
@@ -793,6 +800,24 @@ class BackupService:
             raise
         return stamp
 
+    def _new_stamp(self) -> str:
+        """Now, or just after the newest ``*.old`` set where the clock has been
+        set back since: the next start takes the newest set for the one a broken-off
+        restore moved aside (FIBR-0575)."""
+        stamp = datetime.now(UTC).strftime(_STAMP_FORMAT)
+        for old in old_copy_sets(self._vault.vault_path, self._vault.sidecar_path):
+            if old < stamp:
+                continue
+            try:
+                # Padded: stamps carried no microseconds before FIBR-0216.
+                made = datetime.strptime(
+                    old.ljust(len(stamp), "0"), _STAMP_FORMAT
+                ).replace(tzinfo=UTC)
+            except ValueError:
+                continue  # not a stamp of ours
+            stamp = (made + timedelta(microseconds=1)).strftime(_STAMP_FORMAT)
+        return stamp
+
     def _undo_install(self, installed: bool, aside: list[tuple[Path, Path]]) -> None:
         """Remove the database a failed install put in place, then move each
         ``(live, kept)`` back, last moved first.
@@ -806,6 +831,8 @@ class BackupService:
         try:
             if installed:
                 real_db.unlink()
+                # On disk before the old sidecar is back beside it (FIBR-0575).
+                fsync_dir(real_db.parent)
             for live, kept in reversed(aside):
                 if live == real_db:
                     for directory in directories:

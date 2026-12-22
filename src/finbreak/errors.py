@@ -198,6 +198,13 @@ class BackupStorageError(BackupError):
     (FIBR-0436). Still a ``BackupError``: nothing on disk changed."""
 
 
+class BackupWriteError(BackupError):
+    """A restore could not write to finbreak's data folder, for a reason other
+    than space: an I/O or permission error. Its own type so the window can name
+    the folder rather than a file and password that may both be right
+    (FIBR-0575). Nothing on disk changed."""
+
+
 class BackupMemoryError(BackupError):
     """A restore could not allocate the memory its key derivation needs, or an
     export ran out of it (FIBR-0566). Its own type so the window can name the

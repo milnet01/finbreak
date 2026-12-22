@@ -210,20 +210,6 @@ If finbreak stops working, close it and open it again.</source>
 如果 finbreak 停止工作，请将其关闭后重新打开。</translation>
     </message>
     <message>
-        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
-
-Your previous data is safe. It is kept in files ending in “.old” in this folder:
-{folder}
-
-Do not delete those files. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
-        <translation>finbreak 在恢复备份时被中断，未能将您之前的数据放回原处。
-
-您之前的数据是安全的。它们保存在此文件夹中以“.old”结尾的文件里：
-{folder}
-
-请勿删除这些文件。如果该文件夹为只读或磁盘已满，请先解决该问题，然后重新启动 finbreak：它会自动完成数据的恢复。</translation>
-    </message>
-    <message>
         <source>The vault install is incomplete or corrupt:
 {error}
 
@@ -232,6 +218,20 @@ Remove the partial data files to start over.</source>
 {error}
 
 请删除不完整的数据文件以重新开始。</translation>
+    </message>
+    <message>
+        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
+
+Your previous data is safe. It is kept in this folder:
+{folder}
+
+Leave every file in that folder alone: do not delete, move or rename any of them. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
+        <translation>finbreak 在恢复备份时被中断，未能将您之前的数据放回原处。
+
+您之前的数据是安全的。它们保存在此文件夹中：
+{folder}
+
+请不要动该文件夹中的任何文件：不要删除、移动或重命名。如果该文件夹为只读或磁盘已满，请先解决该问题，然后重新启动 finbreak：它会自动完成数据的恢复。</translation>
     </message>
 </context>
 <context>
@@ -1619,6 +1619,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>恢复该备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
+    </message>
+    <message>
+        <source>finbreak couldn&apos;t write to its data folder, so the backup was not restored. Check that the disk is working and that the folder isn&apos;t read-only, then try again.</source>
+        <translation>finbreak 无法写入其数据文件夹，因此备份未恢复。请检查磁盘是否正常工作以及该文件夹是否为只读，然后重试。</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

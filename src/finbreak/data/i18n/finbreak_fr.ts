@@ -210,20 +210,6 @@ If finbreak stops working, close it and open it again.</source>
 Si finbreak ne fonctionne plus, fermez-le puis rouvrez-le.</translation>
     </message>
     <message>
-        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
-
-Your previous data is safe. It is kept in files ending in “.old” in this folder:
-{folder}
-
-Do not delete those files. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
-        <translation>finbreak a été interrompu pendant la restauration d&apos;une sauvegarde et n&apos;a pas pu remettre en place vos données précédentes.
-
-Vos données précédentes sont en sécurité. Elles sont conservées dans des fichiers se terminant par «&#xa0;.old&#xa0;» dans ce dossier&#xa0;:
-{folder}
-
-Ne supprimez pas ces fichiers. Si le dossier est en lecture seule ou si le disque est plein, corrigez cela puis relancez finbreak&#xa0;: il finira de remettre vos données en place de lui-même.</translation>
-    </message>
-    <message>
         <source>The vault install is incomplete or corrupt:
 {error}
 
@@ -232,6 +218,20 @@ Remove the partial data files to start over.</source>
 {error}
 
 Supprimez les fichiers de données partiels pour repartir de zéro.</translation>
+    </message>
+    <message>
+        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
+
+Your previous data is safe. It is kept in this folder:
+{folder}
+
+Leave every file in that folder alone: do not delete, move or rename any of them. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
+        <translation>finbreak a été interrompu pendant la restauration d&apos;une sauvegarde et n&apos;a pas pu remettre en place vos données précédentes.
+
+Vos données précédentes sont en sécurité. Elles sont conservées dans ce dossier&#xa0;:
+{folder}
+
+Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez ou renommez aucun. Si le dossier est en lecture seule ou si le disque est plein, corrigez cela puis relancez finbreak&#xa0;: il finira de remettre vos données en place de lui-même.</translation>
     </message>
 </context>
 <context>
@@ -1624,6 +1624,10 @@ Supprimez les fichiers de données partiels pour repartir de zéro.</translation
     <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>La restauration de cette sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
+    </message>
+    <message>
+        <source>finbreak couldn&apos;t write to its data folder, so the backup was not restored. Check that the disk is working and that the folder isn&apos;t read-only, then try again.</source>
+        <translation>finbreak n&apos;a pas pu écrire dans son dossier de données, la sauvegarde n&apos;a donc pas été restaurée. Vérifiez que le disque fonctionne et que le dossier n&apos;est pas en lecture seule, puis réessayez.</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

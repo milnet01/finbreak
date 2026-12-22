@@ -210,20 +210,6 @@ If finbreak stops working, close it and open it again.</source>
 إذا توقف finbreak عن العمل، فأغلقه وافتحه مجددًا.</translation>
     </message>
     <message>
-        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
-
-Your previous data is safe. It is kept in files ending in “.old” in this folder:
-{folder}
-
-Do not delete those files. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
-        <translation>انقطع finbreak أثناء استعادة نسخة احتياطية، ولم يتمكن من إرجاع بياناتك السابقة.
-
-بياناتك السابقة آمنة. وهي محفوظة في ملفات تنتهي بـ «.old» في هذا المجلد:
-{folder}
-
-لا تحذف هذه الملفات. إذا كان المجلد للقراءة فقط أو كان القرص ممتلئًا، فأصلح ذلك وشغّل finbreak مجددًا: سيُكمل إرجاع بياناتك من تلقاء نفسه.</translation>
-    </message>
-    <message>
         <source>The vault install is incomplete or corrupt:
 {error}
 
@@ -232,6 +218,20 @@ Remove the partial data files to start over.</source>
 {error}
 
 أزل ملفات البيانات الجزئية للبدء من جديد.</translation>
+    </message>
+    <message>
+        <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
+
+Your previous data is safe. It is kept in this folder:
+{folder}
+
+Leave every file in that folder alone: do not delete, move or rename any of them. If the folder is read-only or the disk is full, fix that and start finbreak again: it will finish putting your data back by itself.</source>
+        <translation>انقطع finbreak أثناء استعادة نسخة احتياطية، ولم يتمكن من إرجاع بياناتك السابقة.
+
+بياناتك السابقة آمنة. وهي محفوظة في هذا المجلد:
+{folder}
+
+اترك كل الملفات في هذا المجلد كما هي: لا تحذف أيًا منها ولا تنقله ولا تغيّر اسمه. إذا كان المجلد للقراءة فقط أو كان القرص ممتلئًا، فأصلح ذلك وشغّل finbreak مجددًا: سيُكمل إرجاع بياناتك من تلقاء نفسه.</translation>
     </message>
 </context>
 <context>
@@ -1644,6 +1644,10 @@ Remove the partial data files to start over.</source>
     <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>تتطلب استعادة تلك النسخة الاحتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>finbreak couldn&apos;t write to its data folder, so the backup was not restored. Check that the disk is working and that the folder isn&apos;t read-only, then try again.</source>
+        <translation>تعذّر على finbreak الكتابة في مجلد بياناته، لذلك لم تُستعَد النسخة الاحتياطية. تحقق من أن القرص يعمل ومن أن المجلد ليس للقراءة فقط، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>

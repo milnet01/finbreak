@@ -2695,8 +2695,13 @@ def test_FIBR0566_a_failed_tidy_does_not_fail_a_finished_restore(
     def _fails(*a, **k):
         raise OSError("the folder could not be listed")
 
-    monkeypatch.setattr(backup, helper, _fails)
-    BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
+    def fail_from_the_install_on(role: str, _buffer: bytearray) -> None:
+        if role == "post_move_aside":  # the move-aside lists the copies too
+            monkeypatch.setattr(backup, helper, _fails)
+
+    BackupService(auth.vault, auth).restore_backup(
+        fbk, _BACKUP_PW, _M2, on_key=fail_from_the_install_on
+    )
 
     assert auth.unlock(bytearray(_M2, "utf-8")), "the restored vault is in place"
     auth.lock()
