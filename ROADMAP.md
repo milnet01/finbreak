@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=569 -->
+<!-- ants-roadmap-id-high-water: FIBR=574 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -3897,7 +3897,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-07 (FIBR-0549/0544 review, lane 02).
 
-- 📋 [FIBR-0566] **Backup: a failed unlock right after a restore must not cost the original vault.**
+- ✅ [FIBR-0566] **Backup: a failed unlock right after a restore must not cost the original vault.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _on_restore_requested — the unlock after
     restore_backup derives a key again. If argon2 raises HashingError there,
@@ -3910,11 +3910,15 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   - src/finbreak/services/backup.py export_backup — its derive_key can raise
     HashingError too, and _on_backup_export_requested does not catch it.
   Found by the FIBR-0565 review-code run (both lanes), on older code.
+  Resolved (2026-12-22, f164065): the restore dialog closes as soon as the
+  restore returns; a failed unlock or tidy-up no longer reads as a failed
+  restore; export short of memory raises BackupMemoryError. The review's
+  older findings are filed as their own items.
   **Layman:** Stops a rare failure after restoring a backup from deleting the safety copy of your old data.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0565 review).
 
-- 📋 [FIBR-0567] **Updater: quitting with a superseded download still running aborts the app.**
+- ✅ [FIBR-0567] **Updater: quitting with a superseded download still running aborts the app.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _on_update_now — a second Update now
     overwrites _download_worker while the first download still runs, so
@@ -3924,11 +3928,14 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     download, and interrupt one whose prompt is gone.
   Found while fixing FIBR-0550; noted as older code by the 2026-12-03
   review (review-code/message1.md, lane-06).
+  Shipped 2026-12-22 in 29ce645. Closing drains every update worker the
+  window holds, on one shared deadline; a lock interrupts the download whose
+  prompt it closes.
   **Layman:** Stops finbreak crashing on exit after an update download was started twice.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0565 review).
 
-- 📋 [FIBR-0568] **Updater: a log line that cannot be encoded must not stop the relaunch, and FIBR-0054 names the wrong wipe hook.**
+- ✅ [FIBR-0568] **Updater: a log line that cannot be encoded must not stop the relaunch, and FIBR-0054 names the wrong wipe hook.**
   Review type: Codebase
   - src/finbreak/services/update_installer.py _log_line — suppresses OSError
     only. An $APPIMAGE path with non-UTF-8 bytes raises UnicodeEncodeError
@@ -3940,6 +3947,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   - Unsettled, needs a Windows test: the staged .exe is not flushed to disk
     before the helper moves it, so a power cut might truncate it.
   Found by the FIBR-0550 review-code run, on older code.
+  Shipped 2026-12-22 in 29ce645. The log escapes a path that is not UTF-8,
+  FIBR-0054 names _release_for_relaunch, and the verified download is
+  flushed before the hand-off. Not tested: a real power cut on Windows, and
+  a real relaunch from such a path.
   **Layman:** Fixes a rare case where an update installs but finbreak neither restarts nor closes.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0550 review).
@@ -3959,6 +3970,69 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** A library finbreak bundles has a newly published flaw; finbreak does not use the affected part, but the safety check now stops every push.
   Kind: security.
   Source: in-session-2026-12-22 (full gate run).
+
+- 📋 [FIBR-0570] **Backup: a restore that fails half-way must offer the original vault back, not first-run setup.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _route_pre_login — when _install fails
+    after moving the live pair aside, Cancel opens first-run setup while
+    the original exists only as .old files; where only the sidecar rename
+    failed, state() raises VaultStateError out of the slot. Both
+    reproduced with injected errors. Run _reconcile_interrupted_restore
+    before routing, and handle InterruptedRestoreError.
+  - src/finbreak/services/backup.py restore_backup — the same failure is
+    reported as nothing changed on disk; its docstring says so too.
+  **Layman:** If a restore breaks off part-way, finbreak puts your old vault back at once instead of offering to create a new one.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0566 review).
+
+- 📋 [FIBR-0571] **Unlock screen: running out of memory must be named, not raised.**
+  Review type: Codebase
+  - src/finbreak/ui/unlock.py _on_derived and _on_recovery_derived — a
+    MemoryError from complete_unlock escapes the slot with no text shown.
+    Reproduced with an injected error. SQLite can also report it as
+    OperationalError "out of memory" (services/backup.py
+    _is_memory_error). Must not blame the password or charge the throttle.
+  **Layman:** Unlocking when the computer is short of memory shows a clear message instead of an unexpected error.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0566 review).
+
+- 📋 [FIBR-0572] **Backup and restore: small message bugs around the wait cursor and status bar.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _on_restore_requested and
+    _on_backup_export_requested — failure messages open inside the except
+    arms, so the wait cursor stays up until they are dismissed.
+  - src/finbreak/ui/main_window.py _on_restore_requested — "Backup
+    restored" is replaced at once by _enter_unlocked's "Unlocked".
+  Both found by reading; reproduce first.
+  **Layman:** Backup messages appear with the normal mouse pointer, and the note that a restore worked stays visible.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0566 review).
+
+- 📋 [FIBR-0573] **Charts keep the old theme's label colour after a live theme switch.**
+  Review type: Codebase
+  - src/finbreak/ui/forecast.py _chart_theme and src/finbreak/ui/home.py —
+    charts take their text colour from the palette when drawn, and only
+    the toolbar icons listen to themeChanged. Seen in v1.1.0 on Forecast:
+    dark to light left the axis labels nearly invisible. Home is by
+    reading. Redraw the charts on themeChanged.
+  **Layman:** Chart labels stay readable when you switch between the light and dark look.
+  Kind: fix.
+  Source: screenshot-refresh-2026-12-22.
+
+- 📋 [FIBR-0574] **Updater: an update found while the window is closing opens a prompt and keeps finbreak running.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _drain_update_workers — waits for a
+    running check but does not silence its result. With the vault unlocked,
+    a check that finds an update during that wait opens the prompt after
+    the window has closed, and finbreak runs on until it is answered.
+    Reproduced by the review under a real event loop; the code before
+    FIBR-0567 does the same. A check that finds nothing, or a locked
+    vault, exits at once.
+  - Likely fix: set a closing flag in the drain, and return early from
+    the update slots while it is set.
+  **Layman:** Closing finbreak while it checks for updates always closes it, instead of leaving an update question behind.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0567 review).
 
 ## v1.0.x — patch stream
 
