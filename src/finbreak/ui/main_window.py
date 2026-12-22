@@ -21,6 +21,7 @@ menu (Center / Reset) needs no vault and stays enabled while locked.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import logging
 import os
@@ -408,7 +409,6 @@ class MainWindow(QMainWindow):
         # its answer, a check started on the locked screen still answers (FIBR-0394).
         self._manual_check_started_unlocked = True
         self._download_worker: DownloadWorker | None = None
-        self._download_prompt: QDialog | None = None  # the prompt it started from
         self._dialog: QDialog | None = None  # the current modal dialog, if any
         self._live: QWidget | None = None  # the current content widget, if any
         self._workspace: QTabWidget | None = None  # the tabbed workspace, when live
@@ -2037,12 +2037,13 @@ class MainWindow(QMainWindow):
         info = self._offered_update
         if info is None:
             return
-        # Hold THIS prompt: if an auto-lock tears it down before the download
-        # finishes, the stale result is dropped (INV-9). The dialog is already in
-        # its busy state (it entered it on the click). Bound methods, not
-        # lambdas, as _worker.start_job asks of every worker slot (FIBR-0498).
-        self._download_prompt = self._dialog
-        worker = DownloadWorker(self._update_service, info, self)
+        # The worker carries THIS prompt: if an auto-lock tears it down before the
+        # download finishes, the stale result is dropped (INV-9), even when a
+        # second download has its own prompt up by then (FIBR-0550). The dialog
+        # is already in its busy state (it entered it on the click). Bound
+        # methods, not lambdas, as _worker.start_job asks of every worker slot
+        # (FIBR-0498).
+        worker = DownloadWorker(self._update_service, info, self, prompt=self._dialog)
         worker.ready.connect(self._on_download_ready)
         worker.failed.connect(self._on_download_failed)
         worker.progress.connect(self._on_download_progress)
@@ -2050,20 +2051,20 @@ class MainWindow(QMainWindow):
         self._download_worker = worker
         worker.start()
 
-    def _download_prompt_live(self) -> bool:
-        """Whether the prompt the download started from still holds the dialog
-        slot. An auto-lock tears it down mid-download, and then the result is
-        dropped (INV-9)."""
-        prompt = self._download_prompt
+    def _download_prompt_live(self, prompt: QDialog | None) -> bool:
+        """Whether *prompt*, the one a download started from, still holds the
+        dialog slot. An auto-lock tears it down mid-download, and then the result
+        is dropped (INV-9)."""
         return (
             self._dialog is prompt and prompt is not None and shiboken6.isValid(prompt)
         )
 
-    def _on_download_progress(self, received: int, total: int) -> None:
+    def _on_download_progress(
+        self, received: int, total: int, prompt: QDialog | None
+    ) -> None:
         # Same guard as ready/failed: no bar to advance once the prompt is gone
         # (FIBR-0108).
-        prompt = self._download_prompt
-        if self._download_prompt_live() and isinstance(prompt, UpdateDialog):
+        if self._download_prompt_live(prompt) and isinstance(prompt, UpdateDialog):
             prompt.set_progress(received, total)
 
     def set_single_instance_guard(self, guard: object | None) -> None:
@@ -2088,8 +2089,8 @@ class MainWindow(QMainWindow):
             guard.close()
         self._service.on_about_to_quit()
 
-    def _on_download_ready(self, path: Path) -> None:
-        if self._download_prompt_live() and self._installer is not None:
+    def _on_download_ready(self, path: Path, prompt: QDialog | None) -> None:
+        if self._download_prompt_live(prompt) and self._installer is not None:
             # Swap + relaunch; the key is wiped as this process commits to being
             # replaced and before the relaunch (INV-6) — in-process after os.replace
             # on Linux, before the detached swap helper on Windows. apply() does not
@@ -2102,8 +2103,14 @@ class MainWindow(QMainWindow):
             try:
                 self._installer.apply(path, on_before_exec=self._release_for_relaunch)
             except UpdateError as exc:
-                Path(path).unlink(missing_ok=True)
+                # A file that cannot be deleted must not cost the user the
+                # message; a later start sweeps it up (FIBR-0550).
+                with contextlib.suppress(OSError):
+                    Path(path).unlink(missing_ok=True)
                 log.warning("update install failed: %s", exc)
+                # Busy, the prompt ignores Esc and its buttons are off, so left
+                # up it would lock the user out of the app (FIBR-0550).
+                self._teardown_dialog()
                 QMessageBox.warning(
                     self,
                     self.tr("Update"),
@@ -2112,7 +2119,8 @@ class MainWindow(QMainWindow):
         else:
             # The prompt was torn down (auto-lock) — drop the verified temp so it
             # doesn't orphan next to the running binary (INV-9).
-            Path(path).unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                Path(path).unlink(missing_ok=True)
 
     def _install_failure_text(self, exc: UpdateError) -> str:
         """Why the swap or the download's save failed, in translated words
@@ -2138,14 +2146,14 @@ class MainWindow(QMainWindow):
             "current version."
         )
 
-    def _on_download_failed(self, exc: object) -> None:
+    def _on_download_failed(self, exc: object, prompt: QDialog | None) -> None:
         # Any verify/oversize/timeout/disk failure surfaces here and stays on the
         # current version (INV-11). Mirror _on_download_ready's guard: if an
         # auto-lock tore the busy prompt down mid-download (self._dialog is now
         # the re-opened UnlockDialog), stay silent — destroying that dialog and
         # popping a warning over the lock screen would be a jarring glitch, and
         # INV-11 already holds. Only close + explain when our prompt is still up.
-        if not self._download_prompt_live():
+        if not self._download_prompt_live(prompt):
             return
         self._teardown_dialog()
         # The service tells a dropped download from a bad signature; say which,

@@ -33,6 +33,14 @@ signaling per
 
 ### Fixed
 
+- **Update problems are matched to the right update and the right cause** (FIBR-0550)
+  If finbreak locked itself during an update download and you started the
+  update again, the first download could install itself, or close the new
+  update window. It is now ignored. When an update could not be installed,
+  the "Downloading…" window stayed up and blocked the app; it now closes. A disk that fills up as a download is
+  saved is reported as a full disk, not a lost connection. A leftover file
+  that cannot be deleted no longer hides why an update failed.
+
 - **A backup whose password check needs more memory than is free says so** (FIBR-0565)
   Checking or restoring such a backup stopped with an error. finbreak now
   says memory is short and asks you to close other programs, and nothing on

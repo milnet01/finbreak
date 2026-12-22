@@ -4,9 +4,10 @@ This is the **one** file under ``src/finbreak/`` permitted to import ``urllib``;
 ``test_INV8_no_network_imports_under_src`` allowlists exactly this relative path.
 It exposes only reads of the GitHub Releases API and one asset stream to disk —
 all over the default-TLS ``https://`` endpoint, all bounded by a byte cap and a
-socket timeout (INV-10) so a hostile or broken server cannot exhaust disk or hang
-the launch check. All higher-level policy (opt-in gate, version
-compare, signature verify) lives in ``update.py``; this module just moves bytes.
+socket timeout (INV-10) so a hostile or broken server cannot exhaust disk, and
+one that goes silent cannot hang the launch check. All higher-level policy (opt-in
+gate, version compare, signature verify) lives in ``update.py``; this module just
+moves bytes.
 """
 
 from __future__ import annotations
@@ -36,9 +37,10 @@ _DOWNLOAD_CHUNK_BYTES = 64 * 1024
 # Total-time bounds (FIBR-0392). The socket timeout is per read, so a server
 # sending a byte just inside it could hold a request open indefinitely. A
 # 200 MiB asset finishes inside the download bound at about 117 KB/s or faster.
-# Each bound starts before the connect, but is checked only between reads, so
-# a server trickling the headers is bounded by the socket timeout alone: there
-# is no socket to close before urlopen returns, and `socket` is banned here.
+# Each bound starts before the connect, but is checked only between body reads,
+# so the header phase has no total-time bound: a server trickling its headers
+# stays inside the per-read socket timeout. Nothing can cut that short here:
+# there is no socket to close before urlopen returns, and `socket` is banned.
 _DOWNLOAD_DEADLINE_S = 30 * 60
 _JSON_DEADLINE_S = 2 * 60
 
@@ -232,7 +234,7 @@ def download(
         ) as response:
             with _disk_errors():
                 handle = open(dest, "wb")
-            with handle:
+            try:
                 total = _content_length(response)
                 if total > max_bytes:
                     raise ValueError("download exceeds the size cap")
@@ -251,8 +253,12 @@ def download(
                         raise ValueError(
                             f"download took longer than {_DOWNLOAD_DEADLINE_S} s"
                         )
-                with _disk_errors():  # the last buffered bytes, before close
-                    handle.flush()
+            except BaseException:
+                with contextlib.suppress(OSError):  # keep the first fault
+                    handle.close()
+                raise
+            with _disk_errors():  # close writes the last buffered bytes
+                handle.close()
             # A body that ended short of what the server advertised is a DROPPED
             # connection, and saying so here is the whole point: left to run on,
             # the truncated bytes reached the signature check and failed it, so a
@@ -263,5 +269,6 @@ def download(
             if total and received != total:
                 raise ValueError(f"download ended early: {received} of {total} bytes")
     except BaseException:
-        Path(dest).unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # never in place of the real reason
+            Path(dest).unlink(missing_ok=True)
         raise

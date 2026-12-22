@@ -11,7 +11,10 @@ an unexpected bug; the download surfaces its ``UpdateError`` /
 
 from __future__ import annotations
 
+import contextlib
+
 from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtWidgets import QDialog
 
 from finbreak.services.update import UpdateInfo, UpdateService
 
@@ -45,16 +48,25 @@ class UpdateCheckWorker(QThread):
 
 
 class DownloadWorker(QThread):
-    ready = Signal(object)  # the verified Path
-    failed = Signal(object)  # an UpdateError / UpdateVerificationError
-    progress = Signal(int, int)  # (received, total) bytes; total 0 = size unknown
+    """Every signal ends with the *prompt* the download was started from, so its
+    receiver can tell this download's result from an older one's (INV-9)."""
+
+    ready = Signal(object, object)  # the verified Path, prompt
+    failed = Signal(object, object)  # an UpdateError / UpdateVerificationError, prompt
+    progress = Signal(int, int, object)  # received, total (0 = unknown), prompt
 
     def __init__(
-        self, service: UpdateService, info: UpdateInfo, parent: QObject | None = None
+        self,
+        service: UpdateService,
+        info: UpdateInfo,
+        parent: QObject | None = None,
+        *,
+        prompt: QDialog | None = None,
     ) -> None:
         super().__init__(parent)
         self._service = service
         self._info = info
+        self._prompt = prompt  # handed back untouched, never used on this thread
 
     def run(self) -> None:
         try:
@@ -65,21 +77,22 @@ class DownloadWorker(QThread):
             )
         except Exception as exc:  # signature mismatch / oversize / timeout / disk
             if not self.isInterruptionRequested():
-                self.failed.emit(exc)
+                self.failed.emit(exc, self._prompt)
             return
         if self.isInterruptionRequested():
             # Nobody will install it: the shutdown drain asked us to stop, and a
             # worker it detached has its signals blocked (FIBR-0392).
-            path.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                path.unlink(missing_ok=True)
             return
-        self.ready.emit(path)
+        self.ready.emit(path, self._prompt)
 
     def _on_progress(self, received: int, total: int) -> None:
         # Called per chunk from the fetch loop. Raising here aborts the transfer,
         # and download_and_verify then removes every temp it staged (FIBR-0392).
         if self.isInterruptionRequested():
             raise _DownloadInterrupted
-        self.progress.emit(received, total)
+        self.progress.emit(received, total, self._prompt)
 
 
 class _DownloadInterrupted(RuntimeError):

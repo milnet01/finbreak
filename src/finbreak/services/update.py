@@ -12,6 +12,7 @@ the small, dependency-free helper below.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 import os
@@ -217,9 +218,12 @@ def _stage_temp(directory: Path, suffix: str) -> Path:
 
 def _unlink(path: Path | None) -> None:
     """Best-effort remove a maybe-unstaged temp (``None`` if ``mkstemp`` itself
-    never ran, so a staging failure orphans nothing — INV-5)."""
+    never ran, so a staging failure orphans nothing — INV-5). A file that will not
+    go is left for a later start's sweep: raising here would replace the reason
+    the update failed, a tampering alarm included (FIBR-0550)."""
     if path is not None:
-        path.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
 
 
 _STALE_AFTER_S = 3600  # well past the swap helper's ~60 s wait (FIBR-0131 D7)
@@ -477,7 +481,7 @@ class UpdateService:
             # download" to the moment before the installer's os.replace().
             verified_tmp = _stage_temp(directory, asset_ext)
             verified_tmp.write_bytes(data)
-            asset_tmp.unlink(missing_ok=True)
+            _unlink(asset_tmp)
             return verified_tmp
         except UpdateVerificationError:
             for tmp in (asset_tmp, sig_tmp, sums_tmp, sums_sig_tmp):

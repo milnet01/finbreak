@@ -2151,6 +2151,59 @@ def test_D7_download_worker_emits_failed(qtbot):
     assert isinstance(seen[0], UpdateVerificationError)
 
 
+@pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs /dev/full")
+def test_FIBR0550_a_full_disk_log_after_a_failed_windows_spawn_still_explains(
+    monkeypatch, tmp_path
+):
+    """close() writes the buffered line again, so on a full disk it raised a raw
+    OSError in place of the UpdateError, and the user saw no message at all."""
+    exe = tmp_path / "finbreak.exe"
+    exe.write_bytes(b"OLD-EXE")
+    new_file = tmp_path / "finbreak-update-xyz.exe"
+    new_file.write_bytes(b"NEW-EXE")
+
+    def boom_popen(*a, **k):
+        raise OSError("access denied")
+
+    monkeypatch.setattr(update_installer.subprocess, "Popen", boom_popen)
+    monkeypatch.setattr(
+        update_installer,
+        "_relaunch_log_handle",
+        lambda: open("/dev/full", "w", encoding="utf-8"),
+    )
+    raised: BaseException | None = None
+    try:
+        WindowsInstaller(exe).apply(new_file, lambda: None)
+    except Exception as exc:
+        raised = exc
+    assert isinstance(raised, UpdateError), f"the log's error won: {raised!r}"
+
+
+@pytest.mark.parametrize("platform", ["linux", "windows"])
+def test_FIBR0550_a_failed_install_explains_even_if_the_temp_stays(
+    monkeypatch, tmp_path, platform
+):
+    def boom(*a, **k):
+        raise OSError(errno.EACCES, "denied")
+
+    monkeypatch.setattr(update_installer.subprocess, "Popen", boom)
+    monkeypatch.setattr(update_installer.os, "replace", boom)
+    monkeypatch.setattr(update_installer, "_relaunch_log_path", lambda: None)
+    target = tmp_path / "app"
+    new_file = tmp_path / "finbreak-update-x"
+    new_file.write_bytes(b"NEW")
+    installer: Installer = (
+        AppImageInstaller(target) if platform == "linux" else WindowsInstaller(target)
+    )
+    _undeletable(monkeypatch, tmp_path)
+    raised: BaseException | None = None
+    try:
+        installer.apply(new_file, lambda: None)
+    except Exception as exc:
+        raised = exc
+    assert isinstance(raised, UpdateError), f"the cleanup's error won: {raised!r}"
+
+
 # --------------------------------------------------------------------------- #
 # D15 / INV-9 — the shell's pending-offer lifecycle + Settings checkbox
 # --------------------------------------------------------------------------- #
@@ -2390,8 +2443,7 @@ def test_INV9_download_ready_after_prompt_gone_does_not_apply(qtbot, service, tm
     assert isinstance(prompt, UpdateDialog), "no update prompt was shown"
     window._teardown_dialog()  # an auto-lock tears the prompt down mid-download
 
-    window._download_prompt = prompt  # as _on_update_now holds it
-    window._on_download_ready(verified)
+    window._on_download_ready(verified, prompt)
     assert installer.applied == []  # INV-9: the stale result is dropped
     assert not verified.exists()  # ...and the orphan temp is unlinked
 
@@ -2412,8 +2464,7 @@ def test_download_failed_while_prompt_live_warns_and_closes(
     prompt = window._dialog
     assert isinstance(prompt, UpdateDialog), "no update prompt was shown"
 
-    window._download_prompt = prompt  # as _on_update_now holds it
-    window._on_download_failed(RuntimeError("boom"))
+    window._on_download_failed(RuntimeError("boom"), prompt)
     assert warned  # the user is told they're still on the current version (INV-11)
     assert not isinstance(window._dialog, UpdateDialog)  # the busy prompt is closed
 
@@ -2471,8 +2522,7 @@ def test_a_dropped_download_and_a_bad_signature_tell_the_user_different_things(
         )
         window._enter_unlocked()
         window._on_update_found(info)
-        window._download_prompt = window._dialog  # as _on_update_now holds it
-        window._on_download_failed(exc)
+        window._on_download_failed(exc, window._dialog)
         assert len(texts) == 1, name
         shown[name] = texts[0]
 
@@ -2500,9 +2550,26 @@ class _FullDiskFile:
     def flush(self) -> None:
         return None
 
+    def close(self) -> None:
+        return None
 
+
+class _FullOnCloseFile(_FullDiskFile):
+    """The same disk where only close() notices, as NFS and quotas do."""
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def write(self, data: bytes) -> int:
+        return len(data)
+
+    def close(self) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+
+@pytest.mark.parametrize("disk_file", [_FullDiskFile, _FullOnCloseFile])
 def test_FIBR0500_a_full_disk_during_the_download_says_disk_not_connection(
-    qtbot, service, tmp_path, monkeypatch
+    qtbot, service, tmp_path, monkeypatch, disk_file
 ):
     """full-review 2026-11-28 lane 04: the disk writes run while the service
     counts a failure as the download's, so a full disk was reported as a
@@ -2514,7 +2581,7 @@ def test_FIBR0500_a_full_disk_during_the_download_says_disk_not_connection(
         update_fetch.urllib.request, "urlopen", _fake_urlopen(b"AN-APPIMAGE")
     )
     monkeypatch.setattr(
-        update_fetch, "open", lambda *a, **k: _FullDiskFile(), raising=False
+        update_fetch, "open", lambda *a, **k: disk_file(), raising=False
     )
     svc = _service(
         tmp_path,
@@ -2523,7 +2590,9 @@ def test_FIBR0500_a_full_disk_during_the_download_says_disk_not_connection(
     )
     with pytest.raises(UpdateError) as caught:
         svc.download_and_verify(info)
-    assert not isinstance(caught.value, UpdateDownloadError)
+    assert not isinstance(caught.value, UpdateDownloadError), (
+        f"a full disk was called a dropped connection: {caught.value!r}"
+    )
 
     window, _ = _updater_shell(
         qtbot, service, info=info, installer=_FakeInstaller(tmp_path / "b")
@@ -2535,12 +2604,91 @@ def test_FIBR0500_a_full_disk_during_the_download_says_disk_not_connection(
     )
     window._enter_unlocked()
     window._on_update_found(info)
-    window._download_prompt = window._dialog  # as _on_update_now holds it
-    window._on_download_failed(caught.value)
+    window._on_download_failed(caught.value, window._dialog)
 
     assert len(texts) == 1
     assert "free disk space" in texts[0], texts[0]
     assert "connection" not in texts[0], texts[0]
+
+
+def _undeletable(monkeypatch, folder: Path) -> None:
+    """No file under *folder* can be removed, as when a scanner holds it open."""
+    real = Path.unlink
+
+    def unlink(self, missing_ok=False):
+        if self.is_relative_to(folder):
+            raise PermissionError(errno.EACCES, "in use", str(self))
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+
+
+@pytest.mark.parametrize(
+    ("body", "advertised", "expected"),
+    [
+        (b"HALF", "8", UpdateDownloadError),
+        (b"WHOLE", "5", UpdateVerificationError),
+    ],
+    ids=["dropped", "tampered"],
+)
+def test_FIBR0550_a_temp_that_cannot_be_deleted_keeps_the_real_reason(
+    monkeypatch, tmp_path, body, advertised, expected
+):
+    """Clearing up after a failed download raised its own error, which replaced
+    the reason: a tampered file then raised no alarm at all."""
+    _signing_setup(monkeypatch, body, sign=b"something else")
+    monkeypatch.setattr(
+        update_fetch.urllib.request,
+        "urlopen",
+        _fake_urlopen(body, {"Content-Length": advertised}),
+    )
+    asset = "https://dl/finbreak-0.1.1-x86_64.AppImage"
+    svc = _service(
+        tmp_path,
+        installer=AppImageInstaller(tmp_path / "a.AppImage"),
+        fetcher=update_fetch,
+    )
+    _undeletable(monkeypatch, tmp_path)
+    raised: BaseException | None = None
+    try:
+        svc.download_and_verify(_info("0.1.1", asset, asset + ".sig"))
+    except Exception as exc:
+        raised = exc
+    assert type(raised) is expected, f"the cleanup's error won: {raised!r}"
+
+
+def test_FIBR0550_a_dropped_connection_is_not_blamed_on_the_disk(monkeypatch, tmp_path):
+    """Both fail: the connection drops, then closing the partial file does too.
+    The first fault is the reason the download failed."""
+
+    class _Dropped(_FakeHTTPResponse):
+        def read(self, size: int = -1) -> bytes:
+            raise ConnectionResetError(errno.ECONNRESET, "reset by peer")
+
+    monkeypatch.setattr(
+        update_fetch.urllib.request, "urlopen", lambda *a, **k: _Dropped(b"")
+    )
+    monkeypatch.setattr(
+        update_fetch, "open", lambda *a, **k: _FullOnCloseFile(), raising=False
+    )
+    with pytest.raises(OSError) as caught:
+        update_fetch.download("https://dl/a", tmp_path / "x", max_bytes=99, timeout=5)
+    assert isinstance(caught.value, ConnectionResetError), repr(caught.value)
+
+
+def test_FIBR0550_an_interrupted_worker_survives_an_undeletable_download(
+    qtbot, monkeypatch, tmp_path
+):
+    from finbreak.ui._update_worker import DownloadWorker
+
+    verified = tmp_path / "finbreak-update-x.AppImage"
+    verified.write_bytes(b"NEW")
+    worker = DownloadWorker(
+        _as_update_service(_StubDownloadService(path=verified)), _sample_info()
+    )
+    monkeypatch.setattr(worker, "isInterruptionRequested", lambda: True)
+    _undeletable(monkeypatch, tmp_path)
+    worker.run()  # an error here leaves the thread's run() unhandled
 
 
 def test_download_failed_after_autolock_teardown_stays_silent(
@@ -2564,10 +2712,97 @@ def test_download_failed_after_autolock_teardown_stays_silent(
     window._teardown_dialog()  # an auto-lock tears the prompt down mid-download
     current = window._dialog
 
-    window._download_prompt = prompt  # as _on_update_now holds it
-    window._on_download_failed(RuntimeError("boom"))
+    window._on_download_failed(RuntimeError("boom"), prompt)
     assert warned == []  # no stray warning while the prompt is gone
     assert window._dialog is current  # the current dialog is left untouched
+
+
+class _HeldDownloads(_FakeUpdateService):
+    """Each download reports one chunk, then ends as its outcome says, but only
+    once its own gate opens, so a test can hold an old one past a newer one."""
+
+    def __init__(self, info, outcomes):
+        import threading
+
+        super().__init__(info=info)
+        self._outcomes = outcomes  # a Path to return, or an exception to raise
+        self.gates = [threading.Event() for _ in outcomes]
+        self._started = 0
+
+    def download_and_verify(self, info, on_progress=None):
+        turn = self._started
+        self._started += 1
+        assert self.gates[turn].wait(10), f"download {turn} was never released"
+        assert on_progress is not None
+        on_progress(turn + 1, 9)
+        outcome = self._outcomes[turn]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+@pytest.mark.parametrize("old_ends", ["ready", "failed"])
+def test_FIBR0550_an_old_download_leaves_a_newer_prompt_alone(
+    qtbot, service, tmp_path, monkeypatch, old_ends
+):
+    """Update now, an auto-lock, unlock, Update now again: the first download is
+    still running when the second prompt opens. Every download was checked
+    against one shared "current prompt", so the first one's result installed its
+    file, or closed the prompt, on the second one's behalf (INV-9)."""
+    old_file = tmp_path / "finbreak-update-old.AppImage"
+    old_file.write_bytes(b"OLD-DOWNLOAD")
+    new_file = tmp_path / "finbreak-update-new.AppImage"
+    new_file.write_bytes(b"NEW-DOWNLOAD")
+    info = _sample_info()
+    downloads = _HeldDownloads(
+        info, [old_file if old_ends == "ready" else UpdateError("boom"), new_file]
+    )
+    installer = _FakeInstaller(tmp_path / "app.AppImage")
+    window = MainWindow(
+        service,
+        update_service=_as_update_service(downloads),
+        installer=_as_installer(installer),
+    )
+    qtbot.addWidget(window)
+    warned: list = []
+    monkeypatch.setattr(
+        "finbreak.ui.main_window.QMessageBox.warning", lambda *a, **k: warned.append(a)
+    )
+
+    window._enter_unlocked()
+    window._on_update_found(info)
+    first = window._dialog
+    window._on_update_now()
+    old_worker = window._download_worker
+    qtbot.waitUntil(lambda: downloads._started == 1, timeout=5000)
+    window._lock()
+    assert service.unlock(bytearray(_PW)) is True
+    window._enter_unlocked()
+    window._on_update_found(info)
+    second = window._dialog
+    assert isinstance(second, UpdateDialog) and second is not first, "precondition"
+    progress: list[tuple[int, int]] = []
+    second.set_progress = lambda *a: progress.append(a)  # type: ignore[method-assign]
+    window._on_update_now()
+    qtbot.waitUntil(lambda: downloads._started == 2, timeout=5000)
+
+    # deleteLater follows `finished`, which follows the worker's own signals, so
+    # a dead worker means every one of its results has been handled.
+    downloads.gates[0].set()
+    qtbot.waitUntil(lambda: not shiboken6.isValid(old_worker), timeout=5000)
+    seen = (installer.applied, warned, progress, window._dialog is second)
+    downloads.gates[1].set()  # before asserting, so no thread outlives a failure
+    assert seen == ([], [], [], True), (
+        "the old download acted on the newer prompt.\n"
+        "  expected: nothing installed, warned or moved; the new prompt still up\n"
+        f"  actual:   (applied, warned, progress, prompt up) = {seen}"
+    )
+    if old_ends == "ready":
+        assert not old_file.exists(), "the dropped download was left behind"
+
+    qtbot.waitUntil(lambda: installer.applied != [], timeout=5000)
+    assert [path for path, _wipe in installer.applied] == [new_file]
+    assert progress == [(2, 9)], "the new prompt must still hear its own download"
 
 
 def test_FIBR0498_update_now_installs_on_the_gui_thread(qtbot, service, tmp_path):
@@ -2635,8 +2870,7 @@ def test_INV6_download_ready_applies_with_key_wipe_callback(qtbot, service, tmp_
     wiped: list[str] = []
     service.on_about_to_quit = lambda: wiped.append("key")  # spy on the real wipe
 
-    window._download_prompt = prompt  # as _on_update_now holds it
-    window._on_download_ready(verified)
+    window._on_download_ready(verified, prompt)
     assert len(installer.applied) == 1
     new_file, on_before_exec = installer.applied[0]
     assert new_file == verified
@@ -2688,13 +2922,71 @@ def test_FIBR0390_a_failed_install_warns_once_and_removes_the_download(
         lambda _parent, _title, text, *a, **k: warned.append(text),
     )
 
-    window._download_prompt = prompt  # as _on_update_now holds it
-    window._on_download_ready(verified)
+    window._on_download_ready(verified, prompt)
 
     assert len(warned) == 1, f"warnings: {warned}"
     assert says in warned[0]
     assert "raw OS text" not in warned[0], "an untranslated message was shown"
     assert not verified.exists(), "the verified download was left behind"
+
+
+def test_FIBR0550_a_failed_install_warns_even_if_the_download_stays(
+    qtbot, service, tmp_path, monkeypatch
+):
+    class _FailingInstaller(_FakeInstaller):
+        def apply(self, new_file, on_before_exec):
+            raise UpdateError("could not install") from OSError(errno.ENOSPC, "full")
+
+    info = _sample_info()
+    folder = tmp_path / "app"
+    folder.mkdir()
+    verified = folder / "finbreak-update-abc.AppImage"
+    verified.write_bytes(b"NEW")
+    window, _ = _updater_shell(
+        qtbot, service, info=info, installer=_FailingInstaller(folder / "a.AppImage")
+    )
+    window._update_service = _as_update_service(_HeldDownloads(info, [verified]))
+    window._update_service.gates[0].set()  # type: ignore[attr-defined]
+    warned: list[str] = []
+    monkeypatch.setattr(
+        "finbreak.ui.main_window.QMessageBox.warning",
+        lambda _parent, _title, text, *a, **k: warned.append(text),
+    )
+    window._enter_unlocked()
+    window._on_update_found(info)
+    _undeletable(monkeypatch, folder)
+    with qtbot.captureExceptions() as escaped:
+        window._on_update_now()
+        qtbot.waitUntil(lambda: bool(warned or escaped), timeout=5000)
+    assert len(warned) == 1 and "free disk space" in warned[0], (warned, escaped)
+
+
+def test_FIBR0550_a_failed_install_closes_the_busy_prompt(
+    qtbot, service, tmp_path, monkeypatch
+):
+    """The busy prompt is modal, its buttons are off and it ignores Esc, so
+    leaving it up after the warning locked the user out of the app."""
+
+    class _FailingInstaller(_FakeInstaller):
+        def apply(self, new_file, on_before_exec):
+            raise UpdateError("could not install") from OSError(errno.ENOSPC, "full")
+
+    info = _sample_info()
+    verified = tmp_path / "finbreak-update-abc.AppImage"
+    verified.write_bytes(b"NEW")
+    window, _ = _updater_shell(
+        qtbot, service, info=info, installer=_FailingInstaller(tmp_path / "a.AppImage")
+    )
+    monkeypatch.setattr(
+        "finbreak.ui.main_window.QMessageBox.warning", lambda *a, **k: None
+    )
+    window._enter_unlocked()
+    window._on_update_found(info)
+    prompt = window._dialog
+    assert isinstance(prompt, UpdateDialog), "no update prompt was shown"
+    prompt._enter_busy()  # as a click leaves it, without starting a download
+    window._on_download_ready(verified, prompt)
+    assert window._dialog is None, "the busy prompt still blocks the window"
 
 
 def test_INV7_settings_checkbox_disabled_when_unsupported(qtbot, service):

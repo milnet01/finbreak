@@ -346,7 +346,8 @@ class AppImageInstaller:
                 os.fsync(staged.fileno())
             os.replace(new_file, self._appimage_path)
         except OSError as exc:
-            new_file.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):  # never in place of the real reason
+                new_file.unlink(missing_ok=True)
             raise UpdateError(f"could not install the update: {exc}") from exc
         # And the directory entry after it. Best-effort: the swap has committed,
         # so a failure here must not turn into an UpdateError.
@@ -456,9 +457,13 @@ class WindowsInstaller:
         except OSError as exc:
             # Spawn failed and nothing is committed (the move lives in the helper):
             # clean up and surface WITHOUT wiping the key, so the session survives.
-            new_file.unlink(missing_ok=True)
+            # Neither step may replace the UpdateError the user is shown: close()
+            # writes any unsaved log line again, so it fails on a full disk.
+            with contextlib.suppress(OSError):
+                new_file.unlink(missing_ok=True)
             if log is not None:
-                log.close()
+                with contextlib.suppress(OSError):
+                    log.close()
             raise UpdateError(f"could not start the update helper: {exc}") from exc
         # Helper is running (blocked until we exit). Wipe the key, then hard-exit;
         # the helper then swaps + relaunches (INV-4/INV-6).
