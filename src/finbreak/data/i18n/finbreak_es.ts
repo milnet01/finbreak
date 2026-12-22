@@ -210,14 +210,14 @@ If finbreak stops working, close it and open it again.</source>
 Si finbreak deja de funcionar, ciérralo y vuelve a abrirlo.</translation>
     </message>
     <message>
-        <source>The vault install is incomplete or corrupt:
+        <source>finbreak found only part of a vault:
 {error}
 
-Remove the partial data files to start over.</source>
-        <translation>La instalación de la bóveda está incompleta o dañada:
+Do not delete anything: the files may still hold your data. Start finbreak again. If this message comes back, copy finbreak&apos;s data folder somewhere safe before you remove any of its files.</source>
+        <translation>finbreak solo encontró una parte de una bóveda:
 {error}
 
-Elimina los archivos de datos parciales para empezar de nuevo.</translation>
+No borres nada: puede que los archivos todavía contengan tus datos. Vuelve a iniciar finbreak. Si este mensaje aparece de nuevo, copia la carpeta de datos de finbreak en un lugar seguro antes de quitar ninguno de sus archivos.</translation>
     </message>
     <message>
         <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.

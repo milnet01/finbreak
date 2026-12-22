@@ -192,17 +192,17 @@ class BackupDestinationError(BackupError):
 
 
 class BackupStorageError(BackupError):
-    """A restore failed for lack of disk — SQLite's SQLITE_FULL or SQLITE_IOERR,
-    or a write the OS refused for no space. Its own type so the window can name
+    """A restore failed for lack of disk — SQLite's SQLITE_FULL, or a write the OS
+    refused for no space. Its own type so the window can name
     the disk rather than send the user to retype a password that was right
     (FIBR-0436). Still a ``BackupError``: nothing on disk changed."""
 
 
 class BackupWriteError(BackupError):
     """A restore could not write to finbreak's data folder, for a reason other
-    than space: an I/O or permission error. Its own type so the window can name
-    the folder rather than a file and password that may both be right
-    (FIBR-0575). Nothing on disk changed."""
+    than space: an I/O or permission error, from the OS or SQLite. Its own type
+    so the window can name the folder rather than a file and password that may
+    both be right (FIBR-0575). Nothing on disk changed."""
 
 
 class BackupMemoryError(BackupError):

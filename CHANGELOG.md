@@ -45,9 +45,11 @@ signaling per
   If a restore broke off and finbreak then also failed to put your old vault
   back when it next started, a later start could replace it with an older copy
   or lose your latest changes. finbreak now keeps every file it needs and
-  tries again at each start. A first restore cut short by a crash is now
+  tries again at each start, and it sets files aside instead of deleting them.
+  This also repairs a recovery that version 1.1.0 left half-done. A first restore cut short by a crash is now
   finished at the next start, where finbreak used to refuse to open. A disk
-  error during a restore no longer tells you to check your password.
+  error during a restore no longer tells you to check your password, and
+  finbreak no longer advises deleting a vault file it cannot use.
 
 - **A restore that breaks off part-way puts your old vault back at once** (FIBR-0570)
   If a disk error stopped a restore half-way, finbreak said nothing had

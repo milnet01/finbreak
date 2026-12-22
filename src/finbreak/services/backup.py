@@ -64,12 +64,14 @@ from finbreak.migrations import LATEST_SCHEMA_VERSION
 from finbreak.services.auth import AuthService, _wipe
 from finbreak.services.vault_migration import migration_artefacts, row_counts
 from finbreak.vault import (
+    OLD_COPY_STAMP_FORMAT,
     RESTORE_ASSEMBLY_PREFIX,
     SQLCIPHER_COMPAT,
     SQLCIPHER_COMPAT_ACCEPTED,
     VERIFY_STAGING_PREFIX,
     Vault,
     old_copy_sets,
+    old_copy_time,
     verify_staging_dirs,
 )
 
@@ -123,19 +125,15 @@ _DB_ENTRY = "vault.db"
 # (vault.open, FIBR-0014 INV-1). Mirrors vault_migration._WAL_SIBLINGS.
 _WAL_SIBLINGS = ("-wal", "-shm")
 
-# An `*.old` set's stamp, UTC. Fixed width, so sorting the text is chronological.
-_STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
+
+# SQLite's primary result codes. The low byte, because the extended I/O codes carry
+# the primary one there (SQLITE_IOERR_WRITE is 10 | 3 << 8).
+_FULL_CODE = 13  # SQLITE_FULL
+_DISK_CODES = (8, 10, 14)  # SQLITE_READONLY, SQLITE_IOERR, SQLITE_CANTOPEN
 
 
-# SQLite's primary result codes for "the disk failed us" — SQLITE_FULL and
-# SQLITE_IOERR. The low byte, because the extended I/O codes carry the primary one
-# there (SQLITE_IOERR_WRITE is 10 | 3 << 8).
-_STORAGE_ERROR_CODES = (13, 10)
-
-
-def _is_storage_error(exc: DatabaseError) -> bool:
-    """True when SQLite failed for lack of disk, not because of the backup."""
-    return (getattr(exc, "sqlite_errorcode", 0) & 0xFF) in _STORAGE_ERROR_CODES
+def _primary_code(exc: DatabaseError) -> int:
+    return getattr(exc, "sqlite_errorcode", 0) & 0xFF
 
 
 def _is_memory_error(exc: BaseException) -> bool:
@@ -444,15 +442,15 @@ class BackupService:
         ) as exc:
             # Normalise every underlying failure to BackupError; on-disk state is
             # as it was (INV-4/5).
-            # A full disk keeps its own subtype, so the window names the disk
-            # rather than the password (FIBR-0436, as verify does).
-            if (isinstance(exc, DatabaseError) and _is_storage_error(exc)) or (
+            # A disk fault keeps its own subtype, so the window names the disk
+            # rather than the password (FIBR-0436, FIBR-0575). `_read_fbk` words
+            # its own, so an OSError here is the data folder's.
+            code = _primary_code(exc) if isinstance(exc, DatabaseError) else 0
+            if code == _FULL_CODE or (
                 isinstance(exc, OSError) and exc.errno == errno.ENOSPC
             ):
                 raise BackupStorageError(str(exc)) from exc
-            if isinstance(exc, OSError):
-                # `_read_fbk` words its own, so this is the data folder's, and the
-                # file and password may both be right (FIBR-0575).
+            if code in _DISK_CODES or isinstance(exc, OSError):
                 raise BackupWriteError(str(exc)) from exc
             raise BackupError(str(exc)) from exc
         finally:
@@ -517,7 +515,7 @@ class BackupService:
                 reason=None,
             )
         except DatabaseError as exc:
-            if _is_storage_error(exc):
+            if _primary_code(exc) in (_FULL_CODE, *_DISK_CODES):
                 # The disk, not the backup: a full or failing disk while the temp
                 # copy is opened and migrated (FIBR-0404) — the D7 io_error case.
                 return VerifyResult(False, None, None, "io_error")
@@ -635,12 +633,13 @@ class BackupService:
             log.exception("could not prune migration artefacts")
 
     def _whole_old_copies(self, sets: dict[str, list[Path]]) -> list[str]:
-        """The stamps of the ``*.old`` sets with a sidecar, oldest first."""
-        sidecar = self._vault.sidecar_path.name
+        """The stamps of the ``*.old`` sets that hold a whole vault, oldest first."""
+        live = (self._vault.vault_path, self._vault.sidecar_path)
         return sorted(
             stamp
             for stamp, paths in sets.items()
-            if any(path.name == f"{sidecar}.{stamp}.old" for path in paths)
+            if {f"{path.name}.{stamp}.old" for path in live}
+            <= {path.name for path in paths}
         )
 
     def restore_would_delete_an_old_copy(self) -> bool:
@@ -780,6 +779,9 @@ class BackupService:
                             real_db.with_name(f"{real_db.name}.{stamp}.old{suffix}"),
                         )
                 if real_sidecar.exists():
+                    # On disk first: recovery takes a set with its sidecar for
+                    # complete, and a journal still live for the restore's own.
+                    fsync_dir(real_db.parent)
                     move_aside(
                         real_sidecar,
                         real_sidecar.with_name(f"{real_sidecar.name}.{stamp}.old"),
@@ -819,19 +821,12 @@ class BackupService:
         """Now, or just after the newest ``*.old`` set where the clock has been
         set back since: the next start takes the newest set for the one a broken-off
         restore moved aside (FIBR-0575)."""
-        stamp = datetime.now(UTC).strftime(_STAMP_FORMAT)
+        now = datetime.now(UTC)
         for old in old_copy_sets(self._vault.vault_path, self._vault.sidecar_path):
-            if old < stamp:
-                continue
-            try:
-                # Padded: stamps carried no microseconds before FIBR-0216.
-                made = datetime.strptime(
-                    old.ljust(len(stamp), "0"), _STAMP_FORMAT
-                ).replace(tzinfo=UTC)
-            except ValueError:
-                continue  # not a stamp of ours
-            stamp = (made + timedelta(microseconds=1)).strftime(_STAMP_FORMAT)
-        return stamp
+            made = old_copy_time(old)
+            if made is not None and made >= now:
+                now = made + timedelta(microseconds=1)
+        return now.strftime(OLD_COPY_STAMP_FORMAT)
 
     def _undo_install(self, installed: bool, aside: list[tuple[Path, Path]]) -> None:
         """Remove the database a failed install put in place, then move each
@@ -842,27 +837,25 @@ class BackupService:
         that leaves a state the next start recognises
         (``MainWindow._reconcile_interrupted_restore``)."""
         real_db = self._vault.vault_path
-        directories = {real_db.parent, self._vault.sidecar_path.parent}
+        orphan = installed
+        # Each step is flushed before the next: the disk may otherwise keep a later
+        # one and lose an earlier (FIBR-0575).
         try:
-            if installed:
+            if orphan:
                 real_db.unlink()
-                # On disk before the old sidecar is back beside it (FIBR-0575).
                 fsync_dir(real_db.parent)
+                orphan = False
             for live, kept in reversed(aside):
-                if live == real_db:
-                    for directory in directories:
-                        fsync_dir(directory)
                 os.replace(kept, live)
+                fsync_dir(live.parent)
         except OSError:
             log.exception("could not undo a restore that broke off")
             if any(live == real_db for live, _kept in aside):
                 raise InterruptedRestoreError(real_db.parent) from None
-            if installed:  # no old vault, so nothing for the next start to recover
+            if orphan:  # no old vault, so nothing for the next start to recover
                 raise VaultStateError(
                     f"a half-restored vault could not be removed: {real_db}"
                 ) from None
-        for directory in directories:
-            fsync_dir(directory)
 
     def _read_fbk(self, src: Path) -> tuple[dict[str, object], bytes, bytes]:
         """Read exactly the three fixed entries of the `.fbk` safely (INV-12): only

@@ -9,6 +9,9 @@ sidecar is written atomically and both files are owner-only (INV-7).
 from __future__ import annotations
 
 import os
+import re
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlcipher3 import dbapi2
@@ -56,6 +59,47 @@ LIVE_VAULT_CIPHER_COMPAT = 4
 # siblings and the sidecar's own copy under the same stamp, so one stamp names
 # one coherent set.
 OLD_COPY_SUFFIXES = (".old", ".old-wal", ".old-shm")
+
+# The stamp in those names, UTC. Fixed width, so sorting the text is chronological.
+OLD_COPY_STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
+
+
+def old_copy_time(stamp: str) -> datetime | None:
+    """When ``stamp`` says its set was made; None for text that is no stamp.
+    Stamps carried no microseconds before FIBR-0216."""
+    if re.fullmatch(r"[0-9]{8}T[0-9]{6}(?:[0-9]{6})?", stamp) is None:
+        return None
+    try:
+        return datetime.strptime(stamp.ljust(21, "0"), OLD_COPY_STAMP_FORMAT).replace(
+            tzinfo=UTC
+        )
+    except ValueError:  # digits that are no date
+        return None
+
+
+_SET_ASIDE_SUFFIX = ".aside"
+
+
+def set_aside(paths: Iterable[Path]) -> None:
+    """Rename each file that exists out of the way, as ``<name>.<stamp>.aside``.
+
+    Start-time recovery uses it in place of deleting: files alone cannot prove that
+    a live one is a broken-off restore's leftover rather than the user's only copy
+    (FIBR-0575). Recovery ignores the new names; only "start over" removes them."""
+    stamp = datetime.now(UTC).strftime(OLD_COPY_STAMP_FORMAT)
+    for path in paths:
+        if path.exists():
+            os.replace(path, path.with_name(f"{path.name}.{stamp}{_SET_ASIDE_SUFFIX}"))
+
+
+def set_aside_files(vault_path: Path, sidecar_path: Path) -> list[Path]:
+    """Every file ``set_aside`` renamed, for "start over" to delete."""
+    return [
+        path
+        for base in (vault_path, sidecar_path)
+        for path in base.parent.glob(f"{base.name}*{_SET_ASIDE_SUFFIX}")
+        if old_copy_time(path.name.split(".")[-2]) is not None
+    ]
 
 
 RESTORE_ASSEMBLY_PREFIX = "restore-assembly-"
@@ -119,8 +163,9 @@ def old_copy_sets(vault_path: Path, sidecar_path: Path) -> dict[str, list[Path]]
         for path in base_path.parent.glob(f"{base}.*.old*"):
             stamp, _, suffix = path.name[len(base) + 1 :].partition(".")
             # A stamp with no suffix, or one this version does not know, is not
-            # ours: better to leave a stranger's file than to delete it.
-            if f".{suffix}" in OLD_COPY_SUFFIXES:
+            # ours, nor is a name with no stamp ("vault.db.mycopy.old"): better to
+            # leave a stranger's file than to delete it.
+            if f".{suffix}" in OLD_COPY_SUFFIXES and old_copy_time(stamp) is not None:
                 sets.setdefault(stamp, []).append(path)
     return sets
 

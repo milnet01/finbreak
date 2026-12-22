@@ -210,14 +210,14 @@ If finbreak stops working, close it and open it again.</source>
 Si finbreak ne fonctionne plus, fermez-le puis rouvrez-le.</translation>
     </message>
     <message>
-        <source>The vault install is incomplete or corrupt:
+        <source>finbreak found only part of a vault:
 {error}
 
-Remove the partial data files to start over.</source>
-        <translation>L&apos;installation du coffre-fort est incomplète ou corrompue&#xa0;:
+Do not delete anything: the files may still hold your data. Start finbreak again. If this message comes back, copy finbreak&apos;s data folder somewhere safe before you remove any of its files.</source>
+        <translation>finbreak n&apos;a trouvé qu&apos;une partie d&apos;un coffre-fort&#xa0;:
 {error}
 
-Supprimez les fichiers de données partiels pour repartir de zéro.</translation>
+Ne supprimez rien&#xa0;: les fichiers contiennent peut-être encore vos données. Relancez finbreak. Si ce message réapparaît, copiez le dossier de données de finbreak en lieu sûr avant d&apos;en retirer le moindre fichier.</translation>
     </message>
     <message>
         <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.

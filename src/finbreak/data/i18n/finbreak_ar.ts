@@ -210,14 +210,14 @@ If finbreak stops working, close it and open it again.</source>
 إذا توقف finbreak عن العمل، فأغلقه وافتحه مجددًا.</translation>
     </message>
     <message>
-        <source>The vault install is incomplete or corrupt:
+        <source>finbreak found only part of a vault:
 {error}
 
-Remove the partial data files to start over.</source>
-        <translation>تثبيت الخزنة غير مكتمل أو تالف:
+Do not delete anything: the files may still hold your data. Start finbreak again. If this message comes back, copy finbreak&apos;s data folder somewhere safe before you remove any of its files.</source>
+        <translation>لم يعثر finbreak إلا على جزء من خزنة:
 {error}
 
-أزل ملفات البيانات الجزئية للبدء من جديد.</translation>
+لا تحذف أي شيء: فقد تكون بياناتك لا تزال في هذه الملفات. شغّل finbreak مجددًا. إذا ظهرت هذه الرسالة مرة أخرى، فانسخ مجلد بيانات finbreak إلى مكان آمن قبل إزالة أي من ملفاته.</translation>
     </message>
     <message>
         <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.

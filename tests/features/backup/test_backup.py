@@ -10,6 +10,7 @@ slices add ``BackupService`` export/restore and the UI. Every vault lives under
 import importlib.util
 import json
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -909,6 +910,80 @@ def test_row24_a_clock_set_back_does_not_prune_the_set_just_made(tmp_path):
     )
     kept_db = next(d / n for n in made if n.startswith("vault.db."))
     assert kept_db.read_bytes() == vault_bytes, "and it is the vault it replaced"
+
+
+def test_FIBR0576_a_lone_sidecar_is_no_vault_to_ask_about(tmp_path):
+    """It opens nothing, and a prune that stops half-way can leave one."""
+    auth, d, _vb, sidecar_bytes = _dest_with_vault(tmp_path)
+    (d / f"vault.kdf.json.{_LONG_AGO}.old").write_bytes(sidecar_bytes)
+    assert not BackupService(auth.vault, auth).restore_would_delete_an_old_copy()
+
+
+@pytest.mark.parametrize("old", ["29991231T235959", "29991231T235959000000", "mycopy"])
+def test_FIBR0575_a_new_stamp_sorts_after_every_older_one(tmp_path, old):
+    """Both widths a stamp has had; a name that is no stamp is passed over."""
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, _vb, _sb = _dest_with_vault(tmp_path)
+    (d / f"vault.db.{old}.old").write_bytes(b"older")
+    service = BackupService(auth.vault, auth)
+    stamp = service._new_stamp()
+    assert re.fullmatch(r"[0-9]{8}T[0-9]{12}", stamp), stamp
+    assert (stamp > old) is (old != "mycopy"), stamp
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [(13, "BackupStorageError"), (10, "BackupWriteError"), (8, "BackupWriteError")]
+    + [(14, "BackupWriteError"), (266, "BackupWriteError"), (26, "BackupError")],
+)
+def test_FIBR0575_a_sqlite_disk_error_names_the_disk(
+    tmp_path, monkeypatch, code, error
+):
+    """Read-only and cannot-open blamed the file and password, and an I/O error said
+    there was not enough free space."""
+    from finbreak.errors import BackupError as Base
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    dest = _dest_auth(tmp_path)
+
+    class Fault(DatabaseError):
+        sqlite_errorcode = code
+
+    def fail(*a, **k):
+        raise Fault("disk")
+
+    monkeypatch.setattr(BackupService, "_open_backup_vault", fail)
+    with pytest.raises(Base) as caught:
+        BackupService(dest.vault, dest).restore_backup(fbk, _BACKUP_PW, _M2)
+    assert type(caught.value).__name__ == error
+
+
+def test_FIBR0575_the_undo_flushes_the_removed_database_first(tmp_path, monkeypatch):
+    """The restored database and the old sidecar together pass for a healthy vault,
+    so a power cut may not keep the second and lose the first's removal."""
+    import finbreak.services.backup as backup_mod
+
+    fbk, _snapshot = _export_from_seed(tmp_path)
+    auth, d, _vb, _sb = _dest_with_vault(tmp_path)
+    events: list[str] = []
+    real_replace, real_flush = backup_mod.os.replace, backup_mod.fsync_dir
+
+    def replace(src, dst):
+        if Path(dst) == d / "vault.kdf.json" and Path(src).suffix != ".old":
+            events.clear()
+            raise OSError(5, "Input/output error")
+        real_replace(src, dst)
+        events.append(Path(dst).name)
+
+    def flush(directory):
+        real_flush(directory)
+        events.append("flush" if not (d / "vault.db").exists() else "late flush")
+
+    monkeypatch.setattr(backup_mod.os, "replace", replace)
+    monkeypatch.setattr(backup_mod, "fsync_dir", flush)
+    with pytest.raises(BackupError):
+        BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
+    assert events[:2] == ["flush", "vault.kdf.json"], events
 
 
 @pytest.mark.parametrize("live", ["whole", "database only", "none"])

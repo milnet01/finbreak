@@ -656,11 +656,13 @@ def test_FIBR0575_recovery_flushes_before_each_step_that_relies_on_the_last(
 
     vault_p, sidecar_p, _original = _broken_off(qtbot, tmp_path, older_set=False)
     events: list[str] = []
-    real_replace, real_flush, real_unlink = mw.os.replace, mw.fsync_dir, Path.unlink
+    real_replace, real_flush = mw.os.replace, mw.fsync_dir
 
     def replace(src, dst):
         real_replace(src, dst)
-        if Path(dst).parent == vault_p.parent:
+        if Path(dst).suffix == ".aside":
+            events.append(f"{Path(src).name} set aside")
+        elif Path(dst).parent == vault_p.parent:
             events.append(Path(dst).name)
 
     def flush(directory):
@@ -668,20 +670,15 @@ def test_FIBR0575_recovery_flushes_before_each_step_that_relies_on_the_last(
         if events and events[-1] != "flush":
             events.append("flush")
 
-    def unlink(self, *a, **k):
-        if self == vault_p:
-            events.append("orphan removed")
-        return real_unlink(self, *a, **k)
-
     with monkeypatch.context() as scoped:
         scoped.setattr(mw.os, "replace", replace)
         scoped.setattr(mw, "fsync_dir", flush)
-        scoped.setattr(Path, "unlink", unlink)
         qtbot.addWidget(mw.MainWindow(AuthService(vault_p, sidecar_p)))
     assert events == [
-        "orphan removed",
+        "vault.db set aside",
         "flush",
         "vault.kdf.json",
+        "flush",
         "vault.db-wal",
         "flush",
         "vault.db",
@@ -725,6 +722,124 @@ def test_FIBR0575_recovery_picks_the_vault_the_broken_restore_replaced(
     )
     qtbot.addWidget(window2)
     assert {n: (dest / n).read_bytes() for n in original} == original
+
+
+def _files(folder) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+def test_FIBR0575_a_half_installed_copy_is_never_taken_for_the_original(
+    qtbot, tmp_path, monkeypatch
+):
+    """finbreak 1.1.0 could leave a half-installed database aside under a later
+    stamp than the original. A recovery stopped at its last step then put that one
+    beside the original's sidecar, and the next restore deleted the original."""
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, original = _broken_off(qtbot, tmp_path, older_set=False)
+    (vault_p.parent / "vault.db.20260102T000000000000.old").write_bytes(b"half")
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, lambda src, dst: dst.name == "vault.db")
+        with pytest.raises(VaultStateError):
+            MainWindow(AuthService(vault_p, sidecar_p))
+
+    qtbot.addWidget(MainWindow(AuthService(vault_p, sidecar_p)))
+    files = _files(vault_p.parent)
+    assert {name: files[name] for name in original} == original
+
+
+@pytest.mark.parametrize("lost", ["vault.db", "vault.kdf.json"])
+def test_FIBR0575_a_file_lost_after_a_restore_costs_nothing_more(qtbot, tmp_path, lost):
+    """A finished restore keeps an older copy, so losing one live file looks like a
+    broken-off restore. The other live file was deleted or overwritten; the
+    sidecar holds the only key to the user's current vault."""
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, original = _broken_off(qtbot, tmp_path, older_set=False)
+    vault_p.write_bytes(b"the current vault")
+    sidecar_p.write_bytes(b"its only key")
+    (vault_p.parent / lost).unlink()
+    survivor = sidecar_p if lost == "vault.db" else vault_p
+    content = survivor.read_bytes()
+
+    window = MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(window)
+    files = _files(vault_p.parent)
+    assert {name: files[name] for name in original} == original
+    kept = [name for name, data in files.items() if data == content]
+    assert len(kept) == 1 and kept[0].startswith(survivor.name + "."), kept
+
+
+@pytest.mark.parametrize("older_set", [False, True])
+def test_FIBR0575_a_recovery_that_1_1_0_left_half_done_is_finished(
+    qtbot, tmp_path, monkeypatch, older_set
+):
+    """1.1.0 put the database back before its sidecar. Stopped between them, the
+    original was live with its sidecar still aside; an older vault then replaced
+    it, or the start told the user to delete it."""
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, original = _broken_off(qtbot, tmp_path, older_set=older_set)
+    stamp = "20260101T000000000000"
+    (vault_p.parent / f"vault.db.{stamp}.old").replace(vault_p)
+
+    with monkeypatch.context() as scoped:
+        _refuse_replace(scoped, lambda src, dst: dst.name == "vault.kdf.json")
+        with pytest.raises(VaultStateError):
+            MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(MainWindow(AuthService(vault_p, sidecar_p)))
+    files = _files(vault_p.parent)
+    assert {name: files[name] for name in original} == original
+
+
+def test_FIBR0575_a_copy_the_user_named_is_not_a_restores(qtbot, tmp_path):
+    """ "vault.db.mycopy.old" sorted after every real stamp, so recovery installed it
+    in place of the original."""
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, original = _broken_off(qtbot, tmp_path, older_set=False)
+    for name in ("vault.db", "vault.kdf.json"):
+        (vault_p.parent / f"{name}.mycopy.old").write_bytes(b"the user's own copy")
+    (vault_p.parent / "restore-assembly-x").mkdir()
+
+    qtbot.addWidget(MainWindow(AuthService(vault_p, sidecar_p)))
+    files = {p.name for p in vault_p.parent.iterdir()}
+    assert {n: (vault_p.parent / n).read_bytes() for n in original} == original
+    assert "vault.db.mycopy.old" in files
+    assert "restore-assembly-x" not in files, "the broken restore's folder goes"
+
+
+def test_FIBR0575_a_lone_file_is_never_called_safe_to_delete():
+    """The start leaves a lone database alone because it may be the user's own, and
+    then told them to remove it."""
+    from finbreak.ui.main_window import broken_vault_text
+
+    text = broken_vault_text(VaultStateError("one file"))
+    assert "one file" in text
+    assert "Do not delete" in text and "start over" not in text, text
+
+
+def test_FIBR0576_an_unreadable_folder_is_reported_not_raised(
+    qtbot, tmp_path, monkeypatch
+):
+    from finbreak.services import backup
+    from finbreak.ui import main_window
+
+    window, _service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    before = _files(dest)
+    told: list[str] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox, "warning", lambda _p, _t, text: told.append(text)
+    )
+
+    def refuse(*_a):
+        raise PermissionError(13, "Permission denied")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(backup, "old_copy_sets", refuse)
+        window._on_restore_requested()
+    assert len(told) == 1 and "folder" in told[0], told
+    assert _files(dest) == before
 
 
 def _crash_a_first_restore(qtbot, tmp_path, monkeypatch):
@@ -772,7 +887,7 @@ def test_FIBR0575_a_first_restore_that_crashed_is_finished_at_the_next_start(
     service.lock()
 
 
-@pytest.mark.parametrize("why", ["no assembly", "a sidecar kept aside"])
+@pytest.mark.parametrize("why", ["no assembly", "two assemblies", "whole assembly"])
 def test_FIBR0575_a_lone_database_that_may_be_the_users_is_left_alone(
     qtbot, tmp_path, monkeypatch, why
 ):
@@ -786,8 +901,13 @@ def test_FIBR0575_a_lone_database_that_may_be_the_users_is_left_alone(
     if why == "no assembly":
         for folder in dest.glob("restore-assembly-*"):
             shutil.rmtree(folder)
-    else:
-        (dest / "vault.kdf.json.20260101T000000000000.old").write_bytes(b"kept")
+    elif why == "two assemblies":
+        shutil.copytree(
+            *[next(dest.glob("restore-assembly-*")), dest / "restore-assembly-2"]
+        )
+    else:  # a crash before the database left it: not this database's sidecar
+        folder = next(dest.glob("restore-assembly-*"))
+        (folder / "vault.db").write_bytes(b"another restore's database")
     before = sorted(p.relative_to(dest) for p in dest.rglob("*"))
     database = (dest / "vault.db").read_bytes()
 

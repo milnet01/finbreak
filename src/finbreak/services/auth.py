@@ -66,6 +66,7 @@ from finbreak.vault import (
     Vault,
     old_copy_sets,
     restore_assembly_dirs,
+    set_aside_files,
     verify_staging_dirs,
 )
 
@@ -801,6 +802,8 @@ class AuthService:
         # accepts only residual sectors; a whole surviving file is not that.
         for old_set in old_copy_sets(vault_path, sidecar_path).values():
             extra.extend(old_set)
+        # And what start-time recovery renamed out of its way (FIBR-0575).
+        extra.extend(set_aside_files(vault_path, sidecar_path))
         # A crash mid-write leaves the live sidecar's temp file, which can hold
         # a wrap under an older password; only the next write would remove it.
         extra.extend(temp_files_of(sidecar_path))

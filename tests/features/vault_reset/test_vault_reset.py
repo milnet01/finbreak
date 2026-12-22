@@ -401,6 +401,11 @@ def test_INV11_old_backup_copies_removed(paths):
         d / f"vault.db.{stamp}.old-wal",
         d / f"vault.db.{stamp}.old-shm",
         d / f"vault.kdf.json.{stamp}.old",
+        # What start-time recovery renames out of its way (FIBR-0575).
+        d / f"vault.db.{stamp}.aside",
+        d / f"vault.db-wal.{stamp}.aside",
+        d / f"vault.db.{stamp}.old.{stamp}.aside",
+        d / f"vault.kdf.json.{stamp}.aside",
     ]
     for p in artefacts:
         p.write_bytes(b"an encrypted copy of the user's pre-restore vault")

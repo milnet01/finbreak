@@ -210,14 +210,14 @@ If finbreak stops working, close it and open it again.</source>
 अगर finbreak काम करना बंद कर दे, तो उसे बंद करके फिर से खोलें।</translation>
     </message>
     <message>
-        <source>The vault install is incomplete or corrupt:
+        <source>finbreak found only part of a vault:
 {error}
 
-Remove the partial data files to start over.</source>
-        <translation>वॉल्ट का इंस्टॉलेशन अधूरा या ख़राब है:
+Do not delete anything: the files may still hold your data. Start finbreak again. If this message comes back, copy finbreak&apos;s data folder somewhere safe before you remove any of its files.</source>
+        <translation>finbreak को वॉल्ट का केवल एक हिस्सा मिला:
 {error}
 
-नए सिरे से शुरू करने के लिए अधूरी डेटा फ़ाइलें हटा दें।</translation>
+कुछ भी न हटाएँ: हो सकता है कि फ़ाइलों में आपका डेटा अब भी हो। finbreak फिर से शुरू करें। अगर यह संदेश दोबारा आए, तो finbreak के डेटा फ़ोल्डर की कोई भी फ़ाइल हटाने से पहले उस फ़ोल्डर को किसी सुरक्षित जगह कॉपी करें।</translation>
     </message>
     <message>
         <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.

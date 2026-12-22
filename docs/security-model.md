@@ -540,7 +540,8 @@ be checkable. Enforcement arrives in step with the code:
   artefacts (`.pre-v2` and `.migrating`, with their own WAL siblings,
   rollback journals, and the temp files a crash leaves beside the copied
   database files and the sidecars, the live sidecar's included),
-  every `*.old` set a past restore left behind, and any
+  every `*.old` set a past restore left behind, every `*.aside` file
+  start-time recovery renamed out of its way, and any
   `restore-assembly-*` directory a crashed restore left in the data
   location — so no file of a deleted vault remains to interfere with a
   subsequently created one. **The two WAL sidecars are unlinked BEFORE the
@@ -548,7 +549,8 @@ be checkable. Enforcement arrives in step with the code:
   which the user can see and retry; the other order orphans a `-wal` beside a
   deleted database for the next, differently-keyed vault to recover from
   (FIBR-0337 L4). The named test asserts the post-success state, so nothing
-  else catches that ordering. The last three are here because each is a
+  else catches that ordering. The `.pre-v2` pair, the `*.old` sets and the
+  assembly directories are here because each is a
   **complete, still-openable copy**: a `.pre-v2` pair opens under the
   password of the moment the migration began, a `.old` set under the
   password in force before that restore, and an assembly directory under

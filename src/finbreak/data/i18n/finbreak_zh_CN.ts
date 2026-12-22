@@ -210,14 +210,14 @@ If finbreak stops working, close it and open it again.</source>
 如果 finbreak 停止工作，请将其关闭后重新打开。</translation>
     </message>
     <message>
-        <source>The vault install is incomplete or corrupt:
+        <source>finbreak found only part of a vault:
 {error}
 
-Remove the partial data files to start over.</source>
-        <translation>保险库安装不完整或已损坏：
+Do not delete anything: the files may still hold your data. Start finbreak again. If this message comes back, copy finbreak&apos;s data folder somewhere safe before you remove any of its files.</source>
+        <translation>finbreak 只找到了保险库的一部分：
 {error}
 
-请删除不完整的数据文件以重新开始。</translation>
+请不要删除任何内容：这些文件可能仍包含您的数据。请重新启动 finbreak。如果此消息再次出现，请先将 finbreak 的数据文件夹复制到安全的位置，然后再移除其中的任何文件。</translation>
     </message>
     <message>
         <source>finbreak was interrupted while restoring a backup, and could not put your previous data back.
