@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=565 -->
+<!-- ants-roadmap-id-high-water: FIBR=569 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -3580,7 +3580,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-02; review-readability lane 2).
 
-- 📋 [FIBR-0550] **Updater: a stale download must not act on a newer prompt, and disk errors must say disk.**
+- ✅ [FIBR-0550] **Updater: a stale download must not act on a newer prompt, and disk errors must say disk.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py:2028-2049 — one shared
     _download_prompt: an old DownloadWorker's ready, failed or progress
@@ -3598,6 +3598,9 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     socket timeout; that bound is per read only — correct the comment.
   Detail: docs/reviews/full-review-2026-12-03/review-code/message1.md
   (lane-05, lane-06); review-readability/message-1.md (lane 5).
+  Resolved (2026-12-22, ca19d27): each download carries its own prompt; a
+  failing close or cleanup no longer hides the reason; a failed install
+  closes the busy prompt. Follow-ups: FIBR-0567, FIBR-0568.
   **Layman:** Fixes two rare update mix-ups: an old download answering a new prompt, and a full disk reported as a network fault.
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-05, lane-06; review-readability lane 5 lead).
@@ -3876,7 +3879,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: security.
   Source: FIBR-0545 review round 2 (2026-12-03), finding F3.
 
-- 🚧 [FIBR-0565] **Backup: a KDF record Argon2id cannot allocate must be refused, not raised.**
+- ✅ [FIBR-0565] **Backup: a KDF record Argon2id cannot allocate must be refused, not raised.**
   src/finbreak/services/backup.py _open_backup_vault — derive_key on a
   params.json inside validate_untrusted_params' limits (memory up to the
   1 GiB ceiling) can still fail to allocate, and argon2 then raises
@@ -3887,9 +3890,72 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   derive_key to raise HashingError).
   Found by the FIBR-0549/FIBR-0544 review-code run, 2026-12-07 (lane 02),
   on older code outside that change.
+  Resolved (2026-12-22, 0718822): restore raises BackupMemoryError and
+  verify answers "no_memory", each with its own message. The unlock after a
+  restore, and export, are FIBR-0566.
   **Layman:** Makes checking or restoring a backup that needs more memory than the computer has show a clear message instead of an error.
   Kind: fix.
   Source: review-code-2026-12-07 (FIBR-0549/0544 review, lane 02).
+
+- 📋 [FIBR-0566] **Backup: a failed unlock right after a restore must not cost the original vault.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _on_restore_requested — the unlock after
+    restore_backup derives a key again. If argon2 raises HashingError there,
+    it leaves the slot with the vault already replaced, the restore dialog
+    still open, and the old hint and lockout not cleared. Pressing Restore
+    again prunes the .old copy of the ORIGINAL vault. Reproduced 2026-12-22:
+    after the second press no .old copy matched the original. Treat the
+    restore as done: clear the hint and lockout, close the dialog, go to the
+    unlock screen and say memory is short.
+  - src/finbreak/services/backup.py export_backup — its derive_key can raise
+    HashingError too, and _on_backup_export_requested does not catch it.
+  Found by the FIBR-0565 review-code run (both lanes), on older code.
+  **Layman:** Stops a rare failure after restoring a backup from deleting the safety copy of your old data.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0565 review).
+
+- 📋 [FIBR-0567] **Updater: quitting with a superseded download still running aborts the app.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _on_update_now — a second Update now
+    overwrites _download_worker while the first download still runs, so
+    _drain_update_workers no longer sees the first, and destroying the
+    window destroys a running QThread. Reproduced 2026-12-22: "QThread:
+    Destroyed while thread is still running", exit 134. Track every running
+    download, and interrupt one whose prompt is gone.
+  Found while fixing FIBR-0550; noted as older code by the 2026-12-03
+  review (review-code/message1.md, lane-06).
+  **Layman:** Stops finbreak crashing on exit after an update download was started twice.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0565 review).
+
+- 📋 [FIBR-0568] **Updater: a log line that cannot be encoded must not stop the relaunch, and FIBR-0054 names the wrong wipe hook.**
+  Review type: Codebase
+  - src/finbreak/services/update_installer.py _log_line — suppresses OSError
+    only. An $APPIMAGE path with non-UTF-8 bytes raises UnicodeEncodeError
+    after the swap and the key wipe, so the relaunch and the exit are
+    skipped (FIBR-0054 D8). Confirmed by the review's probe. Suppress
+    ValueError too, or open the log with errors="backslashreplace".
+  - docs/specs/FIBR-0054.md D8 and deliverable 14 — name on_about_to_quit
+    as the callback; the shell passes _release_for_relaunch — amend.
+  - Unsettled, needs a Windows test: the staged .exe is not flushed to disk
+    before the helper moves it, so a power cut might truncate it.
+  Found by the FIBR-0550 review-code run, on older code.
+  **Layman:** Fixes a rare case where an update installs but finbreak neither restarts nor closes.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0550 review).
+
+- 📋 [FIBR-0569] **Gate: pip-audit is red on pillow CVE-2026-137940, which has no fixed release yet.**
+  GHSA-rr9w-vmjp-9cg9: dividing or taking a modulo by -1 with ImageMath
+  crashes on a crafted mode-I image. pillow 13.0.0 is the latest release
+  and is affected; checked 2026-12-22, no fixed version is listed. Our src
+  imports neither PIL nor ImageMath; pillow comes in through pdfplumber,
+  pikepdf and reportlab. The gate and the pre-push hook fail on it.
+  Needs the user's decision: ignore this one id in both pip-audit stages of
+  scripts/ci-local.sh until pillow ships a fix, or wait for that release.
+  Either way, move to the fixed pillow when it is out (FIBR-0560).
+  **Layman:** A library finbreak bundles has a newly published flaw; finbreak does not use the affected part, but the safety check now stops every push.
+  Kind: security.
+  Source: in-session-2026-12-22 (full gate run).
 
 ## v1.0.x — patch stream
 
@@ -8685,7 +8751,7 @@ to that table — shipping it does not join it silently.
   Source: user-request-2026-07-28.
   Lanes: ui.
 
-- 💭 [FIBR-0137] **Business / Personal account grouping — separate views within one profile.**
+- 📋 [FIBR-0137] **Business / Personal account grouping — separate views within one profile.**
   Today the model is one profile per logged-in user with a single, flat account list; every view (Home dashboard, Transactions, Accounts) spans all accounts at once. An external tester runs both business and personal accounts and wants to view each set separately WITHOUT a second profile/login.
 
   Investigate: (a) an account "group" attribute — fixed Business/Personal, or user-defined groups — as a nullable column on accounts (no migration pain, defaults ungrouped); (b) a group filter/toggle shared across Home, Transactions and Accounts (reuse the existing account-selector pattern in HomeView); (c) whether dashboard totals should roll up per-group; (d) how this interacts with the (planned) expandable dashboard and with transfer-detection across groups. Keep the single-profile design — this is a view/grouping concern, not multi-user.
@@ -8694,6 +8760,8 @@ to that table — shipping it does not join it silently.
   **Layman:** Let someone tag each account as Business or Personal (or custom groups) and view the two separately, so a person with both kinds of accounts keeps them apart while still staying under one login.
   Kind: investigate.
   Source: user-request-2026-07-14.
+  Moved to planned at the 2026-12-22 considered-item review: nothing
+  outside the project blocks the investigation. It stays in v1.4.0.
 
 ## v1.5.0 — Accessibility and keyboard
 
