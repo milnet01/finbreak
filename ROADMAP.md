@@ -3944,7 +3944,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0550 review).
 
-- 📋 [FIBR-0569] **Gate: pip-audit is red on pillow CVE-2026-137940, which has no fixed release yet.**
+- ✅ [FIBR-0569] **Gate: pip-audit is red on pillow CVE-2026-137940, which has no fixed release yet.**
   GHSA-rr9w-vmjp-9cg9: dividing or taking a modulo by -1 with ImageMath
   crashes on a crafted mode-I image. pillow 13.0.0 is the latest release
   and is affected; checked 2026-12-22, no fixed version is listed. Our src
@@ -3953,6 +3953,9 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Needs the user's decision: ignore this one id in both pip-audit stages of
   scripts/ci-local.sh until pillow ships a fix, or wait for that release.
   Either way, move to the fixed pillow when it is out (FIBR-0560).
+  Resolved (2026-12-22, 245be24): the user chose to ignore this one id. The
+  gate does so only while pillow 13.0.0 is installed; delete the IGNORED
+  block in scripts/ci-local.sh when pillow is bumped.
   **Layman:** A library finbreak bundles has a newly published flaw; finbreak does not use the affected part, but the safety check now stops every push.
   Kind: security.
   Source: in-session-2026-12-22 (full gate run).
