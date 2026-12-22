@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=576 -->
+<!-- ants-roadmap-id-high-water: FIBR=580 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -4086,6 +4086,54 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** If restoring again would delete the last copy of your original vault, finbreak asks you first.
   Kind: fix.
   Source: user decision 2026-12-22 (open question from the FIBR-0566 review).
+
+- 📋 [FIBR-0577] **Backup: a restore deletes the pre-upgrade vault copy without asking.**
+  Review type: Codebase
+  - src/finbreak/services/backup.py _prune_migration_artefacts — a finished
+    restore deletes the .pre-v2 pair. With a damaged live vault that pair can
+    be the only good copy. Confirmed by a probe.
+  - src/finbreak/ui/unlock.py _offer_rollback says the offer is still there
+    at the next unlock; a restore breaks that. Read, not run.
+  Likely fix: count these copies in the FIBR-0576 question.
+  **Layman:** finbreak asks before a restore deletes the copy it kept of your vault from before an upgrade.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0575 review).
+
+- 📋 [FIBR-0578] **Backup: a leftover vault.db-journal is not moved aside and corrupts the restored database.**
+  Review type: Codebase
+  - src/finbreak/services/backup.py _WAL_SIBLINGS and
+    src/finbreak/vault.py OLD_COPY_SUFFIXES — carry -wal and -shm, not
+    -journal. Another vault's unfinished journal beside the restored
+    database made it malformed. Confirmed by a probe.
+  Reachable only where a vault crashed before its switch to WAL mode. The
+  backup file itself is unharmed. Likely fix: carry -journal everywhere the
+  other two go.
+  **Layman:** A leftover temporary file from a crash can no longer damage a vault you have just restored.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0575 review).
+
+- 📋 [FIBR-0579] **Start-up recovery runs before the single-instance guard is claimed.**
+  Review type: Codebase
+  - src/finbreak/app.py run — builds MainWindow, which recovers a broken-off
+    restore, before it claims the single-instance socket. Two launches at
+    once can both recover. Confirmed by a probe with a forced interleave.
+  Since FIBR-0575 recovery renames and never deletes, so no file is lost;
+  the second launch can still show a wrong message or land on a mixed pair.
+  **Layman:** Starting finbreak twice at the same moment can no longer make both copies repair the same vault.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0575 review).
+
+- 📋 [FIBR-0580] **Start-up recovery of a broken-off restore tells the user nothing.**
+  Review type: Codebase
+  - src/finbreak/ui/main_window.py _reconcile_interrupted_restore — the old
+    vault, and so the old password, is back with no message. FIBR-0014
+    D4 (i) says to offer recovery and then the restore again. Read, not run.
+  - the same screen follows _finish_crashed_first_restore, where the new
+    master password is the one that opens the vault.
+  Likely fix: one message naming what happened, then the unlock screen.
+  **Layman:** After finbreak repairs a restore that was cut short, it tells you which vault and password are back.
+  Kind: fix.
+  Source: review-code-2026-12-22 (FIBR-0575 review).
 
 ## v1.0.x — patch stream
 
