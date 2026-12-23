@@ -7,10 +7,9 @@
 # set_version (never hand-typed, obs_packaging INV-6).
 #
 # NOTE (§ 5 — recall, confirm before the first OBS submit): the per-family
-# package names below (Mesa-libGL1 vs mesa-libGL, libglib-2_0-0 vs glib2, …) and
-# the %post/%postun scriptlet macro spellings are recalled distro facts; a wrong
-# name hard-fails the OBS build, so they are checked against each target's real
-# package index first.
+# package names below (Mesa-libGL1 vs mesa-libGL, libglib-2_0-0 vs glib2, …)
+# are recalled distro facts; a wrong name hard-fails the OBS build, so they are
+# checked against each target's real package index first.
 
 Name:           finbreak
 # Placeholder — the OBS set_version service (_service) writes the real version
@@ -21,7 +20,7 @@ Summary:        Private, offline desktop app for understanding your personal fin
 License:        MIT
 URL:            https://antsprojectshub.co.za/p/fin-break.html
 Source0:        %{name}-%{version}.tar.gz
-# Vendored wheel closure (both cp312 + cp313 ABIs + PyInstaller + its closure),
+# Vendored wheel closure (cp312, cp313 and cp314 ABIs + PyInstaller + its closure),
 # built offline by the _service (§ 3.6). Unpacked to vendor/ in %prep.
 Source1:        vendor.tar.gz
 BuildRequires:  binutils
