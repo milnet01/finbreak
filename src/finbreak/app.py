@@ -150,6 +150,20 @@ def run(argv: list[str] | None = None) -> int:
     if single_instance.another_instance_is_running(guard_name):
         return 0
 
+    # Claim the socket BEFORE the window: building it repairs a broken-off restore,
+    # which two launches must not do at once (FIBR-0579). A knock that arrives
+    # meanwhile waits in the queue until the event loop runs. Fails OPEN: if the
+    # probe found nobody but we still cannot listen, run unguarded rather than
+    # refuse to start.
+    guard = single_instance.listen(guard_name)
+    if guard is None and single_instance.another_instance_is_running(guard_name):
+        # Not a fail-open case — the guard WORKED. Another launch claimed the
+        # socket since the probe above, so this process lost the startup race; the
+        # owner has been nudged to the front. Running unguarded here would put two
+        # writers on one SQLCipher file, which is the whole reason the guard exists
+        # (INV-3a). Stand down instead.
+        return 0
+
     service = AuthService(paths.vault_path(), paths.sidecar_path())
     app.aboutToQuit.connect(service.on_about_to_quit)
 
@@ -165,17 +179,6 @@ def run(argv: list[str] | None = None) -> int:
 
     window.show()
 
-    # Claim the socket only once there is a window to raise. Fails OPEN: if the
-    # probe found nobody but we still cannot listen, run unguarded rather than
-    # refuse to start.
-    guard = single_instance.listen(guard_name)
-    if guard is None and single_instance.another_instance_is_running(guard_name):
-        # Not a fail-open case — the guard WORKED. Another launch claimed the
-        # socket during the window build above, so this process lost the startup
-        # race; the owner has been nudged to the front. Running unguarded here
-        # would put two writers on one SQLCipher file, which is the whole reason
-        # the guard exists (INV-3a). Stand down instead.
-        return 0
     if guard is not None:
         window.set_single_instance_guard(guard)
         guard.newConnection.connect(lambda: _raise_existing(guard, window))

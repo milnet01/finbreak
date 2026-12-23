@@ -535,8 +535,8 @@ be checkable. Enforcement arrives in step with the code:
   own contract is to be pure).
 - **INV-12 — The destructive reset leaves no vault fragment behind.** The
   double-confirmed "start over" reset (FIBR-0030) removes the vault's
-  complete on-disk data footprint — the DB, the KDF sidecar, **both**
-  SQLite WAL sidecars (`vault.db-wal` / `vault.db-shm`), the migration
+  complete on-disk data footprint — the DB, the KDF sidecar, the SQLite
+  siblings (`vault.db-wal` / `vault.db-shm` / `vault.db-journal`), the migration
   artefacts (`.pre-v2` and `.migrating`, with their own WAL siblings,
   rollback journals, and the temp files a crash leaves beside the copied
   database files and the sidecars, the live sidecar's included),
@@ -544,7 +544,7 @@ be checkable. Enforcement arrives in step with the code:
   start-time recovery renamed out of its way, and any
   `restore-assembly-*` directory a crashed restore left in the data
   location — so no file of a deleted vault remains to interfere with a
-  subsequently created one. **The two WAL sidecars are unlinked BEFORE the
+  subsequently created one. **The siblings are unlinked BEFORE the
   database**, so a reset interrupted part-way can only strand the database,
   which the user can see and retry; the other order orphans a `-wal` beside a
   deleted database for the next, differently-keyed vault to recover from

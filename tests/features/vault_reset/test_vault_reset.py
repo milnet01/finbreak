@@ -400,6 +400,8 @@ def test_INV11_old_backup_copies_removed(paths):
         d / f"vault.db.{stamp}.old",
         d / f"vault.db.{stamp}.old-wal",
         d / f"vault.db.{stamp}.old-shm",
+        d / f"vault.db.{stamp}.old-journal",
+        d / "vault.db-journal",  # FIBR-0578
         d / f"vault.kdf.json.{stamp}.old",
         # What start-time recovery renames out of its way (FIBR-0575).
         d / f"vault.db.{stamp}.aside",

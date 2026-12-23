@@ -11,10 +11,12 @@ from __future__ import annotations
 import fcntl
 import os
 import socket
-from typing import cast
+from typing import Any, cast
+from unittest.mock import MagicMock
 
 import pytest
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication
 
 from finbreak import single_instance
 from finbreak.services.auth import AuthService
@@ -398,3 +400,76 @@ def test_FIBR0402_a_windows_pipe_name_carries_the_user(monkeypatch):
 
     assert name != "finbreak"
     assert "Ann" in name and " " not in name and "\\" not in name
+
+
+# --------------------------------------------------------------------------- #
+# INV-7 — the guard is held before anything touches the vault's files
+# --------------------------------------------------------------------------- #
+def _run_app(monkeypatch, name, build_window, during=lambda: None) -> tuple[int, Any]:
+    """Drive the real ``run()`` over real sockets; ``during`` is the event loop."""
+    from finbreak import app as app_mod
+
+    service = MagicMock()
+    monkeypatch.setattr(app_mod, "MainWindow", build_window)
+    monkeypatch.setattr(app_mod, "AuthService", lambda *a, **k: service)
+    monkeypatch.setattr(app_mod, "install_log_file", lambda _d: None)
+    monkeypatch.setattr(app_mod, "remove_stale_staged_updates", lambda _i: None)
+    monkeypatch.setattr(app_mod.single_instance, "socket_name", lambda: name)
+    app = QApplication.instance()
+    assert app is not None
+
+    def loop() -> int:
+        during()
+        return 0
+
+    monkeypatch.setattr(app, "exec", loop)
+    code = app_mod.run([])
+    return code, service
+
+
+def test_FIBR0579_the_guard_is_held_while_recovery_runs(
+    qtbot, name, monkeypatch, app_run_isolation
+):
+    """Building the window repairs a broken-off restore. Two launches at once both
+    did, because each claimed the socket only once its window was up."""
+    window = MagicMock()
+    seen: list[bool] = []
+
+    def build(*_a, **_k):
+        # What a second launch would be told now. It knocks as it asks.
+        seen.append(single_instance.another_instance_is_running(name))
+        return window
+
+    code, _service = _run_app(
+        monkeypatch,
+        name,
+        build,
+        during=lambda: qtbot.waitUntil(lambda: window.raise_.called, timeout=2000),
+    )
+    assert code == 0
+    assert seen == [True], "a second launch must stand down before it recovers"
+    assert window.raise_.called, "and its knock still raises the window"
+
+
+def test_FIBR0579_a_launch_that_loses_the_race_builds_no_window(
+    qapp, name, monkeypatch, app_run_isolation
+):
+    owner: list[QLocalServer | None] = []
+    real = single_instance.another_instance_is_running
+    asked: list[bool] = []
+
+    def probe(server_name: str) -> bool:
+        answer = real(server_name)
+        if not asked:  # the winner binds just after our first look
+            owner.append(single_instance.listen(server_name))
+        asked.append(answer)
+        return answer
+
+    monkeypatch.setattr(single_instance, "another_instance_is_running", probe)
+    code, _service = _run_app(
+        monkeypatch, name, lambda *a, **k: pytest.fail("it would recover the vault")
+    )
+    assert code == 0
+    assert asked[0] is False and asked[-1] is True, asked
+    assert owner[0] is not None
+    owner[0].close()

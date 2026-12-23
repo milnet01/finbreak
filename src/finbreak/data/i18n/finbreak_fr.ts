@@ -1626,20 +1626,6 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Supprimer l&apos;ancienne copie de sécurité&#xa0;?</translation>
     </message>
     <message>
-        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
-
-To keep it, press Cancel and copy this folder somewhere safe first:
-{folder}
-
-Restore anyway, and delete the older safety copy?</source>
-        <translation>Chaque restauration conserve une copie de sécurité du coffre-fort qu&apos;elle remplace. finbreak en a encore une d&apos;une restauration précédente, et une nouvelle restauration la supprime. C&apos;est peut-être la seule copie de ces données.
-
-Pour la conserver, appuyez sur Annuler et copiez d&apos;abord ce dossier en lieu sûr&#xa0;:
-{folder}
-
-Restaurer quand même et supprimer l&apos;ancienne copie de sécurité&#xa0;?</translation>
-    </message>
-    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>La restauration de cette sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
     </message>
@@ -1650,6 +1636,28 @@ Restaurer quand même et supprimer l&apos;ancienne copie de sécurité&#xa0;?</t
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>Cette sauvegarde n&apos;a pas pu être restaurée. Vérifiez le fichier et le mot de passe de la sauvegarde, puis réessayez.</translation>
+    </message>
+    <message>
+        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
+        <translation>La dernière restauration ne s’est pas terminée ; finbreak a donc remis en place le coffre-fort que vous aviez avant. Déverrouillez-le avec le mot de passe principal que vous utilisiez pour ce coffre-fort, ou restaurez à nouveau votre sauvegarde.</translation>
+    </message>
+    <message>
+        <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
+        <translation>La dernière restauration a été interrompue et finbreak vient de la terminer. Déverrouillez avec le nouveau mot de passe principal choisi pour cette restauration.</translation>
+    </message>
+    <message>
+        <source>finbreak still has an older safety copy of your vault, kept from an earlier restore or update. Restoring a backup now deletes it, and it may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>finbreak possède encore une copie de sécurité plus ancienne de votre coffre-fort, conservée lors d’une restauration ou d’une mise à jour précédente. Restaurer maintenant la supprime, et c’est peut-être la seule copie de ces données.
+
+Pour la garder, appuyez sur Annuler et copiez d’abord ce dossier en lieu sûr :
+{folder}
+
+Restaurer quand même et supprimer l’ancienne copie de sécurité ?</translation>
     </message>
     <message>
         <source>Backup restored</source>

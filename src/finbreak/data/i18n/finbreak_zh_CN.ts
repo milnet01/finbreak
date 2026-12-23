@@ -1621,20 +1621,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>要删除较早的安全副本吗？</translation>
     </message>
     <message>
-        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
-
-To keep it, press Cancel and copy this folder somewhere safe first:
-{folder}
-
-Restore anyway, and delete the older safety copy?</source>
-        <translation>每次恢复都会为被替换的保险库保留一份安全副本。finbreak 仍保存着上一次恢复时留下的副本，再次恢复会将其删除。它可能是那些数据的唯一副本。
-
-如需保留，请按“取消”，并先将此文件夹复制到安全的位置：
-{folder}
-
-仍要恢复并删除较早的安全副本吗？</translation>
-    </message>
-    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>恢复该备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
     </message>
@@ -1645,6 +1631,28 @@ Restore anyway, and delete the older safety copy?</source>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>无法恢复该备份。请检查文件和备份密码后重试。</translation>
+    </message>
+    <message>
+        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
+        <translation>上次恢复没有完成，因此 finbreak 放回了您之前的保险库。请用该保险库的主密码解锁，或重新恢复您的备份。</translation>
+    </message>
+    <message>
+        <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
+        <translation>上次恢复被中断，finbreak 现已将其完成。请用您为那次恢复选择的新主密码解锁。</translation>
+    </message>
+    <message>
+        <source>finbreak still has an older safety copy of your vault, kept from an earlier restore or update. Restoring a backup now deletes it, and it may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>finbreak 仍保留着您保险库的一份较旧的安全副本，来自之前的恢复或更新。现在恢复备份会删除它，而它可能是该数据的唯一副本。
+
+如要保留，请按“取消”，并先将此文件夹复制到安全的地方：
+{folder}
+
+仍要恢复并删除较旧的安全副本吗？</translation>
     </message>
     <message>
         <source>Backup restored</source>

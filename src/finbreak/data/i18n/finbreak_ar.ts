@@ -1646,20 +1646,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>هل تريد حذف نسخة الأمان الأقدم؟</translation>
     </message>
     <message>
-        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
-
-To keep it, press Cancel and copy this folder somewhere safe first:
-{folder}
-
-Restore anyway, and delete the older safety copy?</source>
-        <translation>تحتفظ كل عملية استعادة بنسخة أمان من الخزنة التي تستبدلها. لا يزال لدى finbreak نسخة من استعادة سابقة، والاستعادة مرة أخرى تحذفها. قد تكون هذه هي النسخة الوحيدة من تلك البيانات.
-
-للاحتفاظ بها، اضغط على «إلغاء» وانسخ هذا المجلد إلى مكان آمن أولًا:
-{folder}
-
-هل تريد الاستعادة على أي حال وحذف نسخة الأمان الأقدم؟</translation>
-    </message>
-    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>تتطلب استعادة تلك النسخة الاحتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
     </message>
@@ -1670,6 +1656,28 @@ Restore anyway, and delete the older safety copy?</source>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>تعذّرت استعادة تلك النسخة الاحتياطية. تحقق من الملف ومن كلمة مرور النسخة الاحتياطية، ثم حاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
+        <translation>لم تكتمل الاستعادة الأخيرة، لذا أعاد finbreak الخزنة التي كانت لديك قبلها. افتحها بكلمة المرور الرئيسية التي كنت تستخدمها لتلك الخزنة، أو استعد نسختك الاحتياطية مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
+        <translation>انقطعت الاستعادة الأخيرة، وقد أكملها finbreak الآن. افتح الخزنة بكلمة المرور الرئيسية الجديدة التي اخترتها لتلك الاستعادة.</translation>
+    </message>
+    <message>
+        <source>finbreak still has an older safety copy of your vault, kept from an earlier restore or update. Restoring a backup now deletes it, and it may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>لا يزال لدى finbreak نسخة أمان أقدم من خزنتك، محفوظة من استعادة أو تحديث سابق. استعادة نسخة احتياطية الآن ستحذفها، وقد تكون النسخة الوحيدة من تلك البيانات.
+
+للاحتفاظ بها، اضغط «إلغاء» وانسخ هذا المجلد إلى مكان آمن أولًا:
+{folder}
+
+هل تريد الاستعادة على أي حال وحذف نسخة الأمان الأقدم؟</translation>
     </message>
     <message>
         <source>Backup restored</source>

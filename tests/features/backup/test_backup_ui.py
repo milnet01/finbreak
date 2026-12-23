@@ -1186,7 +1186,7 @@ def test_interrupted_restore_recovers_the_wal_siblings_too(qtbot, tmp_path):
 
     Asserts the bytes arrive and the stale orphan is gone, never that a
     particular loop runs. ``mutation_probe`` is what proves it bites: with the
-    ``_WAL_SIBLINGS`` half of the reconcile loop removed, the whole backup
+    ``JOURNAL_SUFFIXES`` half of the reconcile loop removed, the whole backup
     suite stayed green until this test existed.
     """
     from finbreak.ui.main_window import MainWindow
@@ -1885,3 +1885,177 @@ def test_FIBR0499_a_verdict_is_cleared_when_its_inputs_change(qtbot, field):
         f"changing {field} left the previous verdict showing.\n"
         f"  actual: {dialog._result.text()!r}"
     )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0580 — start-time recovery says what it did
+# --------------------------------------------------------------------------- #
+def _notice(window) -> str:
+    from PySide6.QtWidgets import QLabel
+
+    assert isinstance(window._dialog, UnlockDialog)
+    label = window._dialog.findChild(QLabel, "unlock_notice")
+    assert label is not None
+    return "" if label.isHidden() else label.text()
+
+
+def test_FIBR0580_a_recovered_vault_says_which_password_opens_it(qtbot, tmp_path):
+    """The old vault came back with no word, so the new password looked wrong."""
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, _original = _broken_off(qtbot, tmp_path, older_set=False)
+    window = MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(window)
+    text = _notice(window)
+    assert "before" in text and "master password" in text, text
+
+    window._show_unlock()
+    assert _notice(window) == text, "kept until a vault is open"
+
+
+def test_FIBR0580_a_finished_first_restore_names_the_new_password(
+    qtbot, tmp_path, monkeypatch
+):
+    from finbreak.ui.main_window import MainWindow
+
+    dest = _crash_a_first_restore(qtbot, tmp_path, monkeypatch)
+    service = AuthService(dest / "vault.db", dest / "vault.kdf.json")
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    text = _notice(window)
+    assert "new master password" in text, text
+
+    assert service.unlock(bytearray(_M2, "utf-8"))
+    window._enter_unlocked()
+    window._lock()
+    assert _notice(window) == "", "said once, not at every lock"
+
+
+def test_FIBR0580_a_later_restore_ends_the_notice(qtbot, tmp_path, monkeypatch):
+    """It names the old vault's password, which a finished restore replaces."""
+    from finbreak.ui import main_window
+
+    fbk = _make_fbk(tmp_path)
+    vault_p, sidecar_p, _original = _broken_off(qtbot, tmp_path, older_set=False)
+    window = main_window.MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(window)
+    assert _notice(window), "precondition: recovery ran"
+    window._open_restore()
+    dialog = window._dialog
+    dialog._source_field.setText(str(fbk))
+    dialog._backup_password.setText(_BACKUP_PW)
+    dialog._new_master.setText(_M2)
+    dialog._confirm_master.setText(_M2)
+    monkeypatch.setattr(main_window.QMessageBox, "warning", lambda *a: None)
+    monkeypatch.setattr(window, "_unlock_restored", lambda _password: False)
+    window._on_restore_requested()
+    assert _notice(window) == ""
+
+
+def test_FIBR0580_an_ordinary_start_says_nothing(qtbot, paths):
+    from finbreak.ui.main_window import MainWindow
+
+    _seeded(paths).lock()
+    window = MainWindow(AuthService(*paths))
+    qtbot.addWidget(window)
+    assert _notice(window) == ""
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0577 — the copy kept from before an upgrade
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("whole", [True, False])
+def test_FIBR0577_a_restore_asks_before_it_deletes_the_pre_upgrade_copy(
+    qtbot, tmp_path, monkeypatch, whole
+):
+    """A finished restore deletes the pair an upgrade kept, and with a damaged live
+    vault that can be the only good copy."""
+    from finbreak.ui import main_window
+
+    window, service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    names = ["vault.db.pre-v2", "vault.kdf.json.pre-v2"][: 2 if whole else 1]
+    for name in names:
+        (dest / name).write_bytes(b"the vault before the upgrade")
+    before = _files(dest)
+    asked: list[str] = []
+
+    def ask(_parent, _title, text, *_a):
+        asked.append(text)
+        return main_window.QMessageBox.StandardButton.Cancel
+
+    monkeypatch.setattr(main_window.QMessageBox, "warning", ask)
+    window._on_restore_requested()
+    if whole:
+        assert len(asked) == 1 and str(dest) in asked[0], asked
+        assert _files(dest) == before
+    else:  # half a pair opens nothing, so there is nothing to ask about
+        assert asked == []
+        service.lock()
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0578 — a rollback journal belongs to its database
+# --------------------------------------------------------------------------- #
+def _hot_journal(folder) -> bytes:
+    """The journal of another plain database whose process died mid-write."""
+    from sqlcipher3 import dbapi2
+
+    folder.mkdir()
+    conn = dbapi2.connect(str(folder / "other.db"))
+    conn.execute("CREATE TABLE t(x)")
+    conn.executemany("INSERT INTO t VALUES (?)", [("x" * 900,) for _ in range(200)])
+    conn.commit()
+    conn.execute("PRAGMA cache_size = 1")  # spills, which syncs the journal
+    conn.execute("UPDATE t SET x = 'y' || x")
+    data = (folder / "other.db-journal").read_bytes()
+    conn.rollback()
+    conn.close()
+    assert data[:8] == bytes.fromhex("d9d505f920a163d7"), "precondition: it is hot"
+    return data
+
+
+def test_FIBR0578_a_leftover_journal_does_not_damage_the_restored_vault(
+    qtbot, tmp_path, monkeypatch
+):
+    from finbreak.ui import main_window
+
+    told: list[str] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox, "warning", lambda _p, _t, text: told.append(text)
+    )
+    window, service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
+    journal = _hot_journal(tmp_path / "other")
+    (dest / "vault.db-journal").write_bytes(journal)
+    window._on_restore_requested()
+
+    assert told == [] and service.vault.is_open, "the restored vault opens"
+    names = service.vault.connection.execute("SELECT name FROM accounts").fetchall()
+    assert ("From the backup",) in names
+    service.lock()
+    kept = [p for p in dest.iterdir() if p.name.endswith(".old-journal")]
+    assert [p.read_bytes() for p in kept] == [journal], "moved with its own database"
+
+
+def test_FIBR0578_recovery_brings_the_journal_back(qtbot, tmp_path):
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, original = _broken_off(qtbot, tmp_path, older_set=False)
+    dest = vault_p.parent
+    (dest / "vault.db.20260101T000000000000.old-journal").write_bytes(b"its journal")
+    (dest / "vault.db-journal").write_bytes(b"the half-installed one's")
+    qtbot.addWidget(MainWindow(AuthService(vault_p, sidecar_p)))
+    files = _files(dest)
+    assert {n: files[n] for n in original} == original
+    assert files["vault.db-journal"] == b"its journal"
+
+
+def test_FIBR0578_the_pre_upgrade_copy_is_not_put_beside_a_stray_journal(paths):
+    from finbreak.services import vault_migration
+
+    vault_p, sidecar_p = paths
+    for path in paths:
+        path.write_bytes(b"live")
+        path.with_name(path.name + ".pre-v2").write_bytes(b"copy")
+    vault_p.with_name("vault.db-journal").write_bytes(b"the live one's")
+    vault_migration.restore_rollback_copy(vault_p, sidecar_p)
+    assert _files(vault_p.parent) == {"vault.db": b"copy", "vault.kdf.json": b"copy"}

@@ -883,7 +883,13 @@ def _drive_run(monkeypatch, qapp, *, guard, others_running_after_listen):
     service = MagicMock()
     probes = iter([False, others_running_after_listen])
     monkeypatch.setattr(app_mod, "MainWindow", lambda *a, **k: MagicMock())
-    monkeypatch.setattr(app_mod, "AuthService", lambda *a, **k: service)
+    built: list[object] = []  # a launch that stands down never builds the service
+
+    def build(*_a, **_k):
+        built.append(service)
+        return service
+
+    monkeypatch.setattr(app_mod, "AuthService", build)
     monkeypatch.setattr(app_mod, "install_log_file", lambda _d: None)
     monkeypatch.setattr(
         app_mod.single_instance, "another_instance_is_running", lambda _n: next(probes)
@@ -896,7 +902,8 @@ def _drive_run(monkeypatch, qapp, *, guard, others_running_after_listen):
     try:
         app_mod.run([])
     finally:
-        qapp.aboutToQuit.disconnect(service.on_about_to_quit)
+        if built:
+            qapp.aboutToQuit.disconnect(service.on_about_to_quit)
     return calls, sentinel
 
 

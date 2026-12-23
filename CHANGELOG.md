@@ -45,7 +45,11 @@ signaling per
   Each restore keeps a safety copy of the vault it replaces, and the next
   restore deletes the copy before it. That older copy can be your original
   vault. finbreak now asks first and names the folder to copy if you want to
-  keep it.
+  keep it. It asks too when an update kept a copy of your vault (FIBR-0577).
+
+- **finbreak says what it did about a restore that was cut short** (FIBR-0580)
+  The unlock screen now tells you which vault is there and which master password
+  opens it.
 
 ### Fixed
 
@@ -58,6 +62,13 @@ signaling per
   When changing your recovery code or password hint, the time finbreak spent
   checking a wrong password counted towards the wait that follows it. On a slow
   computer there was no wait at all.
+
+- **A file left by a crash no longer damages a restored vault** (FIBR-0578)
+  finbreak left SQLite's `-journal` file beside the vault it restored.
+
+- **Starting finbreak twice at once is safe during a repair** (FIBR-0579)
+  Both copies could repair the same broken-off restore. The second now steps
+  aside first.
 
 - **Password advice is shown in your language** (FIBR-0505)
   The advice about a new master password was always in English.

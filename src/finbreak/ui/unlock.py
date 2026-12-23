@@ -195,9 +195,18 @@ class UnlockDialog(QDialog):
     # (FIBR-0030 § 3.1); like restore, the dialog only emits, holds no service ref.
     start_over_requested = Signal()
 
-    def __init__(self, service: AuthService, parent: QWidget | None = None):
+    def __init__(
+        self, service: AuthService, parent: QWidget | None = None, *, notice: str = ""
+    ):
         super().__init__(parent)
         self._service = service
+        # What the shell did to the vault at start-up (FIBR-0580). Its own label:
+        # the user needs it most after a refused password, which clears `_error`.
+        self._notice = QLabel(notice)
+        self._notice.setObjectName("unlock_notice")
+        self._notice.setWordWrap(True)
+        self._notice.setTextFormat(Qt.TextFormat.PlainText)
+        self._notice.setVisible(bool(notice))
         self._worker: DeriveWorker | None = None
         # Failed-unlock backoff (FIBR-0095). The count/last-fail live in the
         # plaintext window.ini; the 1-Hz timer only drives the label — every real
@@ -284,6 +293,7 @@ class UnlockDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.addWidget(self._notice)
         layout.addWidget(QLabel(self.tr("Enter your master password to unlock.")))
         layout.addWidget(self._password)
         layout.addWidget(self._unlock_button)
@@ -596,8 +606,9 @@ class UnlockDialog(QDialog):
         unlock dialog, so the vault is LOCKED and FIBR-0065's auto-lock-under-
         a-nested-loop class cannot fire behind it.
 
-        Declining changes nothing on disk. Only S6 removes the copy, so the
-        offer is still there at the next unlock.
+        Declining changes nothing on disk. Only S6, "start over" and a restore,
+        which asks first (FIBR-0577), remove the copy, so the offer is still
+        there at the next unlock.
         """
         answer = QMessageBox.question(
             self,

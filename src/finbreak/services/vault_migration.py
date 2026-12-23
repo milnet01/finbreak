@@ -43,7 +43,7 @@ from finbreak.crypto import (
 from finbreak.errors import KdfPolicyError, RollbackAvailableError, VaultStateError
 from finbreak.keywrap import SLOT_MASTER, wrap_dek
 from finbreak.models import SIDECAR_VERSION, KdfParams
-from finbreak.vault import SQLCIPHER_COMPAT, Vault
+from finbreak.vault import JOURNAL_SUFFIXES, SQLCIPHER_COMPAT, Vault
 
 log = logging.getLogger(__name__)
 
@@ -55,11 +55,6 @@ STEPS = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
 # interrupted run cannot wedge every retry with FileExistsError).
 ROLLBACK_SUFFIX = ".pre-v2"
 MIGRATING_SUFFIX = ".migrating"
-
-# SQLite's WAL siblings. A vault is FOUR files, not two (§ 6): a `-wal` written
-# under the OLD key surviving the S5 swap would have SQLite recover the NEW
-# database from it, so S5 removes any that remain after both connections close.
-_WAL_SIBLINGS = ("-wal", "-shm")
 
 
 def _noop(_step: str) -> None:
@@ -115,7 +110,7 @@ def _copy_owner_only(source: Path, dest: Path) -> None:
 
 
 def _drop_wal_siblings(db_path: Path) -> None:
-    for suffix in _WAL_SIBLINGS:
+    for suffix in JOURNAL_SUFFIXES:
         _suffixed(db_path, suffix).unlink(missing_ok=True)
 
 
@@ -374,7 +369,7 @@ def write_rollback_copy(
     # carrying a different vault's tail, which is the class of thing INV-13
     # exists to stop.
     _drop_wal_siblings(copies[0])
-    for suffix in _WAL_SIBLINGS:
+    for suffix in JOURNAL_SUFFIXES:
         sibling = _suffixed(vault_path, suffix)
         if sibling.exists():
             # Owner-only too: a `-wal` holds the same rows as the database it
@@ -672,7 +667,7 @@ def migration_artefacts(vault_path: Path, sidecar_path: Path) -> list[Path]:
     deletes it on "start over" (security-model INV-12) and ``services/backup.py``
     prunes it after a restore has superseded the whole vault (FIBR-0337 M5).
     auth enumerated it by hand, reaching into this module's private
-    ``_WAL_SIBLINGS`` to do so, and backup named none of it.
+    ``JOURNAL_SUFFIXES`` to do so, and backup named none of it.
 
     A fixed name says nothing about it existing, so every caller unlinks with
     ``missing_ok``. The temp files a crash left have random names and are
@@ -684,12 +679,7 @@ def migration_artefacts(vault_path: Path, sidecar_path: Path) -> list[Path]:
     paths: list[Path] = []
     for base in (rollback_db, migrating_db):
         paths.append(base)
-        paths.extend(_suffixed(base, sfx) for sfx in _WAL_SIBLINGS)
-        # A rollback journal too: these databases are opened outside WAL. Safe
-        # here only because the database it belongs to goes in the same sweep;
-        # _WAL_SIBLINGS stays without it, since a live database's -journal is
-        # its crash recovery (FIBR-0403).
-        paths.append(_suffixed(base, "-journal"))
+        paths.extend(_suffixed(base, sfx) for sfx in JOURNAL_SUFFIXES)
     paths.extend((rollback_sidecar, migrating_sidecar))
     paths.extend(_rollback_temp_files(vault_path, sidecar_path))
     paths.extend(temp_files_of(migrating_sidecar))
@@ -699,7 +689,7 @@ def migration_artefacts(vault_path: Path, sidecar_path: Path) -> list[Path]:
 def _rollback_temp_files(vault_path: Path, sidecar_path: Path) -> list[Path]:
     """The temp files a crash mid-copy left beside the rollback pair (S0)."""
     rollback_db, rollback_sidecar = rollback_copy_paths(vault_path, sidecar_path)
-    copied = (rollback_db, *(_suffixed(rollback_db, s) for s in _WAL_SIBLINGS))
+    copied = (rollback_db, *(_suffixed(rollback_db, s) for s in JOURNAL_SUFFIXES))
     return [t for p in (*copied, rollback_sidecar) for t in temp_files_of(p)]
 
 
@@ -795,7 +785,7 @@ def restore_rollback_copy(vault_path: Path, sidecar_path: Path) -> None:
     copy_vault, copy_sidecar = rollback_copy_paths(vault_path, sidecar_path)
     _drop_wal_siblings(vault_path)
     os.replace(copy_vault, vault_path)
-    for suffix in _WAL_SIBLINGS:
+    for suffix in JOURNAL_SUFFIXES:
         sibling = _suffixed(copy_vault, suffix)
         if sibling.exists():
             log.warning(

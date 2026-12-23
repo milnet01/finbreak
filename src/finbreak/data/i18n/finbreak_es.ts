@@ -1626,20 +1626,6 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>¿Borrar la copia de protección anterior?</translation>
     </message>
     <message>
-        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
-
-To keep it, press Cancel and copy this folder somewhere safe first:
-{folder}
-
-Restore anyway, and delete the older safety copy?</source>
-        <translation>Cada restauración guarda una copia de protección de la bóveda que reemplaza. finbreak todavía tiene una de una restauración anterior, y restaurar otra vez la borra. Puede ser la única copia de esos datos.
-
-Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
-{folder}
-
-¿Restaurar de todos modos y borrar la copia de protección anterior?</translation>
-    </message>
-    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>Restaurar esa copia de seguridad necesita más memoria de la que este equipo tiene libre. Cierra otros programas y vuelve a intentarlo.</translation>
     </message>
@@ -1650,6 +1636,28 @@ Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>No se pudo restaurar esa copia de seguridad. Comprueba el archivo y la contraseña de la copia de seguridad y vuelve a intentarlo.</translation>
+    </message>
+    <message>
+        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
+        <translation>La última restauración no terminó, así que finbreak volvió a poner la bóveda que tenías antes. Desbloquéala con la contraseña maestra que usabas para esa bóveda, o restaura tu copia de seguridad de nuevo.</translation>
+    </message>
+    <message>
+        <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
+        <translation>La última restauración se interrumpió y finbreak ya la ha terminado. Desbloquea con la nueva contraseña maestra que elegiste para esa restauración.</translation>
+    </message>
+    <message>
+        <source>finbreak still has an older safety copy of your vault, kept from an earlier restore or update. Restoring a backup now deletes it, and it may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>finbreak aún tiene una copia de seguridad más antigua de tu bóveda, guardada en una restauración o actualización anterior. Restaurar ahora la elimina, y puede ser la única copia de esos datos.
+
+Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
+{folder}
+
+¿Restaurar de todos modos y eliminar la copia más antigua?</translation>
     </message>
     <message>
         <source>Backup restored</source>

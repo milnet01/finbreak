@@ -206,10 +206,10 @@ def listen(name: str) -> QLocalServer | None:
     app permanently unlaunchable (INV-3). But ``removeServer`` unlinks whatever
     is at the path, *including a live owner's socket*, so it cannot be called
     speculatively: the caller's earlier probe does not settle the question,
-    because ``app.py`` builds and shows the whole window between that probe and
-    this call. Two launches inside that window both used to end up "listening" on
-    one name, with the first owner bound to an unlinked inode and unreachable
-    forever — two writers on one SQLCipher file (INV-3a).
+    because another launch can bind between that probe and this call. Two launches
+    inside that gap both used to end up "listening" on one name, with the first
+    owner bound to an unlinked inode and unreachable forever — two writers on one
+    SQLCipher file (INV-3a).
 
     So: try to listen; on ``AddressInUseError`` re-probe, and clear the path only
     when nobody answers. A live owner keeps its socket and this launch returns

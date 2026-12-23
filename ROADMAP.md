@@ -4092,7 +4092,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: user decision 2026-12-22 (open question from the FIBR-0566 review).
 
-- 📋 [FIBR-0577] **Backup: a restore deletes the pre-upgrade vault copy without asking.**
+- 🚧 [FIBR-0577] **Backup: a restore deletes the pre-upgrade vault copy without asking.**
   Review type: Codebase
   - src/finbreak/services/backup.py _prune_migration_artefacts — a finished
     restore deletes the .pre-v2 pair. With a damaged live vault that pair can
@@ -4104,7 +4104,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 📋 [FIBR-0578] **Backup: a leftover vault.db-journal is not moved aside and corrupts the restored database.**
+- 🚧 [FIBR-0578] **Backup: a leftover vault.db-journal is not moved aside and corrupts the restored database.**
   Review type: Codebase
   - src/finbreak/services/backup.py _WAL_SIBLINGS and
     src/finbreak/vault.py OLD_COPY_SUFFIXES — carry -wal and -shm, not
@@ -4117,7 +4117,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 📋 [FIBR-0579] **Start-up recovery runs before the single-instance guard is claimed.**
+- 🚧 [FIBR-0579] **Start-up recovery runs before the single-instance guard is claimed.**
   Review type: Codebase
   - src/finbreak/app.py run — builds MainWindow, which recovers a broken-off
     restore, before it claims the single-instance socket. Two launches at
@@ -4128,7 +4128,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 📋 [FIBR-0580] **Start-up recovery of a broken-off restore tells the user nothing.**
+- 🚧 [FIBR-0580] **Start-up recovery of a broken-off restore tells the user nothing.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _reconcile_interrupted_restore — the old
     vault, and so the old password, is back with no message. FIBR-0014

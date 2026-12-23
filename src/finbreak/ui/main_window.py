@@ -104,11 +104,7 @@ from finbreak.services.auth import (
     AuthService,
     DateTimePrefs,
 )
-
-# _WAL_SIBLINGS rather than a third copy of ("-wal", "-shm"): the restore
-# reconciliation below is the move-BACK half of backup._install's move-aside,
-# so the two must not be able to drift.
-from finbreak.services.backup import _WAL_SIBLINGS, BackupService
+from finbreak.services.backup import BackupService
 from finbreak.services.categorization import CategorizationService
 from finbreak.services.month_summary import MonthSummaryService
 from finbreak.services.password_hint import HintPolicyError
@@ -169,7 +165,12 @@ from finbreak.ui.transfers import TransfersWidget
 from finbreak.ui.unlock import UnlockDialog
 from finbreak.ui.update_dialog import UpdateDialog
 from finbreak.ui.user_text import user_text
-from finbreak.vault import old_copy_sets, restore_assembly_dirs, set_aside
+from finbreak.vault import (
+    JOURNAL_SUFFIXES,
+    old_copy_sets,
+    restore_assembly_dirs,
+    set_aside,
+)
 
 # The three .github/FUNDING.yml donate URLs (D6/INV-8). Kept in sync with that
 # file by hand — the INV-8a test reads FUNDING.yml and fails on any drift.
@@ -478,6 +479,9 @@ class MainWindow(QMainWindow):
         # between the two install renames leaves a mixed live pair while the
         # original sits in *.old copies — recover it so the app never dead-ends on
         # the mixed-state error (FIBR-0014 D4/INV-5).
+        # What it did, for the unlock screen to say: the password that opens the
+        # vault may not be the one the user expects (FIBR-0580).
+        self._recovery_notice = ""
         self._reconcile_interrupted_restore()
 
         # Read routing FIRST — a mixed vault/sidecar pair raises VaultStateError
@@ -820,7 +824,7 @@ class MainWindow(QMainWindow):
         self._open_unlock_dialog()
 
     def _open_unlock_dialog(self) -> None:
-        dialog = UnlockDialog(self._service, self)
+        dialog = UnlockDialog(self._service, self, notice=self._recovery_notice)
         dialog.unlocked.connect(self._enter_unlocked)
         dialog.recovery_unlocked.connect(self._on_recovery_unlocked)
         dialog.restore_requested.connect(self._open_restore)
@@ -850,6 +854,7 @@ class MainWindow(QMainWindow):
 
     def _enter_unlocked(self) -> None:
         self._unlocked = True  # set BEFORE the pending-offer call at the end (D15)
+        self._recovery_notice = ""  # said; the next lock is an ordinary one
         self._teardown_dialog()
         self._set_vault_chrome_enabled(True)
         workspace = self._build_workspace()
@@ -1706,7 +1711,7 @@ class MainWindow(QMainWindow):
             sidecar_olds[stamp],
             in_the_way=[
                 vault_path,
-                *(vault_path.with_name(vault_path.name + s) for s in _WAL_SIBLINGS),
+                *(vault_path.with_name(vault_path.name + s) for s in JOURNAL_SUFFIXES),
                 sidecar_path,
                 *(p for newer in sets if newer > stamp for p in sets[newer]),
             ],
@@ -1733,7 +1738,7 @@ class MainWindow(QMainWindow):
                 vault_path.with_name(f"{vault_path.name}.{stamp}.old{suffix}"),
                 vault_path.with_name(vault_path.name + suffix),
             )
-            for suffix in _WAL_SIBLINGS
+            for suffix in JOURNAL_SUFFIXES
         ]
         database = [(old_db, vault_path)] if old_db is not None else []
         sidecar = [(old_sidecar, sidecar_path)] if old_sidecar is not None else []
@@ -1760,6 +1765,11 @@ class MainWindow(QMainWindow):
         # crashed first restore's (``_finish_crashed_first_restore``).
         for folder in restore_assembly_dirs(vault_path):
             shutil.rmtree(folder, ignore_errors=True)
+        self._recovery_notice = self.tr(
+            "The last restore did not finish, so finbreak put back the vault you had "
+            "before it. Unlock it with the master password you used for that vault, "
+            "or restore your backup again."
+        )
 
     def _finish_crashed_first_restore(self) -> None:
         """A first restore that crashed between its two installs left the restored
@@ -1788,6 +1798,10 @@ class MainWindow(QMainWindow):
             return  # nothing changed; state() reports the lone database
         fsync_dir(sidecar_path.parent)
         shutil.rmtree(assemblies[0], ignore_errors=True)
+        self._recovery_notice = self.tr(
+            "The last restore was cut short, and finbreak has now finished it. Unlock "
+            "with the new master password you chose for that restore."
+        )
 
     def _route_pre_login(self) -> None:
         """Return to the correct pre-login surface (first-run when no vault, unlock
@@ -1824,9 +1838,9 @@ class MainWindow(QMainWindow):
                 self,
                 self.tr("Delete the older safety copy?"),
                 self.tr(
-                    "Each restore keeps a safety copy of the vault it replaces. "
-                    "finbreak still has one from an earlier restore, and restoring "
-                    "again deletes it. It may be the only copy of that data.\n\n"
+                    "finbreak still has an older safety copy of your vault, kept from "
+                    "an earlier restore or update. Restoring a backup now deletes it, "
+                    "and it may be the only copy of that data.\n\n"
                     "To keep it, press Cancel and copy this folder somewhere safe "
                     "first:\n{folder}\n\n"
                     "Restore anyway, and delete the older safety copy?"
@@ -1882,6 +1896,7 @@ class MainWindow(QMainWindow):
         # does (FIBR-0394).
         UnlockThrottle().reset()
         clear_hint()
+        self._recovery_notice = ""  # it spoke of the vault just replaced
         if self._unlock_restored(new_master):
             self._enter_unlocked()
             self._status(self.tr("Backup restored"))  # over its "Unlocked"

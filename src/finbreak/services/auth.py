@@ -63,6 +63,7 @@ from finbreak.services.reporting import (
     ReportPrefs,
 )
 from finbreak.vault import (
+    JOURNAL_SUFFIXES,
     SQLCIPHER_COMPAT_ACCEPTED,
     Vault,
     memory_shortage_named,
@@ -857,7 +858,8 @@ class AuthService:
         for path in (
             *extra,
             # SQLite runs in WAL mode (vault.py create/open), so it writes
-            # `<db>-wal` and `<db>-shm` sidecars beside the DB. They hold the
+            # `<db>-wal` and `<db>-shm` sidecars beside the DB, and a crash before
+            # the switch to it leaves a `<db>-journal`. They hold the
             # vault's most recent (encrypted) transactions — part of the user's
             # data — and no path helper names them, so nothing else unlinks them.
             # "Start over" removes them too: so no fragment of the old vault
@@ -869,8 +871,7 @@ class AuthService:
             # precisely the orphan the paragraph above is about. This order can
             # only ever strand the database instead — a state the user can see
             # and retry.
-            vault_path.with_name(vault_path.name + "-wal"),
-            vault_path.with_name(vault_path.name + "-shm"),
+            *(vault_path.with_name(vault_path.name + s) for s in JOURNAL_SUFFIXES),
             vault_path,
             sidecar_path,
         ):

@@ -1626,20 +1626,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>पुरानी सुरक्षा कॉपी हटाएँ?</translation>
     </message>
     <message>
-        <source>Each restore keeps a safety copy of the vault it replaces. finbreak still has one from an earlier restore, and restoring again deletes it. It may be the only copy of that data.
-
-To keep it, press Cancel and copy this folder somewhere safe first:
-{folder}
-
-Restore anyway, and delete the older safety copy?</source>
-        <translation>हर रीस्टोर उस वॉल्ट की एक सुरक्षा कॉपी रखता है जिसे वह बदलता है। finbreak के पास पिछले रीस्टोर की एक कॉपी अब भी है, और दोबारा रीस्टोर करने पर वह हट जाएगी। हो सकता है कि उस डेटा की यही एकमात्र कॉपी हो।
-
-उसे रखने के लिए, रद्द करें दबाएँ और पहले इस फ़ोल्डर को किसी सुरक्षित जगह कॉपी करें:
-{folder}
-
-फिर भी रीस्टोर करें और पुरानी सुरक्षा कॉपी हटाएँ?</translation>
-    </message>
-    <message>
         <source>Restoring that backup needs more memory than this computer has free. Close some other programs, then try again.</source>
         <translation>उस बैकअप को रीस्टोर करने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
     </message>
@@ -1650,6 +1636,28 @@ Restore anyway, and delete the older safety copy?</source>
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>वह बैकअप रीस्टोर नहीं हो सका। फ़ाइल और बैकअप पासवर्ड जाँचें, फिर दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
+        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
+        <translation>पिछला रीस्टोर पूरा नहीं हुआ, इसलिए finbreak ने उससे पहले वाला आपका वॉल्ट वापस रख दिया। उसे उस वॉल्ट के मास्टर पासवर्ड से अनलॉक करें, या अपना बैकअप फिर से रीस्टोर करें।</translation>
+    </message>
+    <message>
+        <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
+        <translation>पिछला रीस्टोर बीच में रुक गया था, और finbreak ने अब उसे पूरा कर दिया है। उस रीस्टोर के लिए चुने गए नए मास्टर पासवर्ड से अनलॉक करें।</translation>
+    </message>
+    <message>
+        <source>finbreak still has an older safety copy of your vault, kept from an earlier restore or update. Restoring a backup now deletes it, and it may be the only copy of that data.
+
+To keep it, press Cancel and copy this folder somewhere safe first:
+{folder}
+
+Restore anyway, and delete the older safety copy?</source>
+        <translation>finbreak के पास अभी भी आपके वॉल्ट की एक पुरानी सुरक्षा प्रति है, जो पिछले रीस्टोर या अपडेट से रखी गई थी। अभी बैकअप रीस्टोर करने से वह हट जाएगी, और हो सकता है कि वह उस डेटा की एकमात्र प्रति हो।
+
+उसे रखने के लिए, रद्द करें दबाएँ और पहले इस फ़ोल्डर को किसी सुरक्षित जगह कॉपी करें:
+{folder}
+
+फिर भी रीस्टोर करें और पुरानी सुरक्षा प्रति हटाएँ?</translation>
     </message>
     <message>
         <source>Backup restored</source>

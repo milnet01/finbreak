@@ -62,8 +62,13 @@ from finbreak.errors import (
 from finbreak.keywrap import SLOT_MASTER, wrap_dek
 from finbreak.migrations import LATEST_SCHEMA_VERSION
 from finbreak.services.auth import AuthService, _wipe
-from finbreak.services.vault_migration import migration_artefacts, row_counts
+from finbreak.services.vault_migration import (
+    migration_artefacts,
+    rollback_copy_paths,
+    row_counts,
+)
 from finbreak.vault import (
+    JOURNAL_SUFFIXES,
     OLD_COPY_STAMP_FORMAT,
     RESTORE_ASSEMBLY_PREFIX,
     SQLCIPHER_COMPAT,
@@ -118,13 +123,6 @@ OnKey = Callable[[str, bytearray], None]
 _MANIFEST_ENTRY = "manifest.json"
 _PARAMS_ENTRY = "params.json"
 _DB_ENTRY = "vault.db"
-
-# SQLite's WAL siblings — a vault on disk is FOUR files, not two (§ 6). Named
-# here for `_install`, which has to carry the INCUMBENT's aside with it; the
-# restored database has none of its own, because the assembly connection runs
-# with `in_memory_temp` and so keeps a self-contained rollback journal
-# (vault.open, FIBR-0014 INV-1). Mirrors vault_migration._WAL_SIBLINGS.
-_WAL_SIBLINGS = ("-wal", "-shm")
 
 
 # SQLite's primary result codes. The low byte, because the extended I/O codes carry
@@ -227,13 +225,13 @@ class BackupService:
         # to run against an open vault for the same reason (FIBR-0337 L6).
         # `resolve` because dest comes from a file picker: a symlink or a `..`
         # reaches the same file by another name.
-        # The WAL siblings too: the open connection owns them, and the rename
+        # Its SQLite siblings too: the open connection owns them, and the rename
         # would replace one under it just the same (FIBR-0404).
         db = self._vault.vault_path
         live = (
             db,
             self._vault.sidecar_path,
-            *(db.with_name(db.name + suffix) for suffix in _WAL_SIBLINGS),
+            *(db.with_name(db.name + suffix) for suffix in JOURNAL_SUFFIXES),
         )
         if any(dest.resolve() == path.resolve() for path in live):
             raise BackupDestinationError(
@@ -641,10 +639,17 @@ class BackupService:
         )
 
     def restore_would_delete_an_old_copy(self) -> bool:
-        """Whether a restore now would delete a vault an earlier restore set aside,
-        so the window can ask first (FIBR-0576). ``_prune_superseded_old_copies``
-        decides which: a whole live vault becomes the set that is kept, and without
-        one the newest whole set stays."""
+        """Whether a restore now would delete a vault kept from an earlier restore
+        (FIBR-0576) or from before an upgrade (FIBR-0577), so the window can ask
+        first. The second is a pair: half of one opens nothing.
+        ``_prune_superseded_old_copies`` decides which of the first go: a whole live
+        vault becomes the set that is kept, and without one the newest whole set
+        stays."""
+        pre_upgrade = rollback_copy_paths(
+            self._vault.vault_path, self._vault.sidecar_path
+        )
+        if all(path.exists() for path in pre_upgrade):
+            return True
         whole = self._whole_old_copies(
             old_copy_sets(self._vault.vault_path, self._vault.sidecar_path)
         )
@@ -745,7 +750,7 @@ class BackupService:
         # written under a different key, which is the hazard this method exists
         # to handle (FIBR-0337 L4).
         wal_siblings = [
-            real_db.with_name(real_db.name + suffix) for suffix in _WAL_SIBLINGS
+            real_db.with_name(real_db.name + suffix) for suffix in JOURNAL_SUFFIXES
         ]
         stamp: str | None = None  # the set moved aside, for the prune (INV-17)
         aside: list[tuple[Path, Path]] = []  # (live, kept), in the order moved
@@ -770,7 +775,7 @@ class BackupService:
                     move_aside(
                         real_db, real_db.with_name(f"{real_db.name}.{stamp}.old")
                     )
-                for suffix, sibling in zip(_WAL_SIBLINGS, wal_siblings, strict=True):
+                for suffix, sibling in zip(JOURNAL_SUFFIXES, wal_siblings, strict=True):
                     if sibling.exists():
                         move_aside(
                             sibling,

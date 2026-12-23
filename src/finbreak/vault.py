@@ -55,11 +55,15 @@ SQLCIPHER_COMPAT_ACCEPTED = frozenset({SQLCIPHER_COMPAT})
 # the level these databases open at.
 LIVE_VAULT_CIPHER_COMPAT = 4
 
+# The files SQLite can leave beside a database, which go wherever it goes: found
+# beside another one, SQLite recovers that from them and damages it. `-journal`
+# is left by a crash before the switch to WAL mode (FIBR-0578).
+JOURNAL_SUFFIXES = ("-wal", "-shm", "-journal")
+
 # What a restore's move-aside leaves behind. `BackupService._install` renames
-# the incumbent to `<name>.<stamp>.old`, carrying the SQLite `-wal`/`-shm`
-# siblings and the sidecar's own copy under the same stamp, so one stamp names
-# one coherent set.
-OLD_COPY_SUFFIXES = (".old", ".old-wal", ".old-shm")
+# the incumbent to `<name>.<stamp>.old`, carrying its SQLite siblings and the
+# sidecar's own copy under the same stamp, so one stamp names one coherent set.
+OLD_COPY_SUFFIXES = (".old", *(f".old{suffix}" for suffix in JOURNAL_SUFFIXES))
 
 # The stamp in those names, UTC. Fixed width, so sorting the text is chronological.
 OLD_COPY_STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
