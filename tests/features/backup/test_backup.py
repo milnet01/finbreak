@@ -2528,7 +2528,7 @@ def test_FIBR0441_verify_stages_beside_the_vault(tmp_path, monkeypatch):
     ]
 
 
-def test_FIBR0441_a_crashed_verifys_leftover_is_swept(tmp_path):
+def test_FIBR0441_the_leftover_of_a_crashed_verify_is_swept(tmp_path):
     """A verify-staging- dir a crashed verify left holds a copy of a backup.
     The next verify removes it before staging, and so does start over."""
     fbk, _snap = _export_from_seed(tmp_path)

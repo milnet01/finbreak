@@ -1,0 +1,8 @@
+# Settings for `typos`, run by hand by check-code; the gate does not run it.
+[files]
+extend-exclude = [
+    "ROADMAP.md", # generated from the roadmap store
+    ".ants_review_falsepos.jsonl",
+    "src/finbreak/data/i18n/", # Spanish, French, Hindi, Arabic and Chinese
+    "*.db", # a fixture vault, read as text
+]

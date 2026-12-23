@@ -2642,7 +2642,7 @@ def test_the_derived_key_is_wiped_when_the_post_failure_probe_itself_fails(
 # --------------------------------------------------------------------------- #
 # FIBR-0313 L3 — the rollback copy's WAL half reaches disk too
 # --------------------------------------------------------------------------- #
-def test_the_rollback_copys_wal_sibling_is_fsynced_like_its_database_half(
+def test_the_wal_of_the_rollback_copy_is_fsynced_like_its_database_half(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """S0 fsyncs the database and sidecar halves of the ``.pre-v2`` copy and
@@ -3021,7 +3021,7 @@ def test_a_copy_that_fails_part_way_leaves_the_previous_copy_intact(
 # --------------------------------------------------------------------------- #
 # FIBR-0544 — S6 removes the rollback copy's temp files too
 # --------------------------------------------------------------------------- #
-def test_FIBR0544_s6_removes_a_crashed_copys_temp_files(
+def test_FIBR0544_s6_removes_the_temp_files_of_a_crashed_copy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A crash mid-copy leaves _copy_owner_only's temp file beside the rollback
@@ -3296,7 +3296,7 @@ def test_FIBR0588_damage_in_the_upgrades_own_copy_is_not_the_vaults(
     service.lock()
 
 
-def test_FIBR0588_an_older_copys_key_record_the_disk_refuses_is_raised(
+def test_FIBR0588_a_disk_that_refuses_the_older_key_record_is_raised(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The reader wraps the fault, so it counted as "no copy"."""
