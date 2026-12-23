@@ -135,6 +135,11 @@ _PDF_THEME = _PdfTheme(
 )
 
 
+# The full width of the text on an A4 page. Any narrower and twelve month labels
+# under the trend are cut off (FIBR-0598).
+_CHART_WIDTH = 600
+
+
 class PdfRenderError(RuntimeError):
     """Qt's print produced no PDF document. A fault in the renderer, not a save
     error, so the caller does not catch it as one (FIBR-0393)."""
@@ -411,7 +416,9 @@ class PdfExportService:
             )
             legend = pie_legend_html(donut)
             images.append(("finbreak://chart/donut", self._rasterise(donut)))
-            parts.append('<img src="finbreak://chart/donut" width="500">')
+            parts.append(
+                f'<p><img src="finbreak://chart/donut" width="{_CHART_WIDTH}"></p>'
+            )
             parts.append(f"<p>{legend}</p>")
         else:
             # Empty period: the on-screen dashboard shows a placeholder label, not a
@@ -426,7 +433,9 @@ class PdfExportService:
             trend, income_label, spending_label, theme.chart
         )
         images.append(("finbreak://chart/trend", self._rasterise(trend_chart)))
-        parts.append('<img src="finbreak://chart/trend" width="500">')
+        parts.append(
+            f'<p><img src="finbreak://chart/trend" width="{_CHART_WIDTH}"></p>'
+        )
         return "".join(parts), images
 
     def _transactions_html(
@@ -498,7 +507,9 @@ class PdfExportService:
         )
 
     @staticmethod
-    def _rasterise(chart: QChart, width: int = 500, height: int = 320) -> QImage:
+    def _rasterise(
+        chart: QChart, width: int = _CHART_WIDTH, height: int = 320
+    ) -> QImage:
         """A `QChart` → `QImage` offscreen (no shown window). Needs a live
         `QApplication` (QChartView is a QWidget)."""
         view = QChartView(chart)

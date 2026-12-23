@@ -1007,3 +1007,46 @@ def test_FIBR0597_the_report_names_every_donut_slice_in_full(qapp, service):
     pdf = _svc(service).render_pdf_bytes(options, _TODAY)
     text = " ".join(_pdf_text(pdf).replace("\N{NO-BREAK SPACE}", " ").split())
     assert [n for n in names if n not in text] == []
+
+
+def test_FIBR0598_the_charts_heading_is_above_its_chart(qapp, service):
+    """The image had no block of its own, so Qt drew it on the heading's line."""
+    import pdfplumber
+
+    _add(service, _accounts(service)[0].id, -30_00)
+    options = _options(include_summary=False, include_transactions=False)
+    pdf = _svc(service).render_pdf_bytes(options, _TODAY)
+    with pdfplumber.open(BytesIO(pdf)) as doc:
+        page = doc.pages[0]
+        (heading,) = (w for w in page.extract_words() if w["text"] == "Charts")
+        assert heading["bottom"] <= min(image["top"] for image in page.images)
+
+
+def test_FIBR0598_the_trend_labels_fit_the_reports_chart(qapp):
+    """Twelve labels were cut to "2…" at the report's old chart width. A label that
+    fits is as wide as it is with room to spare. Qt gives back no text for them."""
+    from PySide6.QtCharts import QChartView
+
+    from finbreak.models import MonthlyTotal
+    from finbreak.services.pdf_export import _CHART_WIDTH, _PDF_THEME
+    from finbreak.ui.charts import build_trend_chart
+
+    months = [
+        MonthlyTotal(f"2026-{m:02}", Decimal(32085), Decimal(21551))
+        for m in range(1, 13)
+    ]
+
+    def label_widths(width: int) -> list[float]:
+        view = QChartView(build_trend_chart(months, "In", "Out", _PDF_THEME.chart))
+        view.resize(width, 320)
+        view.grab()
+        rich_text = 8  # QGraphicsTextItem::Type
+        return sorted(
+            item.boundingRect().width()
+            for item in view.scene().items()
+            if item.type() == rich_text
+        )
+
+    roomy = label_widths(4 * _CHART_WIDTH)
+    assert len(roomy) >= 12, "precondition: the month labels were found"
+    assert label_widths(_CHART_WIDTH) == roomy

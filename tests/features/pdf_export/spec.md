@@ -35,6 +35,8 @@ is set, locks it with AES-256 — the money-clarity report a user can share.
   but stopped reading them would pass an options-only check while showing the user
   a control that does nothing. Both proved by mutation.
 - **The donut's legend is text under it (FIBR-0597)**, naming every slice in full.
+- **Chart layout (FIBR-0598).** The Charts heading is above its chart, and the trend's
+  twelve month labels fit without being cut.
 - **Labels (FIBR-0504).** A row with no category reads "Uncategorised" in the
   list, and the dialog shows an "&" in an account name as typed.
 - **Empty period (INV-13).** A no-rows selection still produces a valid PDF.

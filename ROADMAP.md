@@ -8574,11 +8574,14 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Kind: fix.
   Source: in-session-2026-12-23.
 
-- 📋 [FIBR-0598] **PDF report: the Charts heading sits beside its chart and the trend years are cut off.**
+- ✅ [FIBR-0598] **PDF report: the Charts heading sits beside its chart and the trend years are cut off.**
   Seen 2026-12-23 in a charts export of the demo vault. In
   services/pdf_export.py _charts_html the img follows the h2 with no block of its
   own, so Qt lays it on the heading's line. The trend is rasterised 500 pixels
   wide, too narrow for twelve stacked month and year labels.
+  Fixed 2026-12-23: each chart image has its own paragraph, and charts
+  are drawn the full 600-pixel text width (services/pdf_export.py
+  _CHART_WIDTH), where all twelve month and year labels fit.
   **Layman:** In the PDF report, the word Charts is squeezed next to the first chart, and the years under the bar chart show as "2...".
   Kind: fix.
   Source: in-session-2026-12-23.
