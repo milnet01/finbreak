@@ -1657,21 +1657,48 @@ def test_INV4_verify_io_error_reason(tmp_path, monkeypatch):
     assert res == VerifyResult(False, None, None, "io_error")
 
 
-def test_verify_memory_error_reason(tmp_path, monkeypatch):
-    # `_read_fbk` normalises its OWN MemoryError to BackupError, so this covers
-    # the rest of the sequence the two callers share -- the temp writes, the
-    # open, the migration. `restore_backup` caught it there and `verify_backup`
-    # did not, so the same bomb on the same small machine was a refused restore
-    # and an unhandled exception out of a Qt slot on verify (FIBR-0310 P12).
-    # "invalid" is deliberately the answer restore's BackupError maps to here.
+def _short_of_memory(monkeypatch: pytest.MonkeyPatch, where: str) -> None:
+    """Run out of memory at one point of the read verify and restore share."""
+    from finbreak import vault as vault_module
+
+    def exhausted(*_a, **_k):
+        if where == "migration":  # SQL inside another statement: only the text tells
+            raise sqlcipher3.dbapi2.OperationalError("out of memory")
+        raise MemoryError
+
+    if where == "migration":
+        monkeypatch.setattr(vault_module, "run_migrations", exhausted)
+    else:
+        step = "_read_capped" if where == "read" else "_write_owner_only"
+        monkeypatch.setattr(BackupService, step, staticmethod(exhausted))
+
+
+@pytest.mark.parametrize("where", ["read", "temp copy", "migration"])
+def test_FIBR0584_a_check_short_of_memory_names_the_memory(
+    tmp_path, monkeypatch, where
+):
+    """It answered "invalid", so the user was told the file is no backup, or
+    "wrong_password" (FIBR-0310 P12 stopped the raise)."""
     fbk, _snap = _export_from_seed(tmp_path)
+    service = _verify_service(tmp_path)
+    _short_of_memory(monkeypatch, where)
+    res = service.verify_backup(fbk, _BACKUP_PW)
+    assert res == VerifyResult(False, None, None, "no_memory")
 
-    def boom(path, data):
-        raise MemoryError("no room for the inflated database")
 
-    monkeypatch.setattr(BackupService, "_write_owner_only", staticmethod(boom))
-    res = _verify_service(tmp_path).verify_backup(fbk, _BACKUP_PW)
-    assert res == VerifyResult(False, None, None, "invalid")
+@pytest.mark.parametrize("where", ["read", "temp copy", "migration"])
+def test_FIBR0584_a_restore_short_of_memory_names_the_memory(
+    tmp_path, monkeypatch, where
+):
+    from finbreak.errors import BackupMemoryError
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    _short_of_memory(monkeypatch, where)
+    with pytest.raises(BackupError) as caught:
+        BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
+    assert type(caught.value) is BackupMemoryError, repr(caught.value)
+    _assert_unchanged(d, vb, sb)
 
 
 def test_INV1_verify_leaves_live_vault_untouched(tmp_path):

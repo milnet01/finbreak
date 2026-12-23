@@ -14,11 +14,14 @@ is that contract, INV-13 the rollback copy that backs it, and INV-8 the rows.
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
+import re
 import secrets
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from enum import Enum
@@ -43,7 +46,13 @@ from finbreak.crypto import (
 from finbreak.errors import KdfPolicyError, RollbackAvailableError, VaultStateError
 from finbreak.keywrap import SLOT_MASTER, wrap_dek
 from finbreak.models import SIDECAR_VERSION, KdfParams
-from finbreak.vault import JOURNAL_SUFFIXES, SQLCIPHER_COMPAT, Vault
+from finbreak.vault import (
+    JOURNAL_SUFFIXES,
+    SQLCIPHER_COMPAT,
+    Vault,
+    disk_errno_of_code,
+    machine_faults_named,
+)
 
 log = logging.getLogger(__name__)
 
@@ -137,6 +146,60 @@ def row_counts(conn: Connection) -> dict[str, int]:
     }
 
 
+# The rows of SQLCipher's page check that are about the page's own bytes. Its
+# others, "error reading …" and "HMAC operation failed …", are the machine's.
+_DAMAGED_PAGE = re.compile(r"HMAC verification failed|page \d+ has an invalid size")
+
+
+@contextmanager
+def _file_faults_told_apart(conn: Connection) -> Iterator[None]:
+    """Raise ``DatabaseError`` only for a fault in ``conn``'s own file: a shortage
+    of memory is a ``MemoryError`` and a disk that refused an ``OSError``.
+
+    The ladder decides what to keep and what to offer on these answers, and the
+    error alone cannot give them: a page whose HMAC fails can surface as
+    ``MemoryError`` too. ``cipher_integrity_check`` settles it — it checks each page
+    of the file against its HMAC, short of memory or not (measured 2026-12-23,
+    FIBR-0583). It also lists a page the disk would not give it, and that row is
+    the disk's fault, not the file's."""
+    try:
+        with machine_faults_named():
+            yield
+    except (DatabaseError, MemoryError, OSError) as exc:
+        with machine_faults_named():
+            rows = [
+                str(row[0])
+                for row in conn.execute("PRAGMA cipher_integrity_check").fetchall()
+            ]
+        if any(_DAMAGED_PAGE.match(row) for row in rows):
+            raise DatabaseError("a page of the database is damaged") from exc
+        if rows and isinstance(exc, DatabaseError):
+            raise OSError(errno.EIO, rows[0]) from exc
+        raise
+
+
+_SQLITE_NOMEM = 7
+
+
+def _check_end_to_end(conn: Connection) -> None:
+    """Read every page of the open database; ``DatabaseError`` if it is damaged.
+
+    ``integrity_check`` can also answer in words where memory or the disk stopped
+    it — "unable to get the page. error code=7" over an intact file (measured
+    2026-12-23) — so the codes in its answer are read before it is believed."""
+    with _file_faults_told_apart(conn):
+        answer = str(conn.execute("PRAGMA integrity_check").fetchone()[0])
+        if answer == "ok":
+            return
+        codes = [int(code) for code in re.findall(r"error code[ =](\d+)", answer)]
+        if any(code & 0xFF == _SQLITE_NOMEM for code in codes):
+            raise MemoryError(answer)
+        for number in map(disk_errno_of_code, codes):
+            if number is not None:
+                raise OSError(number, answer)
+        raise DatabaseError(answer)
+
+
 def _opens(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
     """``True`` iff ``key`` opens ``db_path``. Closes what it opens.
 
@@ -200,16 +263,12 @@ def _reads_end_to_end(db_path: Path, key: bytearray, cipher_compat: int | None) 
     except DatabaseError:
         return False
     try:
-        return bool(
-            probe.connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-        )
-    except (DatabaseError, MemoryError):
-        # A page whose HMAC fails surfaces as whatever the deferred error maps
-        # to; both were seen in the measurement above. Either way this file does
-        # not read end to end.
+        _check_end_to_end(probe.connection)
+    except DatabaseError:
         return False
     finally:
         probe.close()
+    return True
 
 
 def _tables_disagreeing(expected: dict[str, int], actual: dict[str, int]) -> list[str]:
@@ -237,7 +296,8 @@ def _row_counts_or_none(
     because it is mid-migration and owns the abort, while § 13.3's ladder has a
     next branch to fall through to. ``None`` folds "will not open", "is not
     there" and "a page failed on the way through" into the one answer the
-    caller can act on, which is that this file cannot be compared.
+    caller can act on, which is that this file cannot be compared. Too little
+    memory and a refusing disk are raised: they say nothing about the file.
     """
     if not db_path.exists():
         return None
@@ -252,8 +312,9 @@ def _row_counts_or_none(
     except DatabaseError:
         return None
     try:
-        return row_counts(probe.connection)
-    except (DatabaseError, MemoryError):
+        with _file_faults_told_apart(probe.connection):
+            return row_counts(probe.connection)
+    except DatabaseError:
         return None
     finally:
         probe.close()
@@ -455,34 +516,29 @@ def verify_rollback_copy(
     probe = Vault(copy_vault_path, copy_sidecar_path)
     probe.open(key, in_memory_temp=True, migrate=False)
     try:
-        integrity = probe.connection.execute("PRAGMA integrity_check").fetchone()[0]
-        if integrity == "ok":
-            # Fold the copy's WAL into the copy itself, so it is ONE file from
-            # here on. `restore_rollback_copy` moves the database and its `-wal`
-            # with two separate os.replace calls, and a crash between them drops
-            # the tail — a rollback quietly missing the user's most recent rows.
-            #
-            # It never happened, because closing the probe below checkpoints and
-            # removes the WAL anyway (measured 2026-08-25: the copy has a `-wal`
-            # after write_rollback_copy and none after this function). But that
-            # is close-time behaviour nothing here asked for, so the guarantee
-            # rested on a side effect of a function whose job is to READ
-            # (FIBR-0310 R9). Asking for it makes it a step that can be cited.
-            #
-            # After integrity_check, never before: a copy that fails is left
-            # exactly as it was found rather than written to.
+        _check_end_to_end(probe.connection)
+        # Fold the copy's WAL into the copy itself, so it is ONE file from
+        # here on. `restore_rollback_copy` moves the database and its `-wal`
+        # with two separate os.replace calls, and a crash between them drops
+        # the tail — a rollback quietly missing the user's most recent rows.
+        #
+        # It never happened, because closing the probe below checkpoints and
+        # removes the WAL anyway (measured 2026-08-25: the copy has a `-wal`
+        # after write_rollback_copy and none after this function). But that
+        # is close-time behaviour nothing here asked for, so the guarantee
+        # rested on a side effect of a function whose job is to READ
+        # (FIBR-0310 R9). Asking for it makes it a step that can be cited.
+        #
+        # After the read, never before: a copy that fails is left exactly as
+        # it was found rather than written to.
+        with machine_faults_named():
             probe.connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    except (DatabaseError, MemoryError) as exc:
-        # SQLCipher surfaces a page whose HMAC fails as whatever its deferred
-        # error maps to; both of these were seen in the measurement above. The
-        # caller needs one answer, and it is that this is not a rollback route.
+    except DatabaseError as exc:
         raise VaultStateError(
             f"the rollback copy could not be read end to end: {exc}"
         ) from exc
     finally:
         probe.close()
-    if integrity != "ok":
-        raise VaultStateError(f"the rollback copy failed integrity_check: {integrity}")
 
 
 def migrate_to_v2(
@@ -547,24 +603,26 @@ def _convert(
     live = Vault(vault_path, sidecar_path)
     live.open(kek_master)
     try:
-        live.export_to(migrating_db, dek)
-        _fsync(migrating_db)
-        expected_counts = row_counts(live.connection)
+        with _file_faults_told_apart(live.connection):
+            live.export_to(migrating_db, dek)
+            _fsync(migrating_db)
+            expected_counts = row_counts(live.connection)
     finally:
         live.close()
 
     step("S2")
     replacement = Vault(migrating_db, migrating_sidecar)
     try:
-        replacement.open(dek, cipher_compat=SQLCIPHER_COMPAT)
-        integrity = replacement.connection.execute("PRAGMA integrity_check").fetchone()[
-            0
-        ]
-        if integrity != "ok":
+        try:
+            replacement.open(dek, cipher_compat=SQLCIPHER_COMPAT)
+            _check_end_to_end(replacement.connection)
+            with _file_faults_told_apart(replacement.connection):
+                actual_counts = row_counts(replacement.connection)
+        except DatabaseError as exc:
+            # Its own type: a ``DatabaseError`` from here on is the live vault's.
             raise VaultStateError(
-                f"the migrated vault failed integrity_check: {integrity}"
-            )
-        actual_counts = row_counts(replacement.connection)
+                f"the migrated vault failed integrity_check: {exc}"
+            ) from exc
         if actual_counts != expected_counts:
             # Named, never counted: this message reaches `_unlock_v1`'s
             # `log.exception`, so the counts would land in the plaintext log
@@ -1007,15 +1065,24 @@ def resume(
     if _opens(vault_path, kek_master, None):
         log.info("migration resume: crash was at or before S4; restarting from S1")
         _ensure_rollback_copy(vault_path, sidecar_path, kek_master, sidecar)
-        _convert(
-            vault_path,
-            sidecar_path,
-            kek_master,
-            dek,
-            sidecar.params_for(SLOT_MASTER),
-            _noop,
-        )
-        return
+        try:
+            _convert(
+                vault_path,
+                sidecar_path,
+                kek_master,
+                dek,
+                sidecar.params_for(SLOT_MASTER),
+                _noop,
+            )
+            return
+        except DatabaseError:
+            # The live vault opens and cannot be read through, so no restart can
+            # succeed: on to the offer below, not out of the ladder (FIBR-0581).
+            log.warning(
+                "migration resume: the live vault is damaged, so the migration "
+                "cannot restart",
+                exc_info=True,
+            )
 
     # Every route is exhausted AND the password was right, which is what makes
     # this branch meaningful. Change nothing; the destructive reset is never
@@ -1028,11 +1095,11 @@ def resume(
     # (FIBR-0307 finding 7).
     if rollback_copy_is_usable(vault_path, sidecar_path, kek_master):
         raise RollbackAvailableError(
-            "the vault and its key record disagree, and a copy taken before "
-            "the upgrade is beside them",
+            "the vault cannot be opened or upgraded with its key record, and a "
+            "copy taken before the upgrade is beside them",
             taken_at=rollback_copy_taken_at(vault_path, sidecar_path),
         )
     raise VaultStateError(
-        "the vault and its key record disagree: no database this sidecar names "
-        "can be opened with the key it holds"
+        "the vault cannot be opened or upgraded with its key record: no "
+        "database this sidecar names opens and reads with the key it holds"
     )

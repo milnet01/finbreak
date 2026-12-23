@@ -21,6 +21,7 @@ table moved to the Transactions tab.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 from PySide6.QtCharts import QChart, QChartView
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -40,6 +42,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from sqlcipher3.dbapi2 import DatabaseError
 
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
@@ -74,6 +77,8 @@ from finbreak.ui.charts import (
     replace_chart,
 )
 from finbreak.ui.month_summary import MonthSummaryStrip
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -364,11 +369,34 @@ class HomeView(QWidget):
         # An auto-lock mid-interaction surfaces as VaultLockedError from the write or
         # a subsequent vault read — caught (specifically, not a bare except) so the UI
         # never crashes, matching the other tabs' slot guards (coding.md § 2).
+        saved = True
         try:
-            self._auth.set_report_prefs(self._current_prefs())
-            self.refresh()
+            try:
+                self._auth.set_report_prefs(self._current_prefs())
+            except (DatabaseError, MemoryError):
+                # A full disk, an I/O error, no memory. The selector has moved, so
+                # the figures still follow it (FIBR-0585).
+                log.warning("saving the Home period failed", exc_info=True)
+                saved = False
+            try:
+                self.refresh()
+            except (DatabaseError, MemoryError):
+                if saved:
+                    raise
+                log.warning("reading the Home period failed too", exc_info=True)
         except VaultLockedError:
             return
+        if not saved:
+            QMessageBox.warning(
+                self,
+                self.tr("Period not saved"),
+                self.tr(
+                    "finbreak could not save the period you chose, so it will not "
+                    "be remembered. The disk may be full, or the computer short of "
+                    "memory. Free some space, close other programs, then choose "
+                    "the period again."
+                ),
+            )
 
     def _on_account_changed(self) -> None:
         if self._loading:

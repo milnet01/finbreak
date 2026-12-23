@@ -53,6 +53,27 @@ signaling per
 
 ### Fixed
 
+- **A full or failing disk no longer looks like a damaged vault** (FIBR-0581)
+  Unlocking then could say the vault was damaged, treat the right password as
+  wrong, or show an unexpected error. It now names the disk, or another
+  program that is holding the vault.
+
+- **finbreak no longer offers an old copy over a good vault** (FIBR-0583)
+  If an upgrade was cut short and the computer then ran short of memory,
+  finbreak could mistake that for damage and offer to put the older copy back.
+  It now checks the file itself before it calls it damaged.
+
+- **Settings comes back when a password check cannot run** (FIBR-0582)
+  Removing the recovery code or changing the hint while short of memory showed
+  an unexpected error, and Settings stayed closed. finbreak now says why.
+
+- **Checking or restoring a backup while short of memory says so** (FIBR-0584)
+  finbreak said the file was not a backup, or that the password was wrong.
+
+- **The dashboard follows the period you pick, even if it cannot save it** (FIBR-0585)
+  It kept the old period's figures under the new name. It now shows the right
+  figures and says the choice will not be remembered.
+
 - **Unlocking while the computer is short of memory now says so** (FIBR-0571)
   finbreak could show an unexpected error, say the vault was damaged, or, for a
   vault from an older version, treat the right password as wrong and make you

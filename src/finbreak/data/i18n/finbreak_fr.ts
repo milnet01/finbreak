@@ -378,8 +378,8 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>La vérification de cette sauvegarde nécessite plus de mémoire que cet ordinateur n&apos;en a de libre. Fermez d&apos;autres programmes, puis réessayez.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
-        <translation>Impossible d&apos;écrire un fichier temporaire pour vérifier la sauvegarde. Libérez de l&apos;espace disque et réessayez.</translation>
+        <source>Couldn&apos;t write a temporary file to check the backup. The disk may be full, read-only or failing. Free up some disk space and try again.</source>
+        <translation>Impossible d&apos;écrire un fichier temporaire pour vérifier la sauvegarde. Le disque est peut-être plein, en lecture seule ou défaillant. Libérez de l&apos;espace disque et réessayez.</translation>
     </message>
     <message>
         <source>The backup could not be verified.</source>
@@ -1033,6 +1033,14 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Alertes</translation>
     </message>
     <message>
+        <source>Period not saved</source>
+        <translation>Période non enregistrée</translation>
+    </message>
+    <message>
+        <source>finbreak could not save the period you chose, so it will not be remembered. The disk may be full, or the computer short of memory. Free some space, close other programs, then choose the period again.</source>
+        <translation>finbreak n&apos;a pas pu enregistrer la période choisie&#xa0;: elle ne sera donc pas mémorisée. Le disque est peut-être plein, ou l&apos;ordinateur manque de mémoire. Libérez de l&apos;espace, fermez d&apos;autres programmes, puis choisissez à nouveau la période.</translation>
+    </message>
+    <message>
         <source>Income</source>
         <translation>Revenus</translation>
     </message>
@@ -1511,10 +1519,6 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Mise à niveau du coffre-fort</translation>
     </message>
     <message>
-        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. If your disk is nearly full, free some space first.</source>
-        <translation>finbreak n&apos;a pas pu terminer la mise à niveau de la protection de votre coffre-fort&#xa0;: rien n&apos;a donc été modifié et votre coffre-fort s&apos;est ouvert comme avant. finbreak réessaiera au prochain déverrouillage. Si votre disque est presque plein, libérez d&apos;abord de l&apos;espace.</translation>
-    </message>
-    <message>
         <source>Vault locked</source>
         <translation>Coffre-fort verrouillé</translation>
     </message>
@@ -1646,6 +1650,10 @@ Tout fichier de coffre-fort plus récent qu’il a trouvé est toujours dans ce 
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>Cette sauvegarde n&apos;a pas pu être restaurée. Vérifiez le fichier et le mot de passe de la sauvegarde, puis réessayez.</translation>
+    </message>
+    <message>
+        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. This can happen when the disk is nearly full or the computer is short of memory: free some space and close other programs first.</source>
+        <translation>finbreak n&apos;a pas pu terminer la mise à niveau de la protection de votre coffre-fort&#xa0;: rien n&apos;a donc été modifié et votre coffre-fort s&apos;est ouvert comme avant. finbreak réessaiera au prochain déverrouillage. Cela peut arriver lorsque le disque est presque plein ou que l&apos;ordinateur manque de mémoire&#xa0;: libérez d&apos;abord de l&apos;espace et fermez d&apos;autres programmes.</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
@@ -2194,6 +2202,10 @@ Si vous le refusez, ce fichier contiendra un code qui n&apos;ouvrira pas votre c
         <translation>Saisissez votre mot de passe principal pour changer votre code de récupération.</translation>
     </message>
     <message>
+        <source>Could not check your password</source>
+        <translation>Impossible de vérifier votre mot de passe</translation>
+    </message>
+    <message>
         <source>Please wait</source>
         <translation>Veuillez patienter</translation>
     </message>
@@ -2216,6 +2228,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>Votre code de récupération cessera de fonctionner immédiatement, et la copie que vous avez enregistrée deviendra inutile.
 
 Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si vous l&apos;oubliez, vos données ne pourront pas être récupérées — restaurer une sauvegarde ou tout recommencer seraient alors les seules options restantes.</translation>
+    </message>
+    <message>
+        <source>Could not remove the recovery code</source>
+        <translation>Impossible de supprimer le code de récupération</translation>
+    </message>
+    <message>
+        <source>finbreak could not remove your recovery code, so it still works. Please try again.</source>
+        <translation>finbreak n&apos;a pas pu supprimer votre code de récupération&#xa0;: il fonctionne donc toujours. Veuillez réessayer.</translation>
     </message>
 </context>
 <context>
@@ -3255,8 +3275,8 @@ La restaurer&#xa0;? Vos comptes et vos opérations reviendront tels qu&apos;ils 
 Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la prochaine fois.</translation>
     </message>
     <message>
-        <source>finbreak could not finish updating this vault, because a file could not be written — the disk may be full or read-only. Free some space and try again.</source>
-        <translation>finbreak n&apos;a pas pu terminer la mise à jour de ce coffre-fort, car un fichier n&apos;a pas pu être écrit — le disque est peut-être plein ou en lecture seule. Libérez de l&apos;espace et réessayez.</translation>
+        <source>finbreak could not open this vault, because a file could not be read or written — the disk may be full, read-only or failing, or another program may be using the vault. Free some space, close other programs and try again.</source>
+        <translation>finbreak n&apos;a pas pu ouvrir ce coffre-fort, car un fichier n&apos;a pas pu être lu ou écrit — le disque est peut-être plein, en lecture seule ou défaillant, ou un autre programme utilise peut-être le coffre-fort. Libérez de l&apos;espace, fermez d&apos;autres programmes et réessayez.</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
@@ -3348,6 +3368,10 @@ Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la pro
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>
+        <translation>finbreak ne peut pas lire le fichier des paramètres de sécurité de ce coffre-fort (il est manquant, endommagé ou sur un disque défaillant), il n&apos;a donc pas pu vérifier votre mot de passe. Votre coffre-fort est toujours ouvert&#xa0;: exportez une sauvegarde maintenant, avant de fermer finbreak.</translation>
     </message>
 </context>
 <context>

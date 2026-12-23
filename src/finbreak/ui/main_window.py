@@ -126,7 +126,12 @@ from finbreak.ui._password_hint import (
     write_hint,
 )
 from finbreak.ui._table_state import reset_columns
-from finbreak.ui._unlock_throttle import UnlockThrottle, refused_message
+from finbreak.ui._unlock_throttle import (
+    CHECK_FAULTS,
+    UnlockThrottle,
+    check_fault_message,
+    refused_message,
+)
 from finbreak.ui._update_worker import DownloadWorker, UpdateCheckWorker
 from finbreak.ui._worker import detach
 from finbreak.ui.accounts import AccountsWidget
@@ -883,8 +888,9 @@ class MainWindow(QMainWindow):
                 self.tr(
                     "finbreak could not finish upgrading how your vault is "
                     "protected, so nothing was changed and your vault opened as "
-                    "before. It will try again the next time you unlock. If your "
-                    "disk is nearly full, free some space first."
+                    "before. It will try again the next time you unlock. This can "
+                    "happen when the disk is nearly full or the computer is short "
+                    "of memory: free some space and close other programs first."
                 ),
             )
         # § 4.5 step 8, and D7's offer to a vault that just converted — one
@@ -1551,10 +1557,15 @@ class MainWindow(QMainWindow):
         try:
             # Under the unlock backoff: the same password, checked inside an
             # unlocked session (FIBR-0497).
-            result = UnlockThrottle().check(
-                lambda: self._service.verify_password(pw_bytes),
-                lambda: datetime.now(UTC),
-            )
+            try:
+                result = UnlockThrottle().check(
+                    lambda: self._service.verify_password(pw_bytes),
+                    lambda: datetime.now(UTC),
+                )
+            except CHECK_FAULTS as exc:
+                log.warning("the password check could not run", exc_info=True)
+                dialog.show_error(check_fault_message(exc))
+                return
             if result.refused_for:
                 dialog.show_error(refused_message(result.refused_for))
                 return

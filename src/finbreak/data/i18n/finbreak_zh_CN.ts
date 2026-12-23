@@ -377,8 +377,8 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>检查此备份所需的内存超过了这台电脑的可用内存。请关闭一些其他程序后重试。</translation>
     </message>
     <message>
-        <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
-        <translation>无法写入用于检查备份的临时文件。请释放一些磁盘空间后重试。</translation>
+        <source>Couldn&apos;t write a temporary file to check the backup. The disk may be full, read-only or failing. Free up some disk space and try again.</source>
+        <translation>无法写入用于检查备份的临时文件。磁盘可能已满、为只读或出现故障。请释放一些磁盘空间后重试。</translation>
     </message>
     <message>
         <source>The backup could not be verified.</source>
@@ -1029,6 +1029,14 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>提醒</translation>
     </message>
     <message>
+        <source>Period not saved</source>
+        <translation>期间未保存</translation>
+    </message>
+    <message>
+        <source>finbreak could not save the period you chose, so it will not be remembered. The disk may be full, or the computer short of memory. Free some space, close other programs, then choose the period again.</source>
+        <translation>finbreak 无法保存您选择的期间，因此不会记住它。磁盘可能已满，或计算机内存不足。请释放一些空间，关闭其他程序，然后重新选择期间。</translation>
+    </message>
+    <message>
         <source>Income</source>
         <translation>收入</translation>
     </message>
@@ -1507,10 +1515,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>保险库升级</translation>
     </message>
     <message>
-        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. If your disk is nearly full, free some space first.</source>
-        <translation>finbreak 未能完成保险库保护方式的升级，因此没有做任何更改，保险库已照常打开。下次解锁时会再次尝试。如果磁盘空间即将用完，请先释放一些空间。</translation>
-    </message>
-    <message>
         <source>Vault locked</source>
         <translation>保险库已锁定</translation>
     </message>
@@ -1641,6 +1645,10 @@ Any newer vault file it found is still in this folder:
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>无法恢复该备份。请检查文件和备份密码后重试。</translation>
+    </message>
+    <message>
+        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. This can happen when the disk is nearly full or the computer is short of memory: free some space and close other programs first.</source>
+        <translation>finbreak 未能完成保险库保护方式的升级，因此没有做任何更改，保险库已照常打开。下次解锁时会再次尝试。磁盘空间即将用完或计算机内存不足时可能会出现这种情况：请先释放一些空间并关闭其他程序。</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
@@ -2187,6 +2195,10 @@ If you decline it, that file holds a code that will not open your vault. If the 
         <translation>请输入主密码以更改恢复码。</translation>
     </message>
     <message>
+        <source>Could not check your password</source>
+        <translation>无法验证您的密码</translation>
+    </message>
+    <message>
         <source>Please wait</source>
         <translation>请稍候</translation>
     </message>
@@ -2209,6 +2221,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>您的恢复码将立即失效，您保存的副本也将不再有用。
 
 此后，只有主密码能打开您的保险库。如果您忘记了主密码，您的数据将无法恢复——届时只能恢复备份或重新开始。</translation>
+    </message>
+    <message>
+        <source>Could not remove the recovery code</source>
+        <translation>无法移除恢复码</translation>
+    </message>
+    <message>
+        <source>finbreak could not remove your recovery code, so it still works. Please try again.</source>
+        <translation>finbreak 无法移除您的恢复码，因此它仍然有效。请重试。</translation>
     </message>
 </context>
 <context>
@@ -3240,8 +3260,8 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
 如果您选择“否”，不会删除任何内容——您可以下次再执行此操作。</translation>
     </message>
     <message>
-        <source>finbreak could not finish updating this vault, because a file could not be written — the disk may be full or read-only. Free some space and try again.</source>
-        <translation>finbreak 无法完成此保险库的更新，因为有一个文件无法写入——磁盘可能已满或为只读。请释放一些空间后重试。</translation>
+        <source>finbreak could not open this vault, because a file could not be read or written — the disk may be full, read-only or failing, or another program may be using the vault. Free some space, close other programs and try again.</source>
+        <translation>finbreak 无法打开此保险库，因为有一个文件无法读取或写入——磁盘可能已满、为只读或出现故障，或者其他程序可能正在使用该保险库。请释放一些空间，关闭其他程序后重试。</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
@@ -3333,6 +3353,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>
+        <translation>finbreak 无法读取此保险库的安全设置文件（文件缺失、已损坏或位于出现故障的磁盘上），因此无法验证您的密码。您的保险库仍处于打开状态：请在关闭 finbreak 之前立即导出备份。</translation>
     </message>
 </context>
 <context>

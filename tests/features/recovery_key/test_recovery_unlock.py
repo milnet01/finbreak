@@ -25,6 +25,7 @@ from _recovery_helpers import (
     code_secret,
     create_v1_vault,
     create_vault,
+    faulty_vault,
     forge_wrong_code_with_a_valid_check_symbol,
     keep_recovery_key,
     opens_with,
@@ -939,30 +940,48 @@ def test_FIBR0499_the_screen_does_not_charge_a_missing_slot(
 
 
 # --------------------------------------------------------------------------- #
-# FIBR-0571 — running out of memory is named, never a raise or a wrong password
+# FIBR-0571, FIBR-0581 — too little memory and a refusing disk are named, never a
+# raise, a wrong password or a damaged vault
 # --------------------------------------------------------------------------- #
-def _out_of_memory(form: str) -> Exception:
-    """The two forms SQLite reports it in: ``MemoryError`` from a plain
-    statement, and an ``OperationalError`` told only by its text from SQL that
-    runs inside another statement, as a schema migration's does."""
+def _machine_fault(form: str) -> Exception:
+    """How SQLite reports what is wrong with the machine, not the vault. A plain
+    statement carries its own code; SQL that runs inside another statement, as a
+    schema migration's does, an ``OperationalError`` told only by its text."""
     from sqlcipher3.dbapi2 import OperationalError
 
-    return MemoryError() if form == "MemoryError" else OperationalError("out of memory")
+    if form == "MemoryError":
+        return MemoryError()
+    text = {"nested memory": "out of memory", "disk": "disk I/O error"}.get(
+        form, "database or disk is full"
+    )
+    fault = OperationalError(text)
+    code = 10 | 3 << 8 if form == "disk" else 1  # SQLITE_IOERR_WRITE, SQLITE_ERROR
+    fault.sqlite_errorcode = code  # type: ignore[attr-defined]
+    return fault
 
 
-@pytest.mark.parametrize("form", ["MemoryError", "OperationalError"])
+@pytest.mark.parametrize(
+    ("form", "named"),
+    [
+        ("MemoryError", "short of memory"),
+        ("nested memory", "short of memory"),
+        ("disk", "the disk may be"),
+        ("nested disk", "the disk may be"),
+    ],
+)
 @pytest.mark.parametrize("route", ["password", "recovery", "v1 password"])
-def test_FIBR0571_an_unlock_short_of_memory_names_the_memory(
+def test_FIBR0581_an_unlock_the_machine_stops_names_the_cause(
     qtbot: Any,
     paths: tuple[Path, Path],
     service: AuthService,
     monkeypatch: pytest.MonkeyPatch,
     route: str,
     form: str,
+    named: str,
 ) -> None:
-    """Right credential, too little memory to open the database. It escaped the
-    Qt slot with nothing shown; in its other form it told the user the vault was
-    damaged, or charged a correct password to the backoff."""
+    """Right credential, and too little memory or a disk that refuses while the
+    database opens. Each escaped the Qt slot, told the user the vault was
+    damaged, or charged a correct password to the backoff (FIBR-0571)."""
     from finbreak import vault as vault_module
 
     dialog = _dialog(qtbot, service)
@@ -987,51 +1006,155 @@ def test_FIBR0571_an_unlock_short_of_memory_names_the_memory(
     dialog.unlocked.connect(lambda: outcomes.append("unlocked"))
     dialog.recovery_unlocked.connect(lambda: outcomes.append("unlocked"))
 
-    def exhausted(_conn: Any) -> None:
-        raise _out_of_memory(form)
+    def stopped(_conn: Any) -> None:
+        raise _machine_fault(form)
 
-    monkeypatch.setattr(vault_module, "run_migrations", exhausted)
+    monkeypatch.setattr(vault_module, "run_migrations", stopped)
     slot(key)
 
     assert outcomes == ["failed"]
     message = dialog._error.text()
-    assert "short of memory" in message, message
+    assert named in message, message
     assert "password" not in message.lower(), f"INV-20 names no credential: {message}"
     assert UnlockThrottle().load().fail_count == 0, (
-        "a right credential on a machine short of memory was charged as a failure"
+        "a right credential was charged as a failure for what the machine did"
     )
     assert key == bytearray(32), "the key must still be wiped (security-model INV-3)"
     assert not service.vault.is_open
 
 
-def test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named(
+def _stalled_upgrade(paths: tuple[Path, Path], before: str) -> bytearray:
+    """A v1 vault whose upgrade was cut short before step ``before``; the key,
+    which is KEK-master too (FIBR-0019 § 13.1)."""
+    from finbreak.services.vault_migration import migrate_to_v2
+
+    vault, _params, key = create_v1_vault(*paths)
+    vault.connection.executemany(
+        "INSERT INTO settings(key, value) VALUES (?, ?)",
+        [(f"filler-{n}", "x" * 200) for n in range(200)],
+    )
+    vault.connection.commit()
+    vault.close()
+
+    def stop(step: str) -> None:
+        if step == before:
+            raise RuntimeError("injected crash")
+
+    with pytest.raises(RuntimeError, match="injected crash"):
+        migrate_to_v2(*paths, bytearray(key), on_step=stop)
+    return key
+
+
+def _count_offers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Answer No to every rollback offer, and record it."""
+    import finbreak.ui.unlock as unlock_mod
+
+    asked: list[str] = []
+
+    def answer_no(_parent: Any, title: str, *_a: Any, **_k: Any) -> Any:
+        asked.append(title)
+        return unlock_mod.QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(unlock_mod.QMessageBox, "question", answer_no)
+    return asked
+
+
+_NOMEM_ANSWER = "Tree 3 page 64: unable to get the page. error code=7"
+_IOERR_ANSWER = "Tree 3 page 64: unable to get the page. error code=10"
+
+
+@pytest.mark.parametrize(
+    ("before", "sql", "fault", "named"),
+    [
+        ("S6", "PRAGMA integrity_check", "MemoryError", "short of memory"),
+        ("S6", "PRAGMA integrity_check", _NOMEM_ANSWER, "short of memory"),
+        ("S6", "PRAGMA integrity_check", _IOERR_ANSWER, "the disk may be"),
+        ("S5", "PRAGMA integrity_check", "MemoryError", "short of memory"),
+        ("S5", "SELECT count(*)", "MemoryError", "short of memory"),
+        ("S5", "SELECT count(*)", "disk", "the disk may be"),
+        ("S4", "sqlcipher_export", "nested memory", "short of memory"),
+        ("S4", "sqlcipher_export", "nested disk", "the disk may be"),
+    ],
+)
+def test_FIBR0583_a_resumed_upgrade_the_machine_stops_offers_no_old_copy(
     qtbot: Any,
+    paths: tuple[Path, Path],
     service: AuthService,
     monkeypatch: pytest.MonkeyPatch,
+    before: str,
+    sql: str,
+    fault: str,
+    named: str,
 ) -> None:
-    """§ 13.3's ladder runs the export, whose exhaustion SQLite reports as an
-    ``OperationalError``; nothing above it knew that form."""
-    from dataclasses import replace
-
-    from finbreak.crypto import write_sidecar_v2
+    """The vault is intact. A shortage in one of the ladder's own reads counted as
+    damage, so it offered to put the pre-upgrade copy over the vault, default Yes,
+    or deleted the finished replacement."""
     from finbreak.services import vault_migration
 
+    key = _stalled_upgrade(paths, "S5" if before == "S4" else before)
+    migrating = vault_migration.migrating_copy_path(paths[0])
+    if before == "S4":  # nothing to swap in, so the ladder converts again
+        migrating.unlink()
+    kept = vault_migration.rollback_copy_paths(*paths)
+    asked = _count_offers(monkeypatch)
     dialog = _dialog(qtbot, service)
-    create_vault(service)
-    write_sidecar_v2(
-        service._sidecar_path, replace(service.read_sidecar(), migration_pending=True)
-    )
-    service.lock()
+    injected = fault if fault.startswith("Tree") else _machine_fault(fault)
+    real_vault = vault_migration.Vault
+    faulty = faulty_vault(sql, injected)
 
-    def exhausted(*_args: Any) -> None:
-        raise _out_of_memory("OperationalError")
+    monkeypatch.setattr(vault_migration, "Vault", faulty)
+    spent = bytearray(key)
+    dialog._on_derived(spent)
 
-    monkeypatch.setattr(vault_migration, "resume", exhausted)
-    params = service.load_params()
-    dialog._on_derived(derive_key(bytearray(MASTER_PASSWORD), params.salt, params))
-
-    assert "short of memory" in dialog._error.text(), dialog._error.text()
+    assert asked == [], "an older copy was offered over an intact vault"
+    assert named in dialog._error.text(), dialog._error.text()
     assert UnlockThrottle().load().fail_count == 0
+    assert spent == bytearray(32), "security-model INV-3"
+    assert all(path.exists() for path in kept), "the way back must stay"
+    if before == "S5":
+        assert migrating.exists(), "a finished replacement was lost"
+
+    monkeypatch.setattr(vault_migration, "Vault", real_vault)
+    unlocked: list[int] = []
+    dialog.unlocked.connect(lambda: unlocked.append(1))
+    dialog._on_derived(bytearray(key))
+    assert unlocked == [1], "with the fault gone the upgrade finishes"
+
+
+@pytest.mark.parametrize("copy_is_there", [True, False])
+def test_FIBR0581_damage_met_by_a_resumed_upgrade_is_answered(
+    qtbot: Any,
+    paths: tuple[Path, Path],
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+    copy_is_there: bool,
+) -> None:
+    """Cut short before the swap, with a damaged page in the live vault. The error
+    escaped the slot with nothing shown, and the good pre-upgrade copy beside it
+    was never offered."""
+    from finbreak.services import vault_migration
+
+    key = _stalled_upgrade(paths, "S5")
+    vault_migration.migrating_copy_path(paths[0]).unlink()
+    if not copy_is_there:
+        for path in vault_migration.rollback_copy_paths(*paths):
+            path.unlink()
+    pages = paths[0].stat().st_size // 4096
+    with paths[0].open("r+b") as handle:  # a page of rows, past the schema
+        handle.seek((pages // 2) * 4096 + 100)
+        byte = handle.read(1)
+        handle.seek(-1, 1)
+        handle.write(bytes([byte[0] ^ 0xFF]))
+    assert vault_migration._opens(paths[0], key, None), "precondition: it opens"
+    asked = _count_offers(monkeypatch)
+    dialog = _dialog(qtbot, service)
+
+    dialog._on_derived(key)
+
+    assert len(asked) == (1 if copy_is_there else 0)
+    assert "damaged" in dialog._error.text(), dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 0
+    assert key == bytearray(32), "security-model INV-3"
 
 
 # --------------------------------------------------------------------------- #

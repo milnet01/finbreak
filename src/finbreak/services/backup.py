@@ -76,6 +76,7 @@ from finbreak.vault import (
     SQLCIPHER_COMPAT_ACCEPTED,
     VERIFY_STAGING_PREFIX,
     Vault,
+    disk_errno,
     is_out_of_memory,
     old_copy_sets,
     old_copy_time,
@@ -124,16 +125,6 @@ OnKey = Callable[[str, bytearray], None]
 _MANIFEST_ENTRY = "manifest.json"
 _PARAMS_ENTRY = "params.json"
 _DB_ENTRY = "vault.db"
-
-
-# SQLite's primary result codes. The low byte, because the extended I/O codes carry
-# the primary one there (SQLITE_IOERR_WRITE is 10 | 3 << 8).
-_FULL_CODE = 13  # SQLITE_FULL
-_DISK_CODES = (8, 10, 14)  # SQLITE_READONLY, SQLITE_IOERR, SQLITE_CANTOPEN
-
-
-def _primary_code(exc: DatabaseError) -> int:
-    return getattr(exc, "sqlite_errorcode", 0) & 0xFF
 
 
 def _is_memory_error(exc: BaseException) -> bool:
@@ -442,12 +433,14 @@ class BackupService:
             # A disk fault keeps its own subtype, so the window names the disk
             # rather than the password (FIBR-0436, FIBR-0575). `_read_fbk` words
             # its own, so an OSError here is the data folder's.
-            code = _primary_code(exc) if isinstance(exc, DatabaseError) else 0
-            if code == _FULL_CODE or (
-                isinstance(exc, OSError) and exc.errno == errno.ENOSPC
-            ):
+            if is_out_of_memory(exc):  # as export names it (FIBR-0584)
+                raise BackupMemoryError(str(exc)) from exc
+            number = disk_errno(exc) if isinstance(exc, DatabaseError) else None
+            if isinstance(exc, OSError):
+                number = exc.errno
+            if number == errno.ENOSPC:
                 raise BackupStorageError(str(exc)) from exc
-            if code in _DISK_CODES or isinstance(exc, OSError):
+            if number is not None or isinstance(exc, OSError):
                 raise BackupWriteError(str(exc)) from exc
             raise BackupError(str(exc)) from exc
         finally:
@@ -512,7 +505,9 @@ class BackupService:
                 reason=None,
             )
         except DatabaseError as exc:
-            if _primary_code(exc) in (_FULL_CODE, *_DISK_CODES):
+            if is_out_of_memory(exc):
+                return VerifyResult(False, None, None, "no_memory")
+            if disk_errno(exc) is not None:
                 # The disk, not the backup: a full or failing disk while the temp
                 # copy is opened and migrated (FIBR-0404) — the D7 io_error case.
                 return VerifyResult(False, None, None, "io_error")
@@ -522,9 +517,10 @@ class BackupService:
             return VerifyResult(False, None, None, "wrong_password")
         except KdfPolicyError:
             return VerifyResult(False, None, None, "bad_kdf_params")
-        except HashingError:
-            # Too little memory for the backup's own (accepted) KDF cost, which
-            # says nothing about the file or the password (FIBR-0565).
+        except (HashingError, MemoryError, BackupMemoryError):
+            # Too little memory, for the backup's own (accepted) KDF cost or
+            # anywhere else on the way, which says nothing about the file or the
+            # password (FIBR-0565, FIBR-0584).
             return VerifyResult(False, None, None, "no_memory")
         except SchemaVersionError:
             return VerifyResult(False, None, None, "too_new")
@@ -534,15 +530,6 @@ class BackupService:
             # A temp-write failure (disk-full / read-only temp); the helper raises
             # it raw, so verify must catch it here (D7).
             return VerifyResult(False, None, None, "io_error")
-        except MemoryError:
-            # `_read_fbk` normalises its own to BackupError, so this is the rest
-            # of the sequence the two callers share -- the temp writes, the open
-            # and the migration. `restore_backup` catches it there and this did
-            # not, so the same bomb on the same small machine was a refused
-            # restore and an unhandled exception out of a Qt slot on verify
-            # (FIBR-0212, FIBR-0310 P12). "invalid" is deliberately the same
-            # answer restore's BackupError maps to here.
-            return VerifyResult(False, None, None, "invalid")
 
     def _open_backup_vault(
         self, src: Path, backup_password: str, work_dir: Path, *, on_key: OnKey
@@ -914,17 +901,17 @@ class BackupService:
             # (FIBR-0310 P2).
             RecursionError,
             zlib.error,  # a corrupt DEFLATE stream in any entry (zf.open read)
-            # A hostile entry that inflates further than this machine has RAM for.
-            # The INV-12 caps + ratio bound it, but the bound is still 512 MiB and a
-            # small machine can lose that allocation — a refused backup, not an
-            # unhandled exception out of a Qt slot (FIBR-0212).
-            MemoryError,
             # An entry flagged encrypted, or packed with a compression method
             # zipfile lacks (NotImplementedError is a subclass): `zf.open`
             # raises these, not BadZipFile (audit 2026-09-27 row 22).
             RuntimeError,
         ) as exc:
             raise BackupError(f"unreadable backup: {exc}") from exc
+        except MemoryError as exc:
+            # The INV-12 caps + ratio bound what an entry inflates to, but the
+            # bound is still 512 MiB and a small machine can lose that allocation
+            # over an honest backup (FIBR-0212, FIBR-0584).
+            raise BackupMemoryError("no memory to read the backup") from exc
         if not isinstance(manifest, dict):
             raise BackupError("backup manifest is not a JSON object")
         return manifest, params_bytes, db_bytes

@@ -22,9 +22,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from argon2.exceptions import HashingError
 from PySide6.QtCore import QCoreApplication, QSettings
 
 from finbreak import paths
+from finbreak.errors import KdfPolicyError
 from finbreak.services.unlock_throttle import ThrottleState, remaining_lockout_seconds
 
 _FAIL_COUNT_KEY = "unlock/fail_count"
@@ -130,3 +132,34 @@ def refused_message(seconds: int) -> str:
     return QCoreApplication.translate(
         "UnlockThrottle", "Too many wrong tries. Try again in {seconds}s."
     ).format(seconds=seconds)
+
+
+# What stops an in-session check before it can answer: a security-settings file
+# it cannot read, or too little memory for Argon2id (FIBR-0582).
+CHECK_FAULTS = (KdfPolicyError, HashingError, MemoryError)
+
+
+def check_fault_message(fault: BaseException) -> str:
+    """What an in-session check says when one of ``CHECK_FAULTS`` stopped it."""
+    # The sidecar reader reports a shortage of memory as a file it cannot read.
+    short_of_memory = isinstance(fault.__cause__, MemoryError)
+    if isinstance(fault, KdfPolicyError) and not short_of_memory:
+        return QCoreApplication.translate(
+            "UnlockThrottle",
+            "finbreak can't read this vault's security-settings file (it's "
+            "missing, damaged or on a failing disk), so it could not check your "
+            "password. Your vault is still open: export a backup now, before you "
+            "close finbreak.",
+        )
+    return derivation_failed_message()
+
+
+def derivation_failed_message() -> str:
+    """Argon2id itself failed, which says nothing about what was typed. The one
+    copy: the unlock screen renders the same words."""
+    return QCoreApplication.translate(
+        "UnlockDialog",
+        "finbreak could not check what you entered, because the "
+        "security check itself failed — the computer may be short of "
+        "memory. Close other programs and try again.",
+    )

@@ -4163,7 +4163,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 📋 [FIBR-0581] **Unlock: a full or failing disk is reported as a damaged vault or a wrong password.**
+- 🚧 [FIBR-0581] **Unlock: a full or failing disk is reported as a damaged vault or a wrong password.**
   Review type: Codebase
   - src/finbreak/vault.py Vault.open — a disk error from SQLite while the
     schema is upgraded reads as "the vault file is damaged" on a v2 vault.
@@ -4182,7 +4182,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: FIBR-0505 work, 2026-12-23.
 
-- 📋 [FIBR-0582] **In-session password checks show nothing when Argon2id runs out of memory.**
+- 🚧 [FIBR-0582] **In-session password checks show nothing when Argon2id runs out of memory.**
   Review type: Codebase
   - src/finbreak/ui/recovery_key.py _confirm_master_password — argon2's
     HashingError escapes the slot, so nothing is shown. Confirmed by a probe.
@@ -4200,7 +4200,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: FIBR-0505 work, 2026-12-23.
 
-- 📋 [FIBR-0583] **A memory shortage while a cut-off upgrade resumes can offer to restore an older vault copy.**
+- 🚧 [FIBR-0583] **A memory shortage while a cut-off upgrade resumes can offer to restore an older vault copy.**
   Review type: Codebase
   - src/finbreak/services/vault_migration.py _reads_end_to_end,
     _row_counts_or_none and verify_rollback_copy — each takes MemoryError as
@@ -4218,7 +4218,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-23 (FIBR-0571/0551/0505 review).
 
-- 📋 [FIBR-0584] **A memory shortage while verifying or restoring a backup blames the file or the password.**
+- 🚧 [FIBR-0584] **A memory shortage while verifying or restoring a backup blames the file or the password.**
   Review type: Codebase
   - src/finbreak/services/backup.py verify_backup — SQLite's memory error
     gives "invalid", so the user is told the file is not a finbreak backup. A
@@ -4233,7 +4233,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-23 (FIBR-0571/0551/0505 review).
 
-- 📋 [FIBR-0585] **Home: a refused write of the chosen period leaves the figures on the old one.**
+- 🚧 [FIBR-0585] **Home: a refused write of the chosen period leaves the figures on the old one.**
   Review type: Codebase
   - src/finbreak/ui/home.py — set_report_prefs is guarded for a locked vault
     only. A full disk raises DatabaseError out of the slot before refresh()

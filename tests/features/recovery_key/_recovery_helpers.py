@@ -117,6 +117,43 @@ def create_v1_vault(
     return vault, params, key
 
 
+def faulty_vault(sql: str, fault: Exception | str, page_check: str = "") -> type:
+    """A ``Vault`` class for the upgrade ladder, whose connection answers a
+    statement holding ``sql`` with ``fault``: raised, or as the row
+    ``integrity_check`` returns. ``page_check`` is a row for
+    ``cipher_integrity_check``, whose real answer is used when it is empty."""
+
+    class Answer:
+        def fetchone(self) -> tuple[Any]:
+            return (fault,)
+
+        def fetchall(self) -> list[tuple[str]]:
+            return [(page_check,)]
+
+    class Connection:
+        def __init__(self, real: Any) -> None:
+            self._real = real
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._real, name)
+
+        def execute(self, statement: str, *args: Any) -> Any:
+            if page_check and "cipher_integrity_check" in statement:
+                return Answer()
+            if sql in statement:
+                if isinstance(fault, Exception):
+                    raise fault
+                return Answer()
+            return self._real.execute(statement, *args)
+
+    class Faulty(Vault):
+        @property
+        def connection(self) -> Any:
+            return Connection(super().connection)
+
+    return Faulty
+
+
 # --------------------------------------------------------------------------- #
 # Sidecar reading
 # --------------------------------------------------------------------------- #

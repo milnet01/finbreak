@@ -152,8 +152,9 @@ class BackupVerifyDialog(QDialog):
                 "free. Close some other programs, then try again."
             ),
             "io_error": self.tr(
-                "Couldn't write a temporary file to check the backup. Free up some "
-                "disk space and try again."
+                "Couldn't write a temporary file to check the backup. The disk may "
+                "be full, read-only or failing. Free up some disk space and try "
+                "again."
             ),
         }
         return messages.get(reason or "", self.tr("The backup could not be verified."))

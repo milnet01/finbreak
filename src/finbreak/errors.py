@@ -206,8 +206,8 @@ class BackupWriteError(BackupError):
 
 
 class BackupMemoryError(BackupError):
-    """A restore could not allocate the memory its key derivation needs, or an
-    export ran out of it (FIBR-0566). Its own type so the window can name the
+    """A restore, a check of a backup or an export ran out of memory (FIBR-0565,
+    FIBR-0566, FIBR-0584). Its own type so the window can name the
     memory rather than a file and password that may both be right (FIBR-0565).
     Nothing on disk changed."""
 

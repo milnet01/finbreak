@@ -378,8 +378,8 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>Comprobar esta copia de seguridad necesita más memoria de la que este equipo tiene libre. Cierra otros programas y vuelve a intentarlo.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
-        <translation>No se pudo escribir un archivo temporal para comprobar la copia de seguridad. Libera espacio en disco y vuelve a intentarlo.</translation>
+        <source>Couldn&apos;t write a temporary file to check the backup. The disk may be full, read-only or failing. Free up some disk space and try again.</source>
+        <translation>No se pudo escribir un archivo temporal para comprobar la copia de seguridad. Puede que el disco esté lleno, sea de solo lectura o esté fallando. Libera espacio en disco y vuelve a intentarlo.</translation>
     </message>
     <message>
         <source>The backup could not be verified.</source>
@@ -1033,6 +1033,14 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>Alertas</translation>
     </message>
     <message>
+        <source>Period not saved</source>
+        <translation>Periodo no guardado</translation>
+    </message>
+    <message>
+        <source>finbreak could not save the period you chose, so it will not be remembered. The disk may be full, or the computer short of memory. Free some space, close other programs, then choose the period again.</source>
+        <translation>finbreak no pudo guardar el periodo que elegiste, así que no se recordará. Puede que el disco esté lleno o que al equipo le falte memoria. Libera espacio, cierra otros programas y vuelve a elegir el periodo.</translation>
+    </message>
+    <message>
         <source>Income</source>
         <translation>Ingresos</translation>
     </message>
@@ -1511,10 +1519,6 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>Actualización de la bóveda</translation>
     </message>
     <message>
-        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. If your disk is nearly full, free some space first.</source>
-        <translation>finbreak no pudo terminar de actualizar la forma en que se protege tu bóveda, así que no se ha cambiado nada y tu bóveda se ha abierto como antes. Volverá a intentarlo la próxima vez que la desbloquees. Si tu disco está casi lleno, libera espacio primero.</translation>
-    </message>
-    <message>
         <source>Vault locked</source>
         <translation>Bóveda bloqueada</translation>
     </message>
@@ -1646,6 +1650,10 @@ Cualquier archivo de bóveda más reciente que encontró sigue en esta carpeta:
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>No se pudo restaurar esa copia de seguridad. Comprueba el archivo y la contraseña de la copia de seguridad y vuelve a intentarlo.</translation>
+    </message>
+    <message>
+        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. This can happen when the disk is nearly full or the computer is short of memory: free some space and close other programs first.</source>
+        <translation>finbreak no pudo terminar de actualizar la forma en que se protege tu bóveda, así que no se ha cambiado nada y tu bóveda se ha abierto como antes. Volverá a intentarlo la próxima vez que la desbloquees. Esto puede ocurrir cuando el disco está casi lleno o el equipo tiene poca memoria: libera espacio y cierra otros programas primero.</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
@@ -2194,6 +2202,10 @@ Si lo rechazas, ese archivo contendrá un código que no abrirá tu bóveda. Si 
         <translation>Introduce tu contraseña maestra para cambiar tu código de recuperación.</translation>
     </message>
     <message>
+        <source>Could not check your password</source>
+        <translation>No se pudo comprobar tu contraseña</translation>
+    </message>
+    <message>
         <source>Please wait</source>
         <translation>Espera un momento</translation>
     </message>
@@ -2216,6 +2228,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>Tu código de recuperación dejará de funcionar de inmediato y la copia que guardaste ya no servirá para nada.
 
 A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu bóveda. Si la olvidas, tus datos no se podrán recuperar — restaurar una copia de seguridad o empezar de cero serían las únicas opciones que te quedarían.</translation>
+    </message>
+    <message>
+        <source>Could not remove the recovery code</source>
+        <translation>No se pudo quitar el código de recuperación</translation>
+    </message>
+    <message>
+        <source>finbreak could not remove your recovery code, so it still works. Please try again.</source>
+        <translation>finbreak no pudo quitar tu código de recuperación, así que sigue funcionando. Vuelve a intentarlo.</translation>
     </message>
 </context>
 <context>
@@ -3255,8 +3275,8 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
 No se borra nada si dices que No — puedes hacerlo la próxima vez.</translation>
     </message>
     <message>
-        <source>finbreak could not finish updating this vault, because a file could not be written — the disk may be full or read-only. Free some space and try again.</source>
-        <translation>finbreak no pudo terminar de actualizar esta bóveda porque no se pudo escribir un archivo — puede que el disco esté lleno o sea de solo lectura. Libera espacio y vuelve a intentarlo.</translation>
+        <source>finbreak could not open this vault, because a file could not be read or written — the disk may be full, read-only or failing, or another program may be using the vault. Free some space, close other programs and try again.</source>
+        <translation>finbreak no pudo abrir esta bóveda porque no se pudo leer o escribir un archivo — puede que el disco esté lleno, sea de solo lectura o esté fallando, o que otro programa esté usando la bóveda. Libera espacio, cierra otros programas y vuelve a intentarlo.</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
@@ -3348,6 +3368,10 @@ No se borra nada si dices que No — puedes hacerlo la próxima vez.</translatio
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>
+        <translation>finbreak no puede leer el archivo de configuración de seguridad de esta bóveda (falta, está dañado o el disco está fallando), así que no pudo comprobar tu contraseña. Tu bóveda sigue abierta: exporta una copia de seguridad ahora, antes de cerrar finbreak.</translation>
     </message>
 </context>
 <context>

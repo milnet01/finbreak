@@ -378,8 +378,8 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>इस बैकअप को जाँचने के लिए इस कंप्यूटर में ख़ाली मेमोरी से ज़्यादा मेमोरी चाहिए। कुछ दूसरे प्रोग्राम बंद करें, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
-        <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
-        <translation>बैकअप जाँचने के लिए एक अस्थायी फ़ाइल नहीं लिखी जा सकी। डिस्क में कुछ जगह ख़ाली करें और दोबारा कोशिश करें।</translation>
+        <source>Couldn&apos;t write a temporary file to check the backup. The disk may be full, read-only or failing. Free up some disk space and try again.</source>
+        <translation>बैकअप जाँचने के लिए एक अस्थायी फ़ाइल नहीं लिखी जा सकी। हो सकता है डिस्क भरी हो, केवल-पढ़ने योग्य (read-only) हो या ख़राब हो रही हो। डिस्क में कुछ जगह ख़ाली करें और दोबारा कोशिश करें।</translation>
     </message>
     <message>
         <source>The backup could not be verified.</source>
@@ -1033,6 +1033,14 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>अलर्ट</translation>
     </message>
     <message>
+        <source>Period not saved</source>
+        <translation>अवधि सहेजी नहीं गई</translation>
+    </message>
+    <message>
+        <source>finbreak could not save the period you chose, so it will not be remembered. The disk may be full, or the computer short of memory. Free some space, close other programs, then choose the period again.</source>
+        <translation>finbreak आपकी चुनी हुई अवधि सहेज नहीं सका, इसलिए वह याद नहीं रखी जाएगी। हो सकता है डिस्क भरी हो या कंप्यूटर में मेमोरी कम हो। कुछ जगह ख़ाली करें, दूसरे प्रोग्राम बंद करें, फिर अवधि दोबारा चुनें।</translation>
+    </message>
+    <message>
         <source>Income</source>
         <translation>आय</translation>
     </message>
@@ -1511,10 +1519,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>वॉल्ट अपग्रेड</translation>
     </message>
     <message>
-        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. If your disk is nearly full, free some space first.</source>
-        <translation>finbreak आपके वॉल्ट की सुरक्षा का तरीका अपग्रेड करने का काम पूरा नहीं कर सका, इसलिए कुछ भी नहीं बदला गया और आपका वॉल्ट पहले की तरह खुला। अगली बार अनलॉक करने पर यह फिर से कोशिश करेगा। अगर आपकी डिस्क लगभग भरी है, तो पहले कुछ जगह ख़ाली करें।</translation>
-    </message>
-    <message>
         <source>Vault locked</source>
         <translation>वॉल्ट लॉक हो गया</translation>
     </message>
@@ -1646,6 +1650,10 @@ Any newer vault file it found is still in this folder:
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>वह बैकअप रीस्टोर नहीं हो सका। फ़ाइल और बैकअप पासवर्ड जाँचें, फिर दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
+        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. This can happen when the disk is nearly full or the computer is short of memory: free some space and close other programs first.</source>
+        <translation>finbreak आपके वॉल्ट की सुरक्षा का तरीका अपग्रेड करने का काम पूरा नहीं कर सका, इसलिए कुछ भी नहीं बदला गया और आपका वॉल्ट पहले की तरह खुला। अगली बार अनलॉक करने पर यह फिर से कोशिश करेगा। डिस्क लगभग भरी होने या कंप्यूटर में मेमोरी कम होने पर ऐसा हो सकता है: पहले कुछ जगह ख़ाली करें और दूसरे प्रोग्राम बंद करें।</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
@@ -2194,6 +2202,10 @@ If you decline it, that file holds a code that will not open your vault. If the 
         <translation>अपना रिकवरी कोड बदलने के लिए अपना मास्टर पासवर्ड डालें।</translation>
     </message>
     <message>
+        <source>Could not check your password</source>
+        <translation>आपका पासवर्ड नहीं जाँचा जा सका</translation>
+    </message>
+    <message>
         <source>Please wait</source>
         <translation>कृपया प्रतीक्षा करें</translation>
     </message>
@@ -2216,6 +2228,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>आपका रिकवरी कोड तुरंत काम करना बंद कर देगा, और आपकी सहेजी हुई कॉपी बेकार हो जाएगी।
 
 इसके बाद, केवल आपका मास्टर पासवर्ड ही आपका वॉल्ट खोल सकेगा। अगर आप उसे भूल गए, तो आपका डेटा वापस नहीं पाया जा सकता — तब केवल बैकअप रीस्टोर करना या नए सिरे से शुरू करना ही विकल्प बचेंगे।</translation>
+    </message>
+    <message>
+        <source>Could not remove the recovery code</source>
+        <translation>रिकवरी कोड हटाया नहीं जा सका</translation>
+    </message>
+    <message>
+        <source>finbreak could not remove your recovery code, so it still works. Please try again.</source>
+        <translation>finbreak आपका रिकवरी कोड हटा नहीं सका, इसलिए वह अभी भी काम करता है। कृपया दोबारा कोशिश करें।</translation>
     </message>
 </context>
 <context>
@@ -3255,8 +3275,8 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
 अगर आप “नहीं” कहते हैं, तो कुछ भी नहीं हटाया जाता — आप यह अगली बार भी कर सकते हैं।</translation>
     </message>
     <message>
-        <source>finbreak could not finish updating this vault, because a file could not be written — the disk may be full or read-only. Free some space and try again.</source>
-        <translation>finbreak यह वॉल्ट अपडेट करने का काम पूरा नहीं कर सका, क्योंकि एक फ़ाइल लिखी नहीं जा सकी — हो सकता है डिस्क भरी हो या केवल-पढ़ने योग्य (read-only) हो। कुछ जगह ख़ाली करें और दोबारा कोशिश करें।</translation>
+        <source>finbreak could not open this vault, because a file could not be read or written — the disk may be full, read-only or failing, or another program may be using the vault. Free some space, close other programs and try again.</source>
+        <translation>finbreak यह वॉल्ट नहीं खोल सका, क्योंकि एक फ़ाइल पढ़ी या लिखी नहीं जा सकी — हो सकता है डिस्क भरी हो, केवल-पढ़ने योग्य (read-only) हो या ख़राब हो रही हो, या कोई दूसरा प्रोग्राम वॉल्ट का इस्तेमाल कर रहा हो। कुछ जगह ख़ाली करें, दूसरे प्रोग्राम बंद करें और दोबारा कोशिश करें।</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
@@ -3348,6 +3368,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>
+        <translation>finbreak इस वॉल्ट की सुरक्षा-सेटिंग्स वाली फ़ाइल नहीं पढ़ सकता (वह गायब है, ख़राब है या डिस्क ख़राब हो रही है), इसलिए वह आपका पासवर्ड नहीं जाँच सका। आपका वॉल्ट अभी भी खुला है: finbreak बंद करने से पहले अभी एक बैकअप एक्सपोर्ट करें।</translation>
     </message>
 </context>
 <context>

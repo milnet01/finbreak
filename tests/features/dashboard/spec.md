@@ -18,7 +18,10 @@ Contract for the dashboard half of P10 (INV-7 / D6 / D9):
   shown.)
 - **Selector persistence.** Changing the period selector persists the new
   `ReportPrefs` (via `AuthService.set_report_prefs`) and re-renders; the account
-  selector re-renders only (not persisted).
+  selector re-renders only (not persisted). A choice that cannot be saved still
+  re-renders, and one warning says it will not be remembered (FIBR-0585;
+  `test_FIBR0585_a_refused_period_write_still_shows_the_chosen_period` in the
+  month_summary suite).
 - **Readable floor, then scroll (FIBR-0186).** `dashboard_content` carries a
   *minimum* size (not per-widget fixed sizes, which would clip under larger system
   fonts or display scaling); a window smaller than it scrolls rather than squashing

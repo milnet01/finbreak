@@ -8,6 +8,7 @@ sidecar is written atomically and both files are owner-only (INV-7).
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 from collections.abc import Iterable, Iterator
@@ -78,17 +79,51 @@ def is_out_of_memory(exc: BaseException) -> bool:
     )
 
 
+# SQLite's primary result codes for a disk, or another program's lock, that
+# refused, with the errno each is raised as and the text SQLite gives it.
+_DISK_FAULTS = {
+    5: (errno.EBUSY, "database is locked"),
+    6: (errno.EBUSY, "database table is locked"),
+    8: (errno.EROFS, "attempt to write a readonly database"),
+    10: (errno.EIO, "disk I/O error"),
+    13: (errno.ENOSPC, "database or disk is full"),
+    14: (errno.EIO, "unable to open database file"),
+}
+
+
+def disk_errno_of_code(code: int) -> int | None:
+    """The errno for a SQLite result code in ``_DISK_FAULTS``, else None.
+    The low byte: an extended code carries the primary one there."""
+    fault = _DISK_FAULTS.get(code & 0xFF)
+    return None if fault is None else fault[0]
+
+
+def disk_errno(exc: dbapi2.DatabaseError) -> int | None:
+    """The errno for an error in ``_DISK_FAULTS``, else None. As with memory, SQL
+    run inside another statement reports it under the generic code (measured
+    2026-12-23 on ``sqlcipher_export``), so there only the text tells."""
+    code = getattr(exc, "sqlite_errorcode", 0)
+    if code == 1:  # SQLITE_ERROR
+        texts = {text: number for number, text in _DISK_FAULTS.values()}
+        return texts.get(str(exc))
+    return disk_errno_of_code(code)
+
+
 @contextmanager
-def memory_shortage_named() -> Iterator[None]:
-    """Raise SQLite's out-of-memory as ``MemoryError``, whichever way it came.
+def machine_faults_named() -> Iterator[None]:
+    """Raise SQLite's out-of-memory as ``MemoryError``, and a disk or a lock that
+    refused as ``OSError``, whichever way each came.
 
     Every caller reads a ``DatabaseError`` as an answer about the key or the
-    file, and running out of memory is neither (FIBR-0571)."""
+    file, and neither of these is one (FIBR-0571, FIBR-0581)."""
     try:
         yield
     except dbapi2.DatabaseError as exc:
         if is_out_of_memory(exc):
             raise MemoryError(str(exc)) from exc
+        number = disk_errno(exc)
+        if number is not None:
+            raise OSError(number, str(exc)) from exc
         raise
 
 
@@ -330,7 +365,7 @@ class Vault:
             conn.close()
             raise
 
-    @memory_shortage_named()
+    @machine_faults_named()
     def open(
         self,
         key: bytearray,
@@ -341,7 +376,8 @@ class Vault:
     ) -> None:
         """Open the vault with the raw key; a wrong key / tamper raises here.
 
-        Too little memory raises ``MemoryError``, never a ``DatabaseError``.
+        Too little memory raises ``MemoryError`` and a disk that refuses raises
+        ``OSError``, never a ``DatabaseError``.
 
         ``in_memory_temp`` sets ``temp_store=MEMORY`` on the connection *before*
         ``run_migrations`` runs, so a restore's migration rebuilds spill no

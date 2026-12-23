@@ -46,7 +46,10 @@ from finbreak.errors import (
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import decode, normalise, verify_check_symbol
 from finbreak.ui._password_hint import read_hint
-from finbreak.ui._unlock_throttle import UnlockThrottle
+from finbreak.ui._unlock_throttle import (
+    UnlockThrottle,
+    derivation_failed_message,
+)
 from finbreak.ui._worker import DeriveWorker, settle
 from finbreak.ui.icons import icon
 from finbreak.ui.recovery_key import RecoveryCodeField
@@ -136,15 +139,18 @@ def _rollback_offer(taken_at: str | None) -> str:
     ).format(date=format_timestamp(taken_at, "system", "system", "system"))
 
 
-def _migration_write_failed() -> str:
-    """§ 13.3's ladder WRITES, so a full or read-only disk reaches the unlock
-    slot as an OSError. FIBR-0019 § 6's crash table asks for that state to be
-    reported so the user can free space and retry, which is why this says what
-    failed rather than pointing at a restore (FIBR-0337 M7)."""
+def _disk_refused() -> str:
+    """A full, read-only or failing disk, or another program's lock, reaches the
+    unlock slot as an OSError, from § 13.3's ladder or from opening the vault,
+    which can write too.
+    FIBR-0019 § 6's crash table asks for that state to be reported so the user
+    can free space and retry, which is why this says what failed rather than
+    pointing at a restore (FIBR-0337 M7, FIBR-0581)."""
     return QCoreApplication.translate(
         "UnlockDialog",
-        "finbreak could not finish updating this vault, because a file could "
-        "not be written — the disk may be full or read-only. Free some space "
+        "finbreak could not open this vault, because a file could not be read "
+        "or written — the disk may be full, read-only or failing, or another "
+        "program may be using the vault. Free some space, close other programs "
         "and try again.",
     )
 
@@ -514,8 +520,8 @@ class UnlockDialog(QDialog):
             self.unlock_failed.emit()
             return
         except OSError:
-            log.exception("the recovery unlock could not write")
-            self._error.setText(_migration_write_failed())
+            log.exception("the disk refused during the recovery unlock")
+            self._error.setText(_disk_refused())
             self.unlock_failed.emit()
             return
         except MemoryError:
@@ -573,12 +579,13 @@ class UnlockDialog(QDialog):
             return
         except OSError:
             # § 13.3's ladder writes — the rollback copy, the replacement
-            # database, the sidecar — so a full or read-only disk arrives here.
+            # database, the sidecar — and so can opening the vault, so a full,
+            # read-only or failing disk arrives here.
             # Not a failed attempt, so the throttle is left alone, for the
             # reason the VaultStateError arm above does not call
             # `_show_failure` (FIBR-0337 M7).
-            log.exception("the resumed migration could not write")
-            self._error.setText(_migration_write_failed())
+            log.exception("the disk refused during the unlock")
+            self._error.setText(_disk_refused())
             self.unlock_failed.emit()
             return
         except MemoryError:
@@ -629,7 +636,7 @@ class UnlockDialog(QDialog):
             # (restore_rollback_copy's order is what guarantees that), so the
             # honest report is the refusal, not a claim that it worked.
             log.exception("restoring the pre-upgrade copy failed")
-            self._error.setText(_pairing_broken())
+            self._error.setText(_disk_refused())
             self.unlock_failed.emit()
             return
         self._error.setText(_rollback_restored())
@@ -667,13 +674,7 @@ class UnlockDialog(QDialog):
             "key derivation failed",
             exc_info=exc if isinstance(exc, BaseException) else None,
         )
-        self._error.setText(
-            self.tr(
-                "finbreak could not check what you entered, because the "
-                "security check itself failed — the computer may be short of "
-                "memory. Close other programs and try again."
-            )
-        )
+        self._error.setText(derivation_failed_message())
         self.unlock_failed.emit()
 
     def _out_of_memory(self) -> None:

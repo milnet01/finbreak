@@ -382,8 +382,8 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>يتطلب فحص هذه النسخة الاحتياطية ذاكرة أكبر من الذاكرة المتاحة على هذا الكمبيوتر. أغلق بعض البرامج الأخرى، ثم حاول مجددًا.</translation>
     </message>
     <message>
-        <source>Couldn&apos;t write a temporary file to check the backup. Free up some disk space and try again.</source>
-        <translation>تعذّرت كتابة ملف مؤقت للتحقق من النسخة الاحتياطية. حرّر بعض المساحة على القرص وحاول مجددًا.</translation>
+        <source>Couldn&apos;t write a temporary file to check the backup. The disk may be full, read-only or failing. Free up some disk space and try again.</source>
+        <translation>تعذّرت كتابة ملف مؤقت للتحقق من النسخة الاحتياطية. ربما يكون القرص ممتلئًا أو للقراءة فقط أو به عطل. حرّر بعض المساحة على القرص وحاول مجددًا.</translation>
     </message>
     <message>
         <source>The backup could not be verified.</source>
@@ -1049,6 +1049,14 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>التنبيهات</translation>
     </message>
     <message>
+        <source>Period not saved</source>
+        <translation>لم تُحفظ الفترة</translation>
+    </message>
+    <message>
+        <source>finbreak could not save the period you chose, so it will not be remembered. The disk may be full, or the computer short of memory. Free some space, close other programs, then choose the period again.</source>
+        <translation>تعذّر على finbreak حفظ الفترة التي اخترتها، لذا لن يتم تذكّرها. ربما يكون القرص ممتلئًا أو ذاكرة الكمبيوتر غير كافية. حرّر بعض المساحة وأغلق البرامج الأخرى، ثم اختر الفترة مجددًا.</translation>
+    </message>
+    <message>
         <source>Income</source>
         <translation>الدخل</translation>
     </message>
@@ -1527,10 +1535,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>ترقية الخزنة</translation>
     </message>
     <message>
-        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. If your disk is nearly full, free some space first.</source>
-        <translation>لم يتمكن finbreak من إكمال ترقية طريقة حماية خزنتك، لذا لم يتغيّر شيء وفُتحت خزنتك كما كانت. سيحاول مجددًا في المرة القادمة التي تفتح فيها القفل. إذا كان القرص ممتلئًا تقريبًا، فحرّر بعض المساحة أولًا.</translation>
-    </message>
-    <message>
         <source>Vault locked</source>
         <translation>الخزنة مقفلة</translation>
     </message>
@@ -1666,6 +1670,10 @@ Any newer vault file it found is still in this folder:
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>تعذّرت استعادة تلك النسخة الاحتياطية. تحقق من الملف ومن كلمة مرور النسخة الاحتياطية، ثم حاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>finbreak could not finish upgrading how your vault is protected, so nothing was changed and your vault opened as before. It will try again the next time you unlock. This can happen when the disk is nearly full or the computer is short of memory: free some space and close other programs first.</source>
+        <translation>لم يتمكن finbreak من إكمال ترقية طريقة حماية خزنتك، لذا لم يتغيّر شيء وفُتحت خزنتك كما كانت. سيحاول مجددًا في المرة القادمة التي تفتح فيها القفل. قد يحدث هذا عندما يكون القرص ممتلئًا تقريبًا أو تكون ذاكرة الكمبيوتر غير كافية: حرّر بعض المساحة وأغلق البرامج الأخرى أولًا.</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
@@ -2222,6 +2230,10 @@ If you decline it, that file holds a code that will not open your vault. If the 
         <translation>أدخل كلمة المرور الرئيسية لتغيير رمز الاسترداد.</translation>
     </message>
     <message>
+        <source>Could not check your password</source>
+        <translation>تعذّر التحقق من كلمة المرور</translation>
+    </message>
+    <message>
         <source>Please wait</source>
         <translation>يُرجى الانتظار</translation>
     </message>
@@ -2244,6 +2256,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>سيتوقف رمز الاسترداد عن العمل فورًا، وستصبح النسخة التي حفظتها عديمة الفائدة.
 
 بعد ذلك، تكون كلمة المرور الرئيسية الشيء الوحيد الذي يمكنه فتح خزنتك. إذا نسيتها، فلا يمكن استرداد بياناتك — ولن يبقى أمامك سوى استعادة نسخة احتياطية أو البدء من جديد.</translation>
+    </message>
+    <message>
+        <source>Could not remove the recovery code</source>
+        <translation>تعذّرت إزالة رمز الاسترداد</translation>
+    </message>
+    <message>
+        <source>finbreak could not remove your recovery code, so it still works. Please try again.</source>
+        <translation>تعذّر على finbreak إزالة رمز الاسترداد، لذا لا يزال يعمل. يُرجى المحاولة مجددًا.</translation>
     </message>
 </context>
 <context>
@@ -3315,8 +3335,8 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
 لن يُحذف شيء إذا أجبت بـ«لا» — يمكنك فعل ذلك في المرة القادمة بدلًا من الآن.</translation>
     </message>
     <message>
-        <source>finbreak could not finish updating this vault, because a file could not be written — the disk may be full or read-only. Free some space and try again.</source>
-        <translation>تعذّر على finbreak إكمال تحديث هذه الخزنة، لأنه تعذّرت كتابة ملف — ربما يكون القرص ممتلئًا أو للقراءة فقط. حرّر بعض المساحة وحاول مجددًا.</translation>
+        <source>finbreak could not open this vault, because a file could not be read or written — the disk may be full, read-only or failing, or another program may be using the vault. Free some space, close other programs and try again.</source>
+        <translation>تعذّر على finbreak فتح هذه الخزنة، لأنه تعذّرت قراءة ملف أو كتابته — ربما يكون القرص ممتلئًا أو للقراءة فقط أو به عطل، أو ربما يستخدم برنامج آخر الخزنة. حرّر بعض المساحة وأغلق البرامج الأخرى وحاول مجددًا.</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
@@ -3408,6 +3428,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>
+        <translation>لا يستطيع finbreak قراءة ملف إعدادات الأمان لهذه الخزنة (فهو مفقود أو تالف أو على قرص به عطل)، لذا تعذّر عليه التحقق من كلمة المرور. لا تزال خزنتك مفتوحة: صدّر نسخة احتياطية الآن، قبل أن تغلق finbreak.</translation>
     </message>
 </context>
 <context>

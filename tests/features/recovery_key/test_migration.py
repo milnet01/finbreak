@@ -16,6 +16,8 @@ import os
 import re
 import shutil
 import stat
+import subprocess
+import sys
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,6 +28,7 @@ from _recovery_helpers import (
     MASTER_PASSWORD,
     code_secret,
     create_v1_vault,
+    faulty_vault,
     kek_for,
     open_after_restart,
     opens_with,
@@ -34,6 +37,7 @@ from _recovery_helpers import (
     row_digests,
     unwrap_slot,
 )
+from sqlcipher3 import dbapi2
 from sqlcipher3.dbapi2 import DatabaseError
 
 from finbreak import crypto
@@ -3075,3 +3079,122 @@ def test_FIBR0578_each_rollback_step_is_on_disk_before_the_next(
     )
     vault_migration.restore_rollback_copy(vault_path, sidecar_path)
     assert events == ["drop", "flush", "vault.db", "flush", "vault.kdf.json", "flush"]
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0583 — a shortage of memory is not damage, and damage is not a shortage
+# --------------------------------------------------------------------------- #
+_FULL_READ_SHORT_OF_MEMORY = r"""
+import sys
+from pathlib import Path
+from sqlcipher3 import dbapi2
+from finbreak.services.vault_migration import _reads_end_to_end
+
+path, key = Path(sys.argv[1]), bytearray.fromhex(sys.argv[2])
+keep = dbapi2.connect(":memory:")
+answers = set()
+# SQLite lets the limit go down only, so each round has less than the last.
+for limit in range(800_000, 40_000, -40_000):
+    keep.execute(f"PRAGMA hard_heap_limit = {limit}").fetchall()
+    try:
+        answers.add(str(_reads_end_to_end(path, key, None)))
+    except MemoryError:
+        answers.add("MemoryError")
+print(sorted(answers))
+"""
+
+
+def test_FIBR0583_an_intact_vault_never_reads_as_damaged_for_want_of_memory(
+    tmp_path: Path,
+) -> None:
+    """The real shortage, not an injected one: ``integrity_check`` raises at some
+    limits and at others answers "unable to get the page"."""
+    vault, _params, key = create_v1_vault(tmp_path / "v.db", tmp_path / "v.json")
+    vault.connection.executemany(
+        "INSERT INTO settings(key, value) VALUES (?, ?)",
+        [(f"filler-{n}", "x" * 200) for n in range(1500)],
+    )
+    vault.connection.commit()
+    vault.close()
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _FULL_READ_SHORT_OF_MEMORY,
+            str(tmp_path / "v.db"),
+            key.hex(),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == "['MemoryError', 'True']", (
+        "a False here is the answer that offers an older copy over an intact vault"
+    )
+
+
+def test_FIBR0583_a_damaged_page_that_reads_as_a_shortage_is_damage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SQLCipher can raise a failed page as ``MemoryError``, so that error alone
+    must not hide damage behind "close other programs"."""
+    vault, _params, key = create_v1_vault(tmp_path / "v.db", tmp_path / "v.json")
+    vault.close()
+    pages = (tmp_path / "v.db").stat().st_size // _PAGE_SIZE
+    with (tmp_path / "v.db").open("r+b") as handle:
+        handle.seek((pages - 1) * _PAGE_SIZE + 100)
+        byte = handle.read(1)
+        handle.seek(-1, 1)
+        handle.write(bytes([byte[0] ^ 0xFF]))
+
+    for sql, answer in (
+        ("PRAGMA integrity_check", vault_migration._reads_end_to_end),
+        ("SELECT count(*)", vault_migration._row_counts_or_none),
+    ):
+        monkeypatch.setattr(vault_migration, "Vault", faulty_vault(sql, MemoryError()))
+        assert not answer(tmp_path / "v.db", key, None)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "Tree 3 page 8: unable to get the page. error code=10",
+        DatabaseError("database disk image is malformed"),
+    ],
+    ids=["as text", "as an error"],
+)
+def test_FIBR0583_a_page_the_disk_will_not_give_is_not_damage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: Exception | str
+) -> None:
+    """A bad sector makes the page check list the page too. Read as damage, that
+    deleted a finished replacement and offered an older copy over the vault."""
+    vault, _params, key = create_v1_vault(tmp_path / "v.db", tmp_path / "v.json")
+    vault.close()
+    row = "error reading 4096 bytes from file page 8 at offset 28672"
+    monkeypatch.setattr(
+        vault_migration, "Vault", faulty_vault("PRAGMA integrity_check", fault, row)
+    )
+    with pytest.raises(OSError):
+        vault_migration._reads_end_to_end(tmp_path / "v.db", key, None)
+
+
+def test_FIBR0583_a_vault_another_program_holds_is_not_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A backup tool's lock outlasting the wait counted as a wrong key, which
+    led to the offer of an older copy over an intact vault."""
+    path = tmp_path / "v.db"
+    vault, _params, key = create_v1_vault(path, tmp_path / "v.json")
+    vault.close()
+    holder = dbapi2.connect(str(path), isolation_level=None)
+    holder.execute(f"PRAGMA key = \"x'{key.hex()}'\"")
+    holder.execute("PRAGMA locking_mode = EXCLUSIVE")
+    holder.execute("BEGIN EXCLUSIVE")
+    try:
+        with pytest.raises(OSError, match="locked"):
+            vault_migration._opens(path, key, None)
+    finally:
+        holder.close()
+    assert vault_migration._opens(path, key, None), "precondition: it was intact"

@@ -300,6 +300,56 @@ def test_INV13_a_lock_in_a_GUARDED_slot_leaves_no_stale_sentence(
     assert _strip(home).isHidden() is True
 
 
+def test_FIBR0585_a_refused_period_write_still_shows_the_chosen_period(
+    qtbot, service, monkeypatch
+) -> None:
+    """The error escaped before ``refresh()``, so the selector named the new
+    period over the old one's figures, with nothing said."""
+    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    _seed(service)
+    home = _home(service)
+    qtbot.addWidget(home)
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        "PySide6.QtWidgets.QMessageBox.warning",
+        staticmethod(lambda _p, _t, text, *a, **k: warnings.append(text)),
+    )
+    home._reporting = _RecordingReporting(home._reporting)  # type: ignore[assignment]
+    service.vault.connection.execute("PRAGMA query_only = ON")  # a real refusal
+
+    _select(home, MODE_CURRENT_MONTH)
+
+    shown = home._reporting.calls  # type: ignore[attr-defined]
+    assert shown and shown[-1][0].mode == MODE_CURRENT_MONTH, shown
+    assert len(warnings) == 1 and "not be remembered" in warnings[0], warnings
+    assert service.report_prefs().mode == MODE_PREVIOUS_MONTH
+
+
+def test_FIBR0585_a_read_that_fails_after_the_write_is_still_said(
+    qtbot, service, monkeypatch
+) -> None:
+    """The disk that refused the write can refuse the reads too; that error
+    escaped the slot and took the warning with it."""
+    _seed(service)
+    home = _home(service)
+    qtbot.addWidget(home)
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        "PySide6.QtWidgets.QMessageBox.warning",
+        staticmethod(lambda _p, _t, text, *a, **k: warnings.append(text)),
+    )
+
+    def unreadable() -> None:
+        raise MemoryError
+
+    service.vault.connection.execute("PRAGMA query_only = ON")
+    monkeypatch.setattr(home, "refresh", unreadable)
+
+    home._on_period_changed()  # must not raise
+
+    assert len(warnings) == 1, warnings
+
+
 def test_INV13_a_lock_in_an_UNGUARDED_slot_leaves_no_stale_sentence(
     qtbot, service
 ) -> None:

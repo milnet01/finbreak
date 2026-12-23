@@ -565,13 +565,12 @@ every credential, account and transaction here is synthetic
   "system")` and the loss sentence; undated, the loss sentence and no date.
   Source: FIBR-0019 INV-15 (FIBR-0423).
 
-- **INV-30** — An unlock that runs out of memory opening the database names the
-  memory, on either route and for a v1 vault, in both forms SQLite reports it.
-  It is not charged to the throttle, names no credential and wipes the key.
-  The § 13.3 ladder's own full reads are not covered (FIBR-0583).
-  *Test:* `test_recovery_unlock.py::test_FIBR0571_an_unlock_short_of_memory_names_the_memory`,
-  `test_recovery_unlock.py::test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named`.
-  Source: FIBR-0019 § 6 (FIBR-0571).
+- **INV-30** — An unlock stopped by too little memory, or by a disk that
+  refuses, names that cause, on either route and for a v1 vault, in both forms
+  SQLite reports it. It is not charged to the throttle, names no credential and
+  wipes the key.
+  *Test:* `test_recovery_unlock.py::test_FIBR0581_an_unlock_the_machine_stops_names_the_cause`.
+  Source: FIBR-0019 § 6 (FIBR-0571, FIBR-0581).
 
 - **INV-31** — The recovery-code field is masked until the user asks to see it,
   and again on submit and for any wait; a vault with no code offers no button. A shown code fits
@@ -586,6 +585,27 @@ every credential, account and transaction here is synthetic
   *Test:* `test_recovery_unlock.py::test_FIBR0505_a_disk_error_on_the_recovery_route_is_shown`,
   `test_settings_flows.py::test_FIBR0505_a_refused_check_is_not_titled_wrong_password`.
   Source: FIBR-0505.
+
+- **INV-33** — The § 13.3 ladder never takes a memory or disk fault, or another
+  program's lock, for damage:
+  no older copy is offered over an intact vault, no file is removed, and the
+  upgrade finishes once the fault is gone. Damage that reads as a shortage is
+  still damage. A damaged page met before the swap ends in the rollback offer,
+  or the damaged-vault message where there is no copy.
+  *Test:* `test_recovery_unlock.py::test_FIBR0583_a_resumed_upgrade_the_machine_stops_offers_no_old_copy`,
+  `test_recovery_unlock.py::test_FIBR0581_damage_met_by_a_resumed_upgrade_is_answered`,
+  `test_migration.py::test_FIBR0583_an_intact_vault_never_reads_as_damaged_for_want_of_memory`,
+  `test_migration.py::test_FIBR0583_a_damaged_page_that_reads_as_a_shortage_is_damage`,
+  `test_migration.py::test_FIBR0583_a_page_the_disk_will_not_give_is_not_damage`,
+  `test_migration.py::test_FIBR0583_a_vault_another_program_holds_is_not_damaged`.
+  Source: FIBR-0019 §§ 6 and 13.3 (FIBR-0581, FIBR-0583).
+
+- **INV-34** — A password check inside a session that cannot run, for want of
+  memory or for a damaged security-settings file, says so and charges nothing.
+  Settings comes back, and the hint dialog stays open. A removal of the code
+  that cannot be written says the code still works.
+  *Test:* `test_settings_flows.py`, the `test_FIBR0582_` tests.
+  Source: FIBR-0582.
 
 ## Rationale
 

@@ -32,16 +32,19 @@ from _recovery_helpers import (
     create_vault,
     keep_recovery_key,
 )
+from argon2.exceptions import HashingError
 from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
 
 from conftest import _pump_deferred_delete, freeze_now
-from finbreak.errors import VaultLockedError
+from finbreak.errors import KdfPolicyError, VaultLockedError
+from finbreak.services import auth as auth_module
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import generate_code
 from finbreak.ui import main_window as shell_module
 from finbreak.ui import recovery_key as recovery_module
 from finbreak.ui._unlock_throttle import UnlockThrottle
 from finbreak.ui.main_window import MainWindow
+from finbreak.ui.set_hint import SetHintDialog
 from finbreak.ui.settings import SettingsDialog
 
 pytestmark = pytest.mark.features
@@ -92,6 +95,110 @@ def test_FIBR0505_a_refused_check_is_not_titled_wrong_password(
     recovery_module._confirm_master_password(service, None)
     recovery_module._confirm_master_password(service, None)
     assert titles == ["Wrong password", "Please wait"]
+
+
+@pytest.fixture(
+    params=["no memory", "no memory to read the settings file", "damaged settings file"]
+)
+def stopped_check(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    service: AuthService,
+) -> str:
+    """The in-session password check cannot run; what the screen must name."""
+
+    def stopped(password: bytearray) -> bool:
+        if request.param == "no memory":
+            raise HashingError("Memory allocation error")
+        unread = MemoryError() if "no memory" in request.param else ValueError("torn")
+        raise KdfPolicyError("sidecar unreadable or not JSON") from unread
+
+    monkeypatch.setattr(service, "verify_password", stopped)
+    monkeypatch.setattr(
+        recovery_module.QInputDialog,
+        "getText",
+        staticmethod(lambda *a, **k: (MASTER_PASSWORD.decode(), True)),
+    )
+    return "short of memory" if "no memory" in request.param else "security-settings"
+
+
+def _answers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Say Yes to the remove confirmation, and record every warning's text."""
+    monkeypatch.setattr(
+        recovery_module.QMessageBox,
+        "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes),
+    )
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        recovery_module.QMessageBox,
+        "warning",
+        staticmethod(lambda _p, _t, text, *a, **k: warnings.append(text)),
+    )
+    return warnings
+
+
+def test_FIBR0582_a_check_that_cannot_run_says_why_and_settings_returns(
+    qtbot: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    service: AuthService,
+    stopped_check: str,
+) -> None:
+    """The error escaped the slot, so nothing was shown and Settings, already torn
+    down, never came back. The password was not wrong, so nothing is charged."""
+    warnings = _answers(monkeypatch)
+    window, _settings = _shell_with_settings_open(qtbot, service)
+
+    window._on_remove_recovery_key()
+
+    assert len(warnings) == 1 and stopped_check in warnings[0], warnings
+    assert UnlockThrottle().load().fail_count == 0
+    _assert_settings_back(window, "Remove")
+
+
+def test_FIBR0582_a_hint_whose_check_cannot_run_says_why(
+    qtbot: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    service: AuthService,
+    stopped_check: str,
+) -> None:
+    window, _settings = _shell_with_settings_open(qtbot, service)
+    window._open_set_hint()
+    dialog = window._dialog
+    assert isinstance(dialog, SetHintDialog)
+    shown: list[str] = []
+    monkeypatch.setattr(dialog, "show_error", shown.append)
+    dialog._hint.setText("Spar loyalty year")
+    dialog._password.setText(MASTER_PASSWORD.decode())
+
+    dialog.save_requested.emit()
+
+    assert len(shown) == 1 and stopped_check in shown[0], shown
+    assert UnlockThrottle().load().fail_count == 0
+    assert window._dialog is dialog, "the dialog stays open to try again"
+
+
+def test_FIBR0582_a_remove_that_cannot_be_written_is_said(
+    qtbot: Any, monkeypatch: pytest.MonkeyPatch, service: AuthService
+) -> None:
+    keep_recovery_key(service, generate_code())
+    warnings = _answers(monkeypatch)
+    monkeypatch.setattr(
+        recovery_module, "_confirm_master_password", lambda *a, **k: True
+    )
+
+    def disk_full(*_a: Any) -> None:
+        raise OSError(28, "RAW No space left on device")
+
+    monkeypatch.setattr(auth_module, "write_sidecar_v2", disk_full)
+    window, _settings = _shell_with_settings_open(qtbot, service)
+
+    window._on_remove_recovery_key()
+
+    assert len(warnings) == 1 and "still works" in warnings[0], warnings
+    assert "RAW" not in warnings[0]
+    assert service.has_recovery_key()
+    _assert_settings_back(window, "Remove")
 
 
 def _assert_settings_gone(settings: SettingsDialog, action: str) -> None:

@@ -47,7 +47,12 @@ from finbreak.errors import VaultLockedError
 from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS, AuthService
 from finbreak.services.recovery_code import CODE_SYMBOLS, format_code, generate_code
 from finbreak.ui._clipboard import ClipboardAutoClear
-from finbreak.ui._unlock_throttle import UnlockThrottle, refused_message
+from finbreak.ui._unlock_throttle import (
+    CHECK_FAULTS,
+    UnlockThrottle,
+    check_fault_message,
+    refused_message,
+)
 from finbreak.ui._widgets import PasswordStrengthLabel
 
 # ``QObject.tr`` needs an instance and several helpers here are module-level
@@ -654,6 +659,14 @@ def _confirm_master_password(service: AuthService, parent: QWidget | None) -> bo
         )
         if result.passed:
             return True
+    except CHECK_FAULTS as exc:
+        log.warning("the password check could not run", exc_info=True)
+        fault = check_fault_message(exc)
+        title = QCoreApplication.translate(
+            "RecoveryKey", "Could not check your password"
+        )
+        QMessageBox.warning(parent, title, fault)
+        return False
     except VaultLockedError:
         # `QInputDialog.getText` spins a nested event loop, so the auto-lock
         # timer fires INSIDE it and `verify_password` then reads a locked
@@ -724,5 +737,19 @@ def remove_recovery_key(service: AuthService, parent: QWidget | None = None) -> 
         # The confirmation above blocks, so an idle auto-lock can land between
         # it and this call. Nothing was removed; report that rather than raise
         # out of the slot (FIBR-0307 finding 12).
+        return False
+    except Exception:  # as keep_recovery_code: a failed write must be visible
+        log.warning("removing the recovery code failed", exc_info=True)
+        QMessageBox.warning(
+            parent,
+            QCoreApplication.translate(
+                "RecoveryKey", "Could not remove the recovery code"
+            ),
+            QCoreApplication.translate(
+                "RecoveryKey",
+                "finbreak could not remove your recovery code, so it still works. "
+                "Please try again.",
+            ),
+        )
         return False
     return True
