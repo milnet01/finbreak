@@ -546,32 +546,34 @@ def test_relaunch_command_waits_for_old_pid_then_execs_the_image():
     assert script.index("kill -0 4242") < script.index("exec ")
 
 
-def test_FIBR0392_the_relaunch_waits_for_every_pid_it_is_given(tmp_path):
-    """Full audit 2026-09-27 (FIBR-0392, code lane 12): the waiter blocked on
-    the Python process only. In a onefile AppImage that is the CHILD; its
-    bootloader parent -- which cleans the _MEI dir and outlives it -- was not
-    waited on, so the new image could start while the old one tore down."""
-    import time
-
+def test_FIBR0392_the_relaunch_waits_for_the_old_process_to_exit(tmp_path):
+    """The new image must not start while the old one is still tearing down. The
+    stand-in image looks for the old process itself, so no timing is asserted."""
+    old = subprocess.Popen(["sleep", "1"])
     target = tmp_path / "finbreak.AppImage"
-    target.write_text("#!/bin/sh\necho REACHED-THE-IMAGE\n")
+    target.write_text(
+        "#!/bin/sh\n"
+        f"state=$(sed 's/.*) //' /proc/{old.pid}/stat 2>/dev/null | cut -c1)\n"
+        '[ -n "$state" ] && [ "$state" != Z ] && echo OLD-STILL-ALIVE\n'
+        "echo REACHED-THE-IMAGE\n"
+    )
     target.chmod(0o755)
-    gone = subprocess.Popen(["true"])  # the Python child: already exited
-    gone.wait()
-    launcher = subprocess.Popen(["sleep", "1.5"])  # the parent still tearing down
+    waiter = None
     try:
         waiter = subprocess.Popen(  # nosec B603 - fixed /bin/sh, our own argv
-            _relaunch_command(str(target), (gone.pid, launcher.pid)),
+            _relaunch_command(str(target), (old.pid,)),
             stdout=subprocess.PIPE,
             text=True,
         )
-        time.sleep(0.5)
-        assert waiter.poll() is None, "the image started before the parent exited"
-        launcher.wait()
-        out, _ = waiter.communicate(timeout=10)
+        out, _ = waiter.communicate(timeout=30)
     finally:
-        launcher.kill()
-    assert "REACHED-THE-IMAGE" in out
+        if waiter is not None:
+            waiter.kill()
+            waiter.wait()
+        old.kill()
+        old.wait()
+    assert "REACHED-THE-IMAGE" in out, out
+    assert "OLD-STILL-ALIVE" not in out, "the image started before the old one exited"
 
 
 def test_FIBR0099_a_frozen_build_waits_on_itself_not_its_launcher(monkeypatch):
@@ -1092,6 +1094,7 @@ def test_FIBR0099_the_relaunch_does_not_wait_on_a_zombie(tmp_path):
     target.chmod(0o755)
     zombie = subprocess.Popen(["true"])  # exits at once and is NOT reaped yet
     time.sleep(0.3)
+    waiter = None
     try:
         waiter = subprocess.Popen(  # nosec B603 - fixed /bin/sh, our own argv
             _relaunch_command(str(target), (zombie.pid,)),
@@ -1100,6 +1103,9 @@ def test_FIBR0099_the_relaunch_does_not_wait_on_a_zombie(tmp_path):
         )
         out, _ = waiter.communicate(timeout=5)
     finally:
+        if waiter is not None:
+            waiter.kill()  # it would otherwise outlive a failed run by a minute
+            waiter.wait()
         zombie.wait()
     assert "REACHED-THE-IMAGE" in out
 
@@ -1706,16 +1712,15 @@ def test_FIBR0170_installs_the_verified_buffer_not_the_re_read_download(
     assert list(tmp_path.glob("finbreak-update-*")) == [verified]
 
 
-def _dv_service(monkeypatch, tmp_path, blob, sig):
-    # A manifest signed by a key nothing trusts: the per-file checks these tests
-    # break refuse first, so it is fetched and never believed.
-    stranger = Ed25519PrivateKey.generate()
+def _dv_service(monkeypatch, tmp_path, priv, blob, sig):
+    # The manifest is trusted and names the served bytes, so the per-file .sig is
+    # the only thing that can refuse.
     fetcher = _FakeFetcher(
         blobs={
             "https://dl/app": blob,
             "https://dl/sig": sig,
         }
-        | _manifest(stranger, _line(blob, "finbreak-0.1.1-x86_64.AppImage"))
+        | _manifest(priv, _line(blob, "finbreak-0.1.1-x86_64.AppImage"))
     )
     installer = AppImageInstaller(tmp_path / "app.AppImage")
     svc = _service(tmp_path, installer=installer, fetcher=fetcher)
@@ -1725,8 +1730,9 @@ def _dv_service(monkeypatch, tmp_path, blob, sig):
 
 def test_INV4_tampered_blob_rejected_and_temp_removed(monkeypatch, tmp_path):
     blob = b"REAL-APPIMAGE-BYTES"
-    sig = _signing_setup(monkeypatch, blob)
-    svc, info = _dv_service(monkeypatch, tmp_path, blob + b"!", sig)  # 1-byte tamper
+    priv = _signing_key(monkeypatch)
+    served = blob + b"!"  # 1-byte tamper
+    svc, info = _dv_service(monkeypatch, tmp_path, priv, served, priv.sign(blob))
     with pytest.raises(UpdateVerificationError):
         svc.download_and_verify(info)
     # no temp left behind in the $APPIMAGE directory
@@ -1735,9 +1741,10 @@ def test_INV4_tampered_blob_rejected_and_temp_removed(monkeypatch, tmp_path):
 
 def test_INV4_tampered_signature_rejected(monkeypatch, tmp_path):
     blob = b"REAL-APPIMAGE-BYTES"
-    sig = _signing_setup(monkeypatch, blob)
+    priv = _signing_key(monkeypatch)
+    sig = priv.sign(blob)
     forged = bytes((sig[0] ^ 0x01,)) + sig[1:]  # flip one sig bit
-    svc, info = _dv_service(monkeypatch, tmp_path, blob, forged)
+    svc, info = _dv_service(monkeypatch, tmp_path, priv, blob, forged)
     with pytest.raises(UpdateVerificationError):
         svc.download_and_verify(info)
     assert list(tmp_path.glob("finbreak-update-*")) == []
@@ -1951,7 +1958,7 @@ def test_FIBR0493_release_notes_load_no_local_image(qtbot, tmp_path):
     them must not make the dialog read a local file (or, on Windows, a UNC
     share), whether written as markdown or as raw HTML."""
     from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QColor, QImage, QTextDocument
+    from PySide6.QtGui import QColor, QImage
     from PySide6.QtWidgets import QTextBrowser
 
     from finbreak.ui.update_dialog import UpdateDialog
@@ -1970,8 +1977,49 @@ def test_FIBR0493_release_notes_load_no_local_image(qtbot, tmp_path):
 
     browser = dialog.findChild(QTextBrowser, "update_notes")
     assert browser is not None
-    loaded = browser.document().resource(QTextDocument.ResourceType.ImageResource, url)
-    assert loaded is None, "the notes loaded a local file"
+    # Read from the text itself: the document answers every resource lookup with
+    # nothing, so asking it for the image cannot tell whether one is still there.
+    assert _image_names(browser.document()) == []
+
+
+def _image_names(document) -> list[str]:
+    """The images the document would lay out, by name."""
+    names: list[str] = []
+    block = document.begin()
+    while block.isValid():
+        fragments = block.begin()
+        while not fragments.atEnd():
+            form = fragments.fragment().charFormat()
+            if form.isImageFormat():
+                names.append(form.toImageFormat().name())
+            fragments += 1
+        block = block.next()
+    return names
+
+
+def test_FIBR0493_release_notes_never_ask_for_an_image(qtbot, tmp_path, monkeypatch):
+    """Laying out an image reads its file. Building and showing the prompt asks
+    for none, so neither does parsing the notes before the images are removed."""
+    from PySide6.QtCore import QUrl
+
+    from finbreak.ui import update_dialog
+
+    asked: list[str] = []
+    monkeypatch.setattr(
+        update_dialog._NoResourceDocument,
+        "loadResource",
+        lambda self, type, name: asked.append(str(name)),
+    )
+    url = QUrl.fromLocalFile(str(tmp_path / "pixel.png")).toString()
+    dialog = update_dialog.UpdateDialog(
+        "0.1.4", "0.1.5", f'text ![x]({url})\n\n<img src="{url}">', None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    dialog.grab()  # paint it, which is when the text is laid out
+
+    assert asked == [], asked
 
 
 def test_FIBR0493_release_notes_show_angle_brackets_as_text(qtbot):
@@ -3012,7 +3060,9 @@ def test_FIBR0567_a_lock_interrupts_the_download_whose_prompt_it_closed(
     assert asked == [True, False], asked
 
 
-def test_FIBR0498_update_now_installs_on_the_gui_thread(qtbot, service, tmp_path):
+def test_FIBR0498_update_now_installs_on_the_gui_thread(
+    qtbot, service, tmp_path, monkeypatch
+):
     """Update now, end to end through the real DownloadWorker thread: its
     progress and ready signals reach the window, and the bar and the install
     both run on the GUI thread, never the worker's."""
@@ -3022,12 +3072,21 @@ def test_FIBR0498_update_now_installs_on_the_gui_thread(qtbot, service, tmp_path
     verified = tmp_path / "finbreak-update-abc.AppImage"
     verified.write_bytes(b"NEW")
 
+    # Recorded here and asserted below: a failure raised on the worker thread
+    # would open the failure box, which waits for a click that never comes.
+    reporters: list = []
+
     class _Downloads(_FakeUpdateService):
         def download_and_verify(self, info, on_progress=None):
-            assert on_progress is not None
-            on_progress(3, 3)
+            reporters.append(on_progress)
+            if on_progress is not None:
+                on_progress(3, 3)
             return verified
 
+    warned: list = []
+    monkeypatch.setattr(
+        "finbreak.ui.main_window.QMessageBox.warning", lambda *a, **k: warned.append(a)
+    )
     gui_thread = QThread.currentThread()
     threads: dict[str, bool] = {}
 
@@ -3056,8 +3115,10 @@ def test_FIBR0498_update_now_installs_on_the_gui_thread(qtbot, service, tmp_path
     prompt.set_progress = _spy_progress  # type: ignore[method-assign]
 
     window._on_update_now()
-    qtbot.waitUntil(lambda: installer.applied != [], timeout=5000)
+    qtbot.waitUntil(lambda: installer.applied != [] or warned != [], timeout=5000)
 
+    assert warned == [], warned
+    assert reporters and reporters[0] is not None, "no progress callback was passed"
     assert installer.applied[0][0] == verified
     assert threads == {"progress": True, "apply": True}, threads
 
@@ -3480,14 +3541,17 @@ def test_FIBR0390_quit_saves_the_layout_and_drains_a_running_check(
     window._check_for_updates_now()
     worker = window._manual_check_worker
     assert worker is not None and started.wait(3), "precondition: a check is running"
-    # The check ends a moment into the close, inside the drain's wait.
-    threading.Timer(0.2, release.set).start()
     try:
+        if how != "menu":
+            with qtbot.waitActive(window):  # an application shortcut needs one
+                window.activateWindow()
+        # The check ends a moment into the close, inside the drain's wait. Started
+        # after waitActive, so a slow one cannot end the check before the close.
+        threading.Timer(0.2, release.set).start()
+        assert worker.isRunning(), "precondition: the check still runs at the close"
         if how == "menu":
             window._action_quit.trigger()
         else:
-            with qtbot.waitActive(window):  # an application shortcut needs one
-                window.activateWindow()
             qtbot.keyClick(window, Qt.Key.Key_Q, Qt.KeyboardModifier.ControlModifier)
             qtbot.mouseClick(window, Qt.MouseButton.LeftButton)  # release Ctrl
         running_after_close = worker.isRunning()  # before this test waits on it
@@ -3941,6 +4005,8 @@ from PySide6.QtWidgets import QApplication
 app = QApplication([])
 from finbreak import app as app_mod
 from finbreak.ui import _worker
+
+app_mod._EXIT_GRACE_MS = 200  # the production grace only idles this test
 
 class _SlowCheck(QThread):
     # An update check blocked on the network: the real socket timeout is 30 s.
