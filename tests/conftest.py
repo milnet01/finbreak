@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QLocale, QStandardPaths
-from PySide6.QtWidgets import QDialog, QTableView
+from PySide6.QtWidgets import QDialog, QTableView, QWidget
 from sqlcipher3 import dbapi2
 
 from finbreak import migrations
@@ -284,8 +284,11 @@ def _close_leftover_windows():
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
+_HELD_WIDGETS = pytest.StashKey[list[QWidget]]()
+
+
 @pytest.fixture
-def qtbot(qtbot):
+def qtbot(qtbot, request):
     """pytest-qt's ``qtbot``, holding every added widget until teardown.
 
     It keeps weak references only, and runs the event loop once more after the
@@ -293,7 +296,7 @@ def qtbot(qtbot):
     pop-up's slot dies while that pop-up is being destroyed, and deletes it a
     second time: a crash (FIBR-0426). In the app a parent widget owns the page.
     """
-    held = []
+    held = request.node.stash.setdefault(_HELD_WIDGETS, [])
     add = qtbot.addWidget
 
     def add_and_hold(widget, **kwargs):
@@ -301,8 +304,15 @@ def qtbot(qtbot):
         add(widget, **kwargs)
 
     qtbot.addWidget = add_and_hold
-    yield qtbot
-    held.clear()
+    return qtbot
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item):
+    """Let go before pytest-qt closes what is left, which it cannot do to a page
+    the test itself destroyed."""
+    item.stash.get(_HELD_WIDGETS, []).clear()
+    return (yield)
 
 
 @pytest.fixture(autouse=True)
