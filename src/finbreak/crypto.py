@@ -486,8 +486,8 @@ def fsync_file(path: Path) -> None:
     ``OSError(9, 'Bad file descriptor')`` (measured on windows-latest / CPython
     3.12.10, 2026-08-25).
 
-    ``O_BINARY``: without it Windows opens the file as text, and a writable text
-    open removes a last byte of 0x1A. An encrypted database ends in a random byte,
+    ``O_BINARY``: without it Windows opens the file as text, and a read-and-write
+    text open removes a last byte of 0x1A. An encrypted database ends in a random byte,
     so 1 in 256 lost it and failed its last page (measured 2026-12-23, FIBR-0594).
     """
     fd = os.open(path, os.O_RDWR | getattr(os, "O_BINARY", 0))

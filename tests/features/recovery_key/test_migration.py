@@ -1284,7 +1284,7 @@ def test_the_migration_completes_with_a_real_fsync(
 def test_FIBR0594_flushing_a_file_changes_no_byte_of_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows drops a last byte of 0x1A from a file opened for writing as text,
+    """Windows drops a last byte of 0x1A from a file opened as text to read and write,
     and an encrypted database ends in one 1 time in 256. Linux has no such mode,
     so there a stand-in flag says whether binary was asked for."""
     path = tmp_path / "vault.db"

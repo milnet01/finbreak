@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # FIBR-0310 P1 — `vault_migration._fsync` opens O_RDWR to fsync, and this
+      # FIBR-0310 P1 — `crypto.fsync_file` opens O_RDWR to fsync, and this
       # is where that flag is answerable. POSIX allows fsync on a read-only
       # descriptor, so Linux never asks the question; Windows maps os.fsync to
       # _commit -> FlushFileBuffers, which wants write access.
@@ -72,13 +72,13 @@ jobs:
               fsync_with(os.O_RDONLY)
               print("FSYNC_PROBE O_RDONLY: OK (it was not, on 2026-08-25)")
           except OSError as exc:
-              print(f"FSYNC_PROBE O_RDONLY: FAILED {exc!r} (expected; see _fsync)")
+              print(f"FSYNC_PROBE O_RDONLY: FAILED {exc!r} (expected; see fsync_file)")
           try:
               fsync_with(os.O_RDWR)
               print("FSYNC_PROBE O_RDWR: OK")
           except OSError as exc:
               raise SystemExit(
-                  f"vault_migration._fsync's O_RDWR idiom no longer works here: {exc!r}. "
+                  f"crypto.fsync_file's O_RDWR idiom no longer works here: {exc!r}. "
                   "Every v1 -> v2 migration aborts at S0 and is swallowed by "
                   "_unlock_v1, so no Windows user is offered a recovery key."
               )
