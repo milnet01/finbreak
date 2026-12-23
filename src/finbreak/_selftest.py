@@ -7,12 +7,8 @@ exactly one sentinel line — ``FINBREAK_SELFTEST_OK`` on success, or
 ``FINBREAK_SELFTEST_FAIL: <stack>`` on the first failing stack.
 
 The whole point is to prove — inside a Python-free bundle — that every native
-stack travels with the artifact: Qt, QtCharts (``Qt6Charts``, the dashboard's
-donut + trend, FIBR-0012), the SQLCipher native library, and qpdf
-(behind ``pikepdf``, FIBR-0003), Argon2 (FIBR-0004), ofxparse's transitive tree
-incl. native lxml (FIBR-0008), and pdfplumber's native tree — Pillow, PDFium
-(``pypdfium2``/``pypdfium2_raw``), cryptography (FIBR-0009), and the
-translation catalogs, finbreak's and Qt's (FIBR-0473). See
+stack and data file the app needs travels with the artifact. ``CHECK_NAMES``
+lists them; each check's docstring says what it proves. See
 docs/specs/FIBR-0003.md.
 """
 
@@ -58,11 +54,11 @@ def _check_qtnetwork() -> None:
     success sentinel, because it loaded QtWidgets, QtCharts, QtGui and QtCore
     and never touched QtNetwork. Every automated gate agreed the build was good.
 
-    QtNetwork is not optional despite finbreak doing no networking: ``app.py``
-    and ``single_instance.py`` import ``QLocalServer``/``QLocalSocket`` for the
-    single-instance guard, so a bundle without it cannot launch. Constructing
-    the object (not merely importing) is what forces the shared library to
-    resolve.
+    QtNetwork is needed whether or not the opt-in updater is on (that uses
+    ``urllib``, not Qt): ``app.py`` and ``single_instance.py`` import
+    ``QLocalServer``/``QLocalSocket`` for the single-instance guard, so a bundle
+    without it cannot launch. Constructing the object (not merely importing) is
+    what forces the shared library to resolve.
     """
     from PySide6.QtNetwork import QLocalServer
 
@@ -284,14 +280,13 @@ def _check_tls() -> None:
 
 
 def _check_ofxparse() -> None:
-    """Parse a tiny OFX document, proving ofxparse + its transitive tree
-    (beautifulsoup4, native lxml) travel with the bundle (FIBR-0008).
+    """Parse a tiny OFX document, proving ofxparse and beautifulsoup4 travel
+    with the bundle (FIBR-0008). Native lxml is not exercised.
 
     ``--self-test`` imports only this module — never ``finbreak.app`` — so
     without this leg the bundle smoke-test would freeze ofxparse in but never
-    exercise it. ofxparse parses with the stdlib ``html.parser`` (not lxml), so
-    this also proves beautifulsoup4's package data travels. The document is a
-    minimal single-transaction statement, not real financial data.
+    exercise it. ofxparse parses with the stdlib ``html.parser``. The
+    document is a minimal single-transaction statement, not real financial data.
     """
     import io
 

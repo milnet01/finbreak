@@ -173,6 +173,8 @@ def _claim(name: str, wait_s: float = 0.0) -> Iterator[bool]:
                         if time.monotonic() >= deadline:
                             raise
                         time.sleep(_CLAIM_POLL_S)
+            # Before OSError, its parent class: another process holding the claim
+            # is not a failure to claim, and must not fail open.
             except BlockingIOError:
                 held = False
             except OSError:

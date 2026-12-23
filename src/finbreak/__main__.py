@@ -55,21 +55,12 @@ def main(argv: list[str] | None = None) -> int:
             os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
         ):
             os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        # A `--windowed` (GUI) build has no console: PyInstaller sets
-        # sys.stdout/stderr to None on Windows, so the sentinel can't be read
-        # from stdout. When FINBREAK_SELFTEST_OUT names a file, write the
-        # sentinel there instead — the clean-room reads that file (FIBR-0132).
+        # A `--windowed` (GUI) build has no console: sys.stdout is None there, and
+        # printing to None is a silent no-op. So the sentinel goes to the file
+        # FINBREAK_SELFTEST_OUT names, else to a fixed file in the temp folder
+        # (FIBR-0132).
         out_path = os.environ.get("FINBREAK_SELFTEST_OUT")
         if not out_path and sys.stdout is None:
-            # A --windowed build has no console, so sys.stdout is None and
-            # `print(..., file=None)` is a SILENT NO-OP -- the mode emitted
-            # neither sentinel, including the failing-stack token that is the
-            # whole reason FAIL carries a prefix. The clean-room was given
-            # FINBREAK_SELFTEST_OUT (FIBR-0132); a user running the documented
-            # diagnostic on the shipped .exe was not, and got an exit code and
-            # nothing else. Fall back to a known file so the mode always has an
-            # observable result. Named on stderr too, which costs nothing when
-            # stderr is also None.
             with _open_fallback_output(Path(tempfile.gettempdir())) as out:
                 return _selftest.run_self_test(out=out)
         if out_path:

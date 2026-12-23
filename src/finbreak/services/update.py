@@ -226,6 +226,9 @@ def _unlink(path: Path | None) -> None:
             path.unlink(missing_ok=True)
 
 
+# The suffixes of the proof files staged beside the binary, in the order
+# download_and_verify unpacks them. The clean-up matches the same ones.
+_STAGED_PROOF_SUFFIXES = (".sig", ".sums", ".sums.sig")
 _STALE_AFTER_S = 3600  # well past the swap helper's ~60 s wait (FIBR-0131 D7)
 
 
@@ -241,7 +244,7 @@ def remove_stale_staged_updates(
     target = installer.target_path()
     suffixes = "|".join(
         re.escape(s)
-        for s in (Path(installer.asset_suffix()).suffix, ".sig", ".sums", ".sums.sig")
+        for s in (Path(installer.asset_suffix()).suffix, *_STAGED_PROOF_SUFFIXES)
     )
     staged = re.compile(rf"finbreak-update-[a-z0-9_]{{8}}(?:{suffixes})")
     cutoff = (time.time() if now is None else now) - _STALE_AFTER_S
@@ -270,7 +273,8 @@ class UpdateService:
     Holds **no** vault/auth reference — the check runs on the plaintext INI +
     the injected fetcher alone, so it works while locked (INV-2). Network I/O is
     the injected *fetcher* (default ``update_fetch``); the install hand-off is the
-    injected *installer* (``None`` off an AppImage — the shell then never calls in).
+    injected *installer* (``None`` where this package cannot update itself — the
+    shell then never calls in).
     """
 
     def __init__(
@@ -278,7 +282,9 @@ class UpdateService:
         settings_path: Path,
         installer: Installer | None,
         *,
-        fetcher: Any = update_fetch,  # the module, or a test double of it
+        # The module, or a test double of it. A double must raise
+        # update_fetch.DownloadWriteError when saving the bytes fails.
+        fetcher: Any = update_fetch,
         current_version: str = __version__,
     ) -> None:
         self._settings_path = settings_path
@@ -418,6 +424,7 @@ class UpdateService:
         # derived from the installer's asset suffix) so a Windows download isn't a
         # misleadingly-named *.AppImage temp (FIBR-0131 D2).
         asset_ext = Path(self._installer.asset_suffix()).suffix
+        sig_ext, sums_ext, sums_sig_ext = _STAGED_PROOF_SUFFIXES
         # Stage inside the try so a mkstemp failure (read-only / full target dir) is
         # caught, cleaned up, and re-raised as UpdateError like any other failure —
         # not leaked as a raw OSError with the first temp orphaned.
@@ -426,12 +433,14 @@ class UpdateService:
         sums_tmp: Path | None = None
         sums_sig_tmp: Path | None = None
         verified_tmp: Path | None = None
-        fetching = False  # while True, a failure is the download's, unless a write
+        # While True a failure is the connection's, unless it is a
+        # DownloadWriteError: that one is the disk's.
+        fetching = False
         try:
             asset_tmp = _stage_temp(directory, asset_ext)
-            sig_tmp = _stage_temp(directory, ".sig")
-            sums_tmp = _stage_temp(directory, ".sums")
-            sums_sig_tmp = _stage_temp(directory, ".sums.sig")
+            sig_tmp = _stage_temp(directory, sig_ext)
+            sums_tmp = _stage_temp(directory, sums_ext)
+            sums_sig_tmp = _stage_temp(directory, sums_sig_ext)
             fetching = True
             self._fetcher.download(
                 info.asset_url,

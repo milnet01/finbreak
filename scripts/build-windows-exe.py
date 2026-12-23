@@ -1,4 +1,4 @@
-"""Freeze `python -m finbreak --self-test` to a single Windows `finbreak.exe`
+"""Freeze the whole finbreak app to a single Windows `finbreak.exe`
 (FIBR-0015 D2). Runs on a pinned Windows GitHub Actions runner — PyInstaller
 cannot cross-compile, so the `.exe` must be produced on Windows.
 

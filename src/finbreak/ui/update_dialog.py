@@ -31,7 +31,8 @@ from PySide6.QtWidgets import (
 
 
 class _NoResourceDocument(QTextDocument):
-    """A document whose own resource lookups load nothing (FIBR-0493)."""
+    """A document that loads no image or stylesheet the notes name. Only a
+    backstop: ``_notes_document`` removing the images is the defence (FIBR-0493)."""
 
     def loadResource(self, type: int, name: QUrl | str) -> None:
         return None

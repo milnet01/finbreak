@@ -38,8 +38,8 @@ from finbreak.ui.theme import ThemeController, load_theme_pref
 # QCoreApplication.translate with the LITERAL at each site, never through a
 # _tr(text) wrapper: lupdate reads the argument statically, so a wrapper extracts
 # an empty catalogue entry while reading at the call site as though it were
-# handled. tests/features/i18n enforces that, with pdf_export.py the one named
-# exception (FIBR-0311).
+# handled. tests/features/i18n enforces that; its one named exception is
+# message.template in ui/user_text.py (FIBR-0311).
 
 
 def _install_excepthook() -> None:

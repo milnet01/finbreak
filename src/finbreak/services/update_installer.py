@@ -48,17 +48,16 @@ def _relaunch_env() -> dict[str, str]:
     is the supported mechanism.) We additionally
     drop the AppImage runtime's own markers so the outer runtime re-mounts cleanly.
 
-    **Loader-path restoration (the real 0.1.6→0.1.7 "closed but didn't reopen"):**
-    the frozen app runs with ``LD_LIBRARY_PATH`` pointing at its bundled-library
-    dir (``_internal/`` in the onedir AppImage, FIBR-0099) so it finds its
-    *bundled* libs. Inherited by the ``/bin/sh`` waiter, the **system** shell
-    then loads those bundled libs — e.g. a bundled ``libreadline.so.8``
-    incompatible with the system
-    ``/bin/sh`` — and dies on a symbol lookup *before it can relaunch*
-    (evidenced in ``update-relaunch.log``). PyInstaller preserves the pre-launch
-    value in ``LD_LIBRARY_PATH_ORIG``; we restore it (or drop it when there was
-    none), so the waiter runs against the SYSTEM libraries. The exec'd AppImage
-    sets up its own loader path via its runtime, so this is safe."""
+    **Loader-path restoration:** the frozen app runs with ``LD_LIBRARY_PATH``
+    pointing at its bundled-library dir (``_internal/`` in the onedir AppImage,
+    FIBR-0099) so it finds its *bundled* libs. Inherited by the ``/bin/sh`` waiter,
+    the **system** shell then loads those bundled libs — e.g. a bundled
+    ``libreadline.so.8`` incompatible with the system ``/bin/sh`` — and dies
+    on a symbol lookup *before it can relaunch* (evidenced in
+    ``update-relaunch.log``). PyInstaller preserves the pre-launch value in
+    ``LD_LIBRARY_PATH_ORIG``; we restore it (or drop it when there was none), so the
+    waiter runs against the SYSTEM libraries. The exec'd AppImage sets up its own
+    loader path via its runtime, so this is safe."""
     env = dict(os.environ)
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     for key in _STALE_APPIMAGE_ENV:
@@ -74,21 +73,14 @@ def _relaunch_command(appimage: str, pids: Sequence[int]) -> list[str]:
     fully exited, THEN ``exec`` the swapped image.
     ``_relaunch_pids`` says which processes those are.
 
-    Launching the new image *before* the old one tears down is the "closed but
-    didn't reopen" race (0.1.2→0.1.3, 0.1.4→0.1.5): the fresh onefile bootloader
-    collides with the still-mounted old image and dies. Robust self-relaunching
-    AppImages (RPCS3, PCSX2) all wait for the old process first — this is that
-    wait. A hard ~60s cap (600 × 0.1s) means a wedged old process can never hang
-    the relaunch forever. ``/bin/sh`` is universal on Linux (the only AppImage
-    platform).
+    Launched before the old one has torn down, the new image can collide with the
+    still-mounted old one and die: the app closes and does not reopen. A hard
+    ~60s cap (600 × 0.1s) means a wedged old process can never hang the relaunch
+    forever. ``/bin/sh`` is universal on Linux (the only AppImage platform).
 
-    **The path is passed as an ARGUMENT, never interpolated into the script.** It
-    was ``shlex.quote``-d and spliced in twice, and the second site put that
-    single-quoted form inside a double-quoted ``echo`` — so any ``$APPIMAGE``
-    containing an apostrophe closed the echo early and swallowed the ``exec`` on
-    the same line. The app closed, the key was wiped, and it never reopened. As
-    ``"$1"`` the path never reaches the shell's parser at all, so there is no
-    quoting to get right (FIBR-0327).
+    **The path is passed as an ARGUMENT, never interpolated into the script.** As
+    ``"$1"`` it never reaches the shell's parser, so an apostrophe in
+    ``$APPIMAGE`` cannot break the script and lose the relaunch (FIBR-0327).
     """
     # `kill -0` succeeds on a zombie, and the old process is reaped by whatever
     # launched it, so a pid whose /proc state is Z counts as exited. The state is
@@ -187,9 +179,6 @@ def _run_before_exec(on_before_exec: Callable[[], None]) -> None:
 # process that waits until the .exe IMAGE is free (tree-agnostic + PID-recycling-
 # proof — see _windows_relaunch_command), moves the verified new .exe over the old,
 # and relaunches it.
-
-# The number of native onefile teardown vars is Windows-specific; only the reset
-# flag is needed (no POSIX loader-path fixups — that's the Linux _relaunch_env).
 
 
 def _windows_relaunch_env() -> dict[str, str]:
@@ -363,15 +352,12 @@ class AppImageInstaller:
         # over, since the relaunch replaces this process and never runs Qt's
         # aboutToQuit (INV-6). Then relaunch the just-swapped AppImage.
         _run_before_exec(on_before_exec)
-        # Relaunch via a DETACHED WAITER, then hard-exit this one. Spawning the new
-        # image and immediately exiting (the 0.1.4→0.1.5 attempt) still raced the
-        # old image's teardown: the fresh onefile bootloader collided with the
-        # still-mounted FUSE image and died ("closed but didn't reopen"). Instead we
-        # spawn a tiny /bin/sh that WAITS for this process to fully exit, and only
-        # THEN execs the swapped image with a reset environment (see _relaunch_env /
-        # _relaunch_command). A
-        # NEW SESSION lets the waiter outlive this process's exit. Any output is
-        # captured to the relaunch log so a future silent failure leaves evidence.
+        # Relaunch via a DETACHED WAITER, then hard-exit this one: a tiny /bin/sh
+        # that WAITS for this process to fully exit, and only THEN execs the swapped
+        # image with a reset environment (see _relaunch_env / _relaunch_command,
+        # which says why it waits). A NEW SESSION lets the waiter outlive this
+        # process's exit. Any output is captured to the relaunch log so a future silent
+        # failure leaves evidence.
         pids = _relaunch_pids()
         log = _relaunch_log_handle()
         _log_line(

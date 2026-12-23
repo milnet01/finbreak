@@ -18,9 +18,9 @@ from __future__ import annotations
 
 # --self-test imports every native stack lazily, so each needs help travelling
 # into the frozen bundle. sqlcipher3/pikepdf use the hidden-import + collect-
-# binaries pair; the argon2 / ofxparse / pdfplumber trees use --collect-all to
-# pull submodules + data + native binaries wholesale (see the Linux freeze's
-# comment block for the per-package rationale).
+# binaries pair; everything in COLLECT_ALL uses --collect-all to pull submodules
+# + data + native binaries wholesale (the Linux freeze's comment block has the
+# rationale for most of them; certifi is there for its cacert.pem).
 HIDDEN_IMPORTS = [
     "sqlcipher3",
     "pikepdf",
