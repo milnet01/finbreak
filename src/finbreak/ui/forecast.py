@@ -46,7 +46,7 @@ from finbreak.services.transactions import (
     read_minor_unit_exponent,
     to_display_decimal,
 )
-from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT, _format_amount
+from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT, format_amount
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui.charts import ChartTheme, build_forecast_chart, replace_chart
 
@@ -251,7 +251,7 @@ class ForecastWidget(QWidget):
         horizon = format_date(fc.horizon.isoformat(), self._prefs.date_format)
         end_display = to_display_decimal(fc.end_minor, exponent)
         if fc.mode is ForecastMode.ANCHORED:
-            amount = _format_amount(end_display, currency)
+            amount = format_amount(end_display, currency)
             coverage = self._coverage_suffix(fc)
             return self.tr(
                 "Projected balance{coverage}: ~{amount} by {horizon}"
@@ -297,9 +297,9 @@ class ForecastWidget(QWidget):
         """A sign-explicit net-change string: ``+R X`` / ``-R X`` / ``R0`` (D9)."""
         if minor > 0:
             # A template, so a locale can place the sign elsewhere (FIBR-0397).
-            return self.tr("+{amount}").format(amount=_format_amount(display, currency))
+            return self.tr("+{amount}").format(amount=format_amount(display, currency))
         # A negative carries its own "-"; 0 -> R0.
-        return _format_amount(display, currency)
+        return format_amount(display, currency)
 
     def _provenance_text(self, fc: Forecast, exponent: int, currency: str) -> str:
         # The reason split is built BEFORE the mode branch, because NET_FLOW is
@@ -314,7 +314,7 @@ class ForecastWidget(QWidget):
                 "change only."
             )
         else:
-            start = _format_amount(
+            start = format_amount(
                 to_display_decimal(fc.start_minor, exponent), currency
             )
             clauses = [self._source_clause(src) for src in fc.anchor_sources]
@@ -371,10 +371,10 @@ class ForecastWidget(QWidget):
         table = self._events_table
         table.setRowCount(len(fc.events))
         for row, event in enumerate(fc.events):
-            amount = _format_amount(
+            amount = format_amount(
                 to_display_decimal(event.amount_minor, exponent), currency
             )
-            balance = _format_amount(
+            balance = format_amount(
                 to_display_decimal(event.running_after_minor, exponent), currency
             )
             # Plain item, not SortableItem: this table deliberately has no
@@ -397,6 +397,6 @@ class ForecastWidget(QWidget):
         the dashboard charts (D11)."""
         return ChartTheme(
             text=self.palette().text().color(),
-            positive=_POSITIVE_TEXT,
-            negative=_NEGATIVE_TEXT,
+            positive=POSITIVE_TEXT,
+            negative=NEGATIVE_TEXT,
         )

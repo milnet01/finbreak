@@ -149,9 +149,9 @@ from finbreak.services.reporting import (  # noqa: E402
 )
 from finbreak.services.transfer_detection import TransferDetectionService  # noqa: E402
 from finbreak.ui._amount import (  # noqa: E402
-    _NEGATIVE_TEXT,
-    _POSITIVE_TEXT,
-    _format_amount,
+    NEGATIVE_TEXT,
+    POSITIVE_TEXT,
+    format_amount,
 )
 
 _JAN = ReportPrefs(MODE_SPECIFIC_MONTH, year=2026, month=1)
@@ -308,9 +308,9 @@ def test_INV9_node_to_column_map_expenditure_shows_spending_node(qtbot, service)
     exp_total = home.findChild(QLabel, "dashboard_total_expenditure").text()
     inc_total = home.findChild(QLabel, "dashboard_total_income").text()
     # The Expenditure column shows summary.expenditure (nodes[1]), not .income.
-    assert exp_total == _format_amount(summary.expenditure, symbol)  # 550
-    assert exp_total != _format_amount(summary.income, symbol)  # not 3000
-    assert inc_total == _format_amount(summary.income, symbol)
+    assert exp_total == format_amount(summary.expenditure, symbol)  # 550
+    assert exp_total != format_amount(summary.income, symbol)  # not 3000
+    assert inc_total == format_amount(summary.income, symbol)
     heading = home.findChild(QLabel, "dashboard_heading_expenditure").text()
     assert heading == "Spending"  # renders the app's word, not "Expenditure"
 
@@ -392,9 +392,9 @@ def test_D7_header_colour_gated_on_pref(qtbot, service):
     exp_name = home.findChild(QLabel, "dashboard_heading_expenditure")
     exp_total = home.findChild(QLabel, "dashboard_total_expenditure")
     inc_name = home.findChild(QLabel, "dashboard_heading_income")
-    assert _NEGATIVE_TEXT.name() in exp_name.styleSheet()
-    assert _NEGATIVE_TEXT.name() in exp_total.styleSheet()
-    assert _POSITIVE_TEXT.name() in inc_name.styleSheet()
+    assert NEGATIVE_TEXT.name() in exp_name.styleSheet()
+    assert NEGATIVE_TEXT.name() in exp_total.styleSheet()
+    assert POSITIVE_TEXT.name() in inc_name.styleSheet()
 
     home_off = _home(service, amount_prefs=AmountPrefs("minus", False))  # colour off
     qtbot.addWidget(home_off)
@@ -414,12 +414,12 @@ def test_INV6_net_strip_shows_summary_net_coloured(qtbot, service):
     home = _home(service, amount_prefs=AmountPrefs("minus", True))
     qtbot.addWidget(home)
     net = home.findChild(QLabel, "dashboard_net")
-    expected = f"Net {_format_amount(Decimal('2450.00'), 'ZAR')}"
+    expected = f"Net {format_amount(Decimal('2450.00'), 'ZAR')}"
     assert net.text() == expected, (
         f"INV-6: the Net strip shows the wrong figure.\n"
         f"  expected: {expected!r}\n  actual:   {net.text()!r}"
     )
-    assert _POSITIVE_TEXT.name() in net.styleSheet()  # positive net
+    assert POSITIVE_TEXT.name() in net.styleSheet()  # positive net
 
 
 # --- INV-5: recurring card --------------------------------------------------- #
@@ -442,9 +442,9 @@ def test_INV5_recurring_card_sums_confirmed_and_forces_role_colour(qtbot, servic
     assert out_label is not None
     assert "199" in out_label.text()
     # Force-by-role: Out is negative-coloured even though monthly_out is positive.
-    assert _NEGATIVE_TEXT.name() in out_label.styleSheet()
+    assert NEGATIVE_TEXT.name() in out_label.styleSheet()
     # net = in - out is negative here (no confirmed IN) -> negative colour.
-    assert _NEGATIVE_TEXT.name() in net_label.styleSheet()
+    assert NEGATIVE_TEXT.name() in net_label.styleSheet()
 
 
 def test_INV5_recurring_card_hint_when_no_confirmed(qtbot, service):
@@ -485,8 +485,8 @@ def test_INV5_recurring_card_shows_figures_when_net_zero(qtbot, service):
     # Force-by-role falsifier: here monthly_in AND monthly_out are both positive
     # (+199), so a sign-derived colour would paint both green — the role rule paints
     # In green and Out red regardless of the (positive) magnitude sign.
-    assert _POSITIVE_TEXT.name() in in_label.styleSheet()
-    assert _NEGATIVE_TEXT.name() in out_label.styleSheet()
+    assert POSITIVE_TEXT.name() in in_label.styleSheet()
+    assert NEGATIVE_TEXT.name() in out_label.styleSheet()
 
 
 def test_INV3_recurring_card_unscoped_by_period(qtbot, service):

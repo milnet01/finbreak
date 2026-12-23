@@ -20,7 +20,7 @@ from finbreak.repositories.statement_periods import StatementPeriodRepository
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui.accounts import AccountsWidget
 
 pytestmark = pytest.mark.features
@@ -98,7 +98,7 @@ def test_INV9_marker_per_status(qtbot, service) -> None:
 
     one_text = _row_text(widget, "OneGap")
     assert "⚠" in one_text and "off by" in one_text
-    off_by = f"off by {_format_amount(Decimal('500.00'), 'ZAR')}"
+    off_by = f"off by {format_amount(Decimal('500.00'), 'ZAR')}"
     assert off_by in one_text, (
         'the discrepancy magnitude is rendered exactly; a bare "500" would also '
         "match a wrong magnitude such as R 1,500.00.\n"

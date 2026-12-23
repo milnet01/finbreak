@@ -7,7 +7,7 @@ disabled with no selection) + a ``changed`` signal emitted after a successful
 delete (the shell refreshes Home + the status count on it, INV-10/INV-11).
 
 No add/edit — statements are created by importing. There is **no money column**
-(the count is a count, not an amount), so no ``_format_amount``. Every string
+(the count is a count, not an amount), so no ``format_amount``. Every string
 goes through ``tr()`` and every widget sits in a layout manager (coding.md § 5.2).
 """
 

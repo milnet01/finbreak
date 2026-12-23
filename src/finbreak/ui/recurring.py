@@ -35,7 +35,7 @@ from finbreak.models import Cadence, Direction, RecurringItem
 from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
 from finbreak.services.currency import vault_currencies
 from finbreak.services.recurring import RecurringService
-from finbreak.ui._amount import _format_amount, format_count
+from finbreak.ui._amount import format_amount, format_count
 from finbreak.ui._table_state import (
     SortableItem,
     enable_sorting,
@@ -193,7 +193,7 @@ class RecurringWidget(QWidget):
                     # SortableItem keeps the Decimal as the numeric sort key (D11).
                     # Each item renders in its own currency (FIBR-0087 INV-13).
                     SortableItem(
-                        _format_amount(item.amount, item.currency), item.amount
+                        format_amount(item.amount, item.currency), item.amount
                     ),
                 )
                 table.setItem(

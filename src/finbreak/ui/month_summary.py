@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from finbreak.datetime_format import format_year
 from finbreak.models import MonthCause, MonthSummary, MonthVerdict
 from finbreak.services.transactions import to_display_decimal
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 
 # A merchant name is derived from raw bank text and can be arbitrarily long, so
 # it is shortened before interpolation: the first _NAME_MAX - 1 characters plus
@@ -102,7 +102,7 @@ class MonthSummaryStrip(QWidget):
         """Always a MAGNITUDE: the sign is carried by the chosen template and
         never by the figure. Without the ``abs`` the LOWER and "better than
         normal" rows render "cost you -R500 less than your usual month"."""
-        return _format_amount(to_display_decimal(abs(value_minor), exponent), symbol)
+        return format_amount(to_display_decimal(abs(value_minor), exponent), symbol)
 
     def _month_names(self) -> tuple[str, ...]:
         """Translated here rather than taken from ``QLocale``, whose standalone

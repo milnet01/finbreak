@@ -35,7 +35,7 @@ plus `processEvents()`, best of 3, a throwaway script over the project's own
 | 20,000 | 1,474 ms |
 | 50,000 | 4,128 ms |
 
-cProfile at 20,000 put about a third of it in `_amount._format_amount`, about
+cProfile at 20,000 put about a third of it in `_amount.format_amount`, about
 a quarter in the sort, and the rest in item construction and `setItem`.
 `refresh()` runs on every activation of the tab (FIBR-0012 INV-10), so the
 freeze recurs each time the user opens it.
@@ -85,7 +85,7 @@ the vault.
 | Column | `DisplayRole` | Other roles | Sort key |
 |---|---|---|---|
 | `_COL_DATE` | `format_date(occurred_on, date_format)` | — | `occurred_on` (ISO string) |
-| `_COL_AMOUNT` | `_format_amount(display, symbol, negative_style)` | `ForegroundRole`: `_NEGATIVE_TEXT` / `_POSITIVE_TEXT` when colour is on and the amount is non-zero, else `None` | `display` (`Decimal`) |
+| `_COL_AMOUNT` | `format_amount(display, symbol, negative_style)` | `ForegroundRole`: `NEGATIVE_TEXT` / `POSITIVE_TEXT` when colour is on and the amount is non-zero, else `None` | `display` (`Decimal`) |
 | `_COL_CURRENCY` | the base-currency code | — | display text |
 | `_COL_DESCRIPTION` | `description` | — | display text |
 | `_COL_ACCOUNT` | the account name | — | display text |
@@ -179,9 +179,9 @@ use them.
 
 - **INV-2 — A refresh formats only what is painted.** With 2,000 transactions
   in a shown 1200×800 view, `refresh()` followed by `processEvents()` calls
-  `_format_amount` fewer than 200 times.
+  `format_amount` fewer than 200 times.
   *Test:* `tests/features/transactions_tab/test_transactions_tab.py::test_FIBR0097_refresh_formats_only_painted_rows`
-  — counts calls through a wrapper on the view module's `_format_amount`. The
+  — counts calls through a wrapper on the view module's `format_amount`. The
   current table makes 2,000, one per row, so it is red before the change.
   *Breaks when:* `set_rows` or `sort` formats every row, or the view asks the
   model for every row's text (a `ResizeToContents` mode on either header).

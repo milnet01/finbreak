@@ -94,7 +94,7 @@ from finbreak.services.transactions import (
     read_minor_unit_exponent,
     to_display_decimal,
 )
-from finbreak.ui._amount import _format_amount, format_count
+from finbreak.ui._amount import format_amount, format_count
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui._widgets import account_label
 from finbreak.ui._worker import JobWorker, start_job
@@ -1688,8 +1688,8 @@ class ImportWizardWidget(QWidget):
                         # surface: this preview is read by a person checking a
                         # statement before an irreversible commit, so it must show
                         # the amount the way the rest of the app does. No float
-                        # (D1) — _format_amount is exact.
-                        _format_amount(
+                        # (D1) — format_amount is exact.
+                        format_amount(
                             to_display_decimal(draft.amount_minor, self._exponent),
                             currency,
                             self._amount_prefs.negative_style,

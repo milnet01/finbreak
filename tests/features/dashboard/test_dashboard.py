@@ -23,7 +23,7 @@ from finbreak.services.reporting import (
     ReportingService,
     ReportPrefs,
 )
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 
 pytestmark = pytest.mark.features
 
@@ -162,9 +162,9 @@ def test_INV7_tiles_show_income_expenditure_net(qtbot, service):
     # Exact strings: a substring such as "500" also matches R 1,500.00 or R 5,000.00.
     shown = (income.text(), expenditure.text(), net.text())
     expected = (
-        _format_amount(Decimal("3000.00"), "ZAR"),
-        _format_amount(Decimal("500.00"), "ZAR"),
-        f"Net {_format_amount(Decimal('2500.00'), 'ZAR')}",
+        format_amount(Decimal("3000.00"), "ZAR"),
+        format_amount(Decimal("500.00"), "ZAR"),
+        f"Net {format_amount(Decimal('2500.00'), 'ZAR')}",
     )
     assert shown == expected, (
         "INV-7: the headline money figures are wrong.\n"
@@ -237,7 +237,7 @@ def test_INV7_period_selector_change_persists_and_rerenders(qtbot, service):
     home = _home(service)
     qtbot.addWidget(home)
     income = home.findChild(QLabel, "dashboard_total_income")
-    assert income.text() == _format_amount(Decimal("1000.00"), "ZAR"), (
+    assert income.text() == format_amount(Decimal("1000.00"), "ZAR"), (
         "precondition: January alone shows R 1,000.00"
     )
     selector = home.findChild(QComboBox, "period_selector")
@@ -247,7 +247,7 @@ def test_INV7_period_selector_change_persists_and_rerenders(qtbot, service):
     stored = service.report_prefs()
     assert stored.mode == MODE_SPECIFIC_YEAR
     # The re-render half: the year's figure includes the March row.
-    assert income.text() == _format_amount(Decimal("1500.00"), "ZAR"), (
+    assert income.text() == format_amount(Decimal("1500.00"), "ZAR"), (
         "the period changed but the dashboard did not re-render.\n"
         "  expected: the 2026 income, R 1,500.00\n"
         f"  actual:   {income.text()!r}"

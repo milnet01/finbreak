@@ -30,7 +30,7 @@ from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.auth import AuthService
 from finbreak.services.import_ import ImportService
 from finbreak.services.transactions import read_minor_unit_exponent
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 
 pytestmark = pytest.mark.features
 
@@ -417,7 +417,7 @@ def test_INV7b_preview_renders_decimal_amount_and_period(qtbot, service, tmp_pat
     # since FIBR-0327, like every other money surface.
     cell = widget._preview_table.item(0, 2).text()
     assert "10" in cell and "1000" not in cell, cell
-    assert cell == _format_amount(Decimal("-10.00"), "ZAR", NegativeStyle.MINUS)
+    assert cell == format_amount(Decimal("-10.00"), "ZAR", NegativeStyle.MINUS)
     assert widget._summary_label.text() != ""
     assert widget._period_start.date().toString(Qt.DateFormat.ISODate) == "2026-01-01"
     assert widget._period_end.date().toString(Qt.DateFormat.ISODate) == "2026-01-31"

@@ -70,9 +70,9 @@ from finbreak.services.reporting import (
     ReportPrefs,
 )
 from finbreak.ui._amount import (
-    _NEGATIVE_TEXT,
-    _POSITIVE_TEXT,
-    _format_amount,
+    NEGATIVE_TEXT,
+    POSITIVE_TEXT,
+    format_amount,
     format_count,
 )
 from finbreak.ui._table_state import remember_columns
@@ -91,7 +91,7 @@ log = logging.getLogger(__name__)
 def _net_colour(net: Decimal) -> QColor:
     """A net figure's sign colour. Zero is green, no shortfall, unlike a zero
     Amount on the Transactions tab, which stays uncoloured (FIBR-0143 D5)."""
-    return _POSITIVE_TEXT if net >= 0 else _NEGATIVE_TEXT
+    return POSITIVE_TEXT if net >= 0 else NEGATIVE_TEXT
 
 
 @dataclass
@@ -296,6 +296,8 @@ class HomeView(QWidget):
 
         self._year_picker = QSpinBox()
         self._year_picker.setObjectName("period_year")
+        # Bounds for picking only, not limits on the stored data: 9999 is the last
+        # four-digit year, and 1970 is an arbitrary floor.
         self._year_picker.setRange(1970, 9999)
         self._year_picker.valueChanged.connect(self._on_period_changed)
 
@@ -451,9 +453,9 @@ class HomeView(QWidget):
     # --- render ------------------------------------------------------------ #
     def refresh(self) -> None:
         # FIBR-0231 INV-13: clear the month strip FIRST, before any vault read.
-        # refresh() has eight call sites and only two are wrapped in an
-        # `except VaultLockedError`; one line here closes all eight, because
-        # whatever raises, and wherever, the strip is already empty. A stale
+        # Not every caller wraps refresh() in an `except VaultLockedError`; one
+        # line here covers them all, because whatever raises, and wherever, the
+        # strip is already empty. A stale
         # figure in a tile is ambiguous; a stale SENTENCE naming a month is a
         # positive false claim.
         self._month_strip.clear()
@@ -473,20 +475,20 @@ class HomeView(QWidget):
         # FIBR-0013 D4: the reporting layer takes an account *set* (None ⇒ all).
         # The scope holds one currency, and every figure is shown in it
         # (FIBR-0087 § 4.6).
-        symbol, account_ids = self._scope()
-        self._drill_symbol = symbol
+        currency, account_ids = self._scope()
+        self._drill_currency = currency
 
         # The plain-English summary sits above the tiles it characterises, so it
         # is account-scoped exactly as they are (FIBR-0231 INV-11) and reads the
         # same ``today``. ``None`` — a year mode, or too little history — hides
         # the strip entirely; the service owns that decision, not this view.
         self._month_strip.set_summary(
-            self._month_summary.summary(prefs, account_ids, today), symbol
+            self._month_summary.summary(prefs, account_ids, today), currency
         )
 
         # The Net strip (D4) is the one summary()-sourced figure; the column headers
         # come from the drill nodes, which equal Summary by FIBR-0138 INV-1.
-        self._render_net(self._reporting.summary(prefs, account_ids, today), symbol)
+        self._render_net(self._reporting.summary(prefs, account_ids, today), currency)
 
         # One drill_down() feeds all three columns (D2). HomeView (a QObject) owns the
         # tr()-ed fixed strings, keeping the non-QObject ReportingService translation-
@@ -505,16 +507,16 @@ class HomeView(QWidget):
         # branch colour is gated on amount_prefs.colour; Transfers has no sign colour.
         coloured = self._amount_prefs.colour
         self._render_column(
-            "expenditure", spending, _NEGATIVE_TEXT if coloured else None, symbol
+            "expenditure", spending, NEGATIVE_TEXT if coloured else None, currency
         )
         self._render_column(
-            "income", income, _POSITIVE_TEXT if coloured else None, symbol
+            "income", income, POSITIVE_TEXT if coloured else None, currency
         )
-        self._render_column("transfers", transfers, None, symbol)
+        self._render_column("transfers", transfers, None, currency)
 
         self._render_trend(self._reporting.monthly_trend(prefs, account_ids, today))
         # The recurring card takes no prefs (INV-3/D5), only the scope's currency.
-        self._render_recurring(self._recurring.summary(today, symbol), symbol)
+        self._render_recurring(self._recurring.summary(today, currency), currency)
         # Alerts likewise ignore the period, count the scope's currency only, and
         # are clock-injected (FIBR-0172 D8/INV-16, FIBR-0087 § 4.6).
         self.refresh_alerts()
@@ -545,7 +547,7 @@ class HomeView(QWidget):
         finally:
             self._loading = False
 
-    def _render_net(self, summary: Summary, symbol: str) -> None:
+    def _render_net(self, summary: Summary, currency: str) -> None:
         """The slim Net strip (D4/INV-6): Summary.net, sign-coloured when the pref is
         on — the identical logic the old Net tile used, moved not rewritten."""
         style = self._amount_prefs.negative_style
@@ -554,7 +556,7 @@ class HomeView(QWidget):
         # languages need (coding.md § 5.2).
         self._net_value.setText(
             self.tr("Net {amount}").format(
-                amount=_format_amount(summary.net, symbol, style)
+                amount=format_amount(summary.net, currency, style)
             )
         )
         if self._amount_prefs.colour:
@@ -563,7 +565,7 @@ class HomeView(QWidget):
             self._net_value.setStyleSheet("")
 
     def _render_column(
-        self, key: str, node: DrillNode, branch_colour: QColor | None, symbol: str
+        self, key: str, node: DrillNode, branch_colour: QColor | None, currency: str
     ) -> None:
         """Render one column from its branch node (D2/D7): the header (name + total)
         both take the branch colour when the pref is on; the pie mirrors the node's
@@ -572,7 +574,7 @@ class HomeView(QWidget):
         col = self._columns[key]
         style = self._amount_prefs.negative_style
         col.name.setText(node.label)
-        col.total.setText(_format_amount(node.amount, symbol, style))
+        col.total.setText(format_amount(node.amount, currency, style))
         header_style = f"color: {branch_colour.name()}" if branch_colour else ""
         col.name.setStyleSheet(header_style)
         col.total.setStyleSheet(header_style)
@@ -596,7 +598,7 @@ class HomeView(QWidget):
         for child in node.children:
             self._add_node(root, child, branch_colour)
 
-    def _render_recurring(self, summary: RecurringSummary, symbol: str) -> None:
+    def _render_recurring(self, summary: RecurringSummary, currency: str) -> None:
         """The recurring card body (D5/INV-5): a three-figure In / Out / Net row over
         the confirmed monthly totals, or a single hint line when nothing is confirmed.
         In/Out colours are forced by role (Out is an outflow though its value is
@@ -630,13 +632,13 @@ class HomeView(QWidget):
             (
                 self.tr("In"),
                 summary.monthly_in,
-                _POSITIVE_TEXT,
+                POSITIVE_TEXT,
                 "dashboard_recurring_in",
             ),
             (
                 self.tr("Out"),
                 summary.monthly_out,
-                _NEGATIVE_TEXT,
+                NEGATIVE_TEXT,
                 "dashboard_recurring_out",
             ),
             (
@@ -648,7 +650,7 @@ class HomeView(QWidget):
         )
         for column, (caption, value, colour, object_name) in enumerate(figures):
             self._recurring_grid.addWidget(QLabel(caption), 1, column)
-            figure = QLabel(_format_amount(value, symbol, style))
+            figure = QLabel(format_amount(value, currency, style))
             figure.setObjectName(object_name)
             if coloured:
                 figure.setStyleSheet(f"color: {colour.name()}")
@@ -693,8 +695,8 @@ class HomeView(QWidget):
         the shared builders reproduce the FIBR-0012 dashboard exactly (D3)."""
         return ChartTheme(
             text=self.palette().text().color(),
-            positive=_POSITIVE_TEXT,
-            negative=_NEGATIVE_TEXT,
+            positive=POSITIVE_TEXT,
+            negative=NEGATIVE_TEXT,
             background=None,
         )
 
@@ -736,8 +738,8 @@ class HomeView(QWidget):
             item.setText(0, node.label)
         item.setText(
             1,
-            _format_amount(
-                node.amount, self._drill_symbol, self._amount_prefs.negative_style
+            format_amount(
+                node.amount, self._drill_currency, self._amount_prefs.negative_style
             ),
         )
         item.setTextAlignment(

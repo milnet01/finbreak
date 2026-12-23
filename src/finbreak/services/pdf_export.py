@@ -51,9 +51,9 @@ from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.text import mask_long_numbers
 from finbreak.ui._amount import (
-    _NEGATIVE_TEXT,
-    _POSITIVE_TEXT,
-    _format_amount,
+    NEGATIVE_TEXT,
+    POSITIVE_TEXT,
+    format_amount,
     format_count,
 )
 from finbreak.ui._widgets import account_label
@@ -128,8 +128,8 @@ _PDF_THEME = _PdfTheme(
     text="#1a1a1a",
     chart=ChartTheme(
         text=QColor("#1a1a1a"),
-        positive=_POSITIVE_TEXT,
-        negative=_NEGATIVE_TEXT,
+        positive=POSITIVE_TEXT,
+        negative=NEGATIVE_TEXT,
         background=QColor("#ffffff"),
     ),
 )
@@ -366,9 +366,9 @@ class PdfExportService:
         # escape() the formatted amount too (defence in depth): the currency symbol
         # is a fixed whitelist today, but the header escapes it, so the cells match.
         style = self._negative_style()
-        inc = escape(_format_amount(s.income, symbol, style))
-        spend = escape(_format_amount(s.expenditure, symbol, style))
-        net = escape(_format_amount(s.net, symbol, style))
+        inc = escape(format_amount(s.income, symbol, style))
+        spend = escape(format_amount(s.expenditure, symbol, style))
+        net = escape(format_amount(s.net, symbol, style))
         income, spending, net_label = _income_spending_net()
         return (
             "<table>"
@@ -390,9 +390,9 @@ class PdfExportService:
         style = self._negative_style()
         return (
             f"<tr><td>{escape(account_label(acct))}</td>"
-            f"<td>{escape(_format_amount(s.income, symbol, style))}</td>"
-            f"<td>{escape(_format_amount(s.expenditure, symbol, style))}</td>"
-            f"<td>{escape(_format_amount(s.net, symbol, style))}</td></tr>"
+            f"<td>{escape(format_amount(s.income, symbol, style))}</td>"
+            f"<td>{escape(format_amount(s.expenditure, symbol, style))}</td>"
+            f"<td>{escape(format_amount(s.net, symbol, style))}</td></tr>"
         )
 
     def _charts_html(
@@ -487,7 +487,7 @@ class PdfExportService:
             cells.append(f"<td>{escape(mask_long_numbers(txn.description))}</td>")
             cells.append(f"<td>{category_cell}</td>")
             cells.append(
-                f"<td>{escape(_format_amount(disp, symbol, negative_style))}</td>"
+                f"<td>{escape(format_amount(disp, symbol, negative_style))}</td>"
             )
             body_rows.append("<tr>" + "".join(cells) + "</tr>")
         footnote_text = QCoreApplication.translate(

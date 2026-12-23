@@ -51,7 +51,7 @@ from finbreak.services.categorization import CategorizationService
 from finbreak.services.currency import account_currencies
 from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT, _format_amount
+from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT, format_amount
 from finbreak.ui._clipboard import ClipboardAutoClear, system_clipboard_guard
 from finbreak.ui._table_state import enable_sorting, remember_columns
 from finbreak.ui._widgets import add_grouped_categories, select_combo_data
@@ -162,7 +162,7 @@ class TransactionsModel(QAbstractTableModel):
             and render.amount_prefs.colour
             and display != 0  # zero has no direction (FIBR-0105 INV-4)
         ):
-            return QBrush(_NEGATIVE_TEXT if display < 0 else _POSITIVE_TEXT)
+            return QBrush(NEGATIVE_TEXT if display < 0 else POSITIVE_TEXT)
         if (
             role == Qt.ItemDataRole.ToolTipRole
             and column == _COL_CATEGORY
@@ -223,7 +223,7 @@ class TransactionsModel(QAbstractTableModel):
         if column == _COL_DATE:
             return format_date(transaction.occurred_on, render.date_format)
         if column == _COL_AMOUNT:
-            return _format_amount(
+            return format_amount(
                 display,
                 render.currencies[transaction.account_id],
                 render.amount_prefs.negative_style,
@@ -289,9 +289,11 @@ class TransactionsView(QWidget):
         self._prefs = prefs or SYSTEM_DATETIME_PREFS
         self._amount_prefs = amount_prefs or AmountPrefs(NegativeStyle.MINUS, True)
         # The full, unfiltered master list (reloaded only by refresh()).
-        self._master: list[tuple[Transaction, Decimal, str, str]] = []
-        # The currently-visible (filtered) rows, parallel to the table rows.
-        self._rows: list[tuple[Transaction, Decimal, str, str]] = []
+        self._master: list[_Row] = []
+        # The currently-visible (filtered) rows, parallel to the table rows only
+        # because the model sorts this same list in place: hand set_rows() this
+        # object, never a copy, and rebind it only together with the model's.
+        self._rows: list[_Row] = []
         self._loading = False
 
         layout = QVBoxLayout(self)
@@ -520,7 +522,7 @@ class TransactionsView(QWidget):
             ),
         )
 
-    def _matches(self) -> Callable[[tuple[Transaction, Decimal, str, str]], bool]:
+    def _matches(self) -> Callable[[_Row], bool]:
         """The AND of the active filters (each inactive when unset, INV-9), as a
         predicate. The widget state is read once here, not once per row."""
         needle = self._search.text().strip().casefold()
@@ -530,7 +532,7 @@ class TransactionsView(QWidget):
         account_data = self._account.currentData()
         category_data = self._category.currentData()
 
-        def matches(row: tuple[Transaction, Decimal, str, str]) -> bool:
+        def matches(row: _Row) -> bool:
             transaction = row[0]
             return (
                 (not needle or needle in transaction.description.casefold())

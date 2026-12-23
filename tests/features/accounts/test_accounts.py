@@ -1258,7 +1258,7 @@ def test_INV9_status_column_sorts_by_severity_and_composes_its_text(qtbot, servi
         read_minor_unit_exponent,
         to_display_decimal,
     )
-    from finbreak.ui._amount import _format_amount
+    from finbreak.ui._amount import format_amount
     from finbreak.ui.accounts import AccountsWidget
 
     svc = AccountService(service.vault)
@@ -1323,7 +1323,7 @@ def test_INV9_status_column_sorts_by_severity_and_composes_its_text(qtbot, servi
     off_text = _cell(widget, "Coff", _COL_STATUS)
     assert off_text.startswith("⚠ off by "), f"no leading separator: {off_text!r}"
     # Exact: a substring "500" also matches 1 500.00, 500.01 or 5 500.00.
-    expected_off = "⚠ off by " + _format_amount(
+    expected_off = "⚠ off by " + format_amount(
         to_display_decimal(50_000, read_minor_unit_exponent(service.vault.connection)),
         TransactionService(service.vault).base_currency(),
     )

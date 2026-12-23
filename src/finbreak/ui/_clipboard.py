@@ -2,8 +2,8 @@
 configurable timeout, but only if the clipboard still holds *our* value (FIBR-0032).
 
 A tiny reusable ``QObject`` seam: it takes its ``QClipboard`` and a live
-``seconds_provider`` by injection, so the caller (the transactions list) never has
-to know how the timeout is configured, and tests drive the guard deterministically
+``seconds_provider`` by injection, so a caller never has to
+know how the timeout is configured, and tests drive the guard deterministically
 against a real or fake clipboard. The single-shot timer's ``timeout`` is wired
 **directly** to :meth:`clear_if_ours`, so the guard has exactly one implementation.
 """

@@ -1,6 +1,6 @@
 """Shared money-string presentation — output and input — plus direction tints.
 
-The OUTPUT half (``_format_amount``, FIBR-0012 D10) was relocated verbatim out of
+The OUTPUT half (``format_amount``, FIBR-0012 D10) was relocated verbatim out of
 ``ui/home.py`` so the dashboard tiles (``home.py``) and the relocated
 Transactions table (``transactions.py``) share the one implementation
 (coding.md § 1.3) — that half is a relocation, not a new abstraction. The trend
@@ -12,7 +12,7 @@ the number the app itself just displayed. It lives here rather than beside
 ``parse_transaction`` because that function — and the importers reusing it — must
 stay locale-free, or a bank statement would import to different numbers on two
 machines (FIBR-0219 INV-1). Not a claim about ``services/`` as a whole:
-``services/pdf_export.py`` already imports ``_format_amount`` for display.
+``services/pdf_export.py`` already imports ``format_amount`` for display.
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ from finbreak.services.auth import CURRENCY_SYMBOLS
 # Direction tints for money display when colour is on (FIBR-0105 D3). Fixed
 # mid-tones chosen to read on the dark-default theme (ADR-0010) and stay legible
 # on light; palette-adaptive re-tinting is FIBR-0127.
-_NEGATIVE_TEXT = QColor(224, 108, 117)  # soft red — money out
-_POSITIVE_TEXT = QColor(152, 195, 121)  # soft green — money in
+NEGATIVE_TEXT = QColor(224, 108, 117)  # soft red — money out
+POSITIVE_TEXT = QColor(152, 195, 121)  # soft green — money in
 
 # The AMBIGUOUS shape (FIBR-0219 § 4.5 step 3): digits, then any number of
 # separator-plus-digits groups, then a FINAL separator followed by exactly three
@@ -48,7 +48,7 @@ _AMBIGUOUS_SHAPE = re.compile(r"^[+-]?\d+(?:[.,]\d+)*[.,]\d{3}$")
 # (NNBSP) both accept a plain ASCII space — so removing only groupSeparator()
 # would let Qt validate a string the rebuild then fails on. Stripping all three
 # unconditionally is safe: no locale uses a space as a DECIMAL separator.
-_SPACES = (" ", " ", " ")
+_SPACES = (" ", "\N{NO-BREAK SPACE}", "\N{NARROW NO-BREAK SPACE}")
 
 
 # Above this an int stops fitting QLocale.toString's integer overload. Amounts are
@@ -106,7 +106,7 @@ def _locale_digits(ascii_digits: str, locale: QLocale) -> str:
     return "".join(own[int(ch)] for ch in ascii_digits)
 
 
-def _format_amount(
+def format_amount(
     display: Decimal, symbol: str, negative_style: str = NegativeStyle.MINUS
 ) -> str:
     # We compose the display string ourselves: «display-symbol»␣«grouped-magnitude»
@@ -115,11 +115,10 @@ def _format_amount(
     # it to a display glyph (R for ZAR) via CURRENCY_SYMBOLS, falling back to the code
     # itself for an unmapped currency (degrade, never crash — INV-5).
     #
-    # The magnitude uses QLocale().toString(x, "f", d) — a SYMBOL-FREE grouped number
-    # (grouping / decimal separator stay locale-correct). We deliberately do NOT use
-    # toCurrencyString(v, "", d): an empty-but-non-null symbol does not suppress the
-    # symbol — Qt substitutes the ISO currency code under every non-C locale (e.g.
-    # "USD1,234.50" under en_US), leaking a second currency indicator (FIBR-0153 INV-3).
+    # We deliberately do NOT use toCurrencyString(v, "", d) for the magnitude: an
+    # empty-but-non-null symbol does not suppress the symbol — Qt substitutes the ISO
+    # currency code under every non-C locale (e.g. "USD1,234.50" under en_US), leaking
+    # a second currency indicator (FIBR-0153 INV-3).
     #
     # A stored amount reconstructs to a finite Decimal, so its exponent is an int.
     # The magnitude goes through `_grouped`, which never touches float — amounts

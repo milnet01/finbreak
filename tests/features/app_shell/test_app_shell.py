@@ -34,7 +34,7 @@ from finbreak.repositories.accounts import AccountRepository
 from finbreak.services.auth import AuthService
 from finbreak.services.transactions import TransactionService
 from finbreak.ui import main_window
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui._worker import DeriveWorker
 from finbreak.ui.export_dialog import ExportDialog
 from finbreak.ui.first_run import FirstRunDialog
@@ -786,13 +786,13 @@ def test_INV10_no_fixed_geometry_in_new_ui():
 def test_INV10_format_amount_localised(qtbot):
     from PySide6.QtCore import QLocale
 
-    # _format_amount renders via the DEFAULT QLocale, so pin the C locale (a "."
+    # format_amount renders via the DEFAULT QLocale, so pin the C locale (a "."
     # decimal separator) for a hermetic assertion — else a comma-decimal system
     # locale (e.g. de_DE → "12,34") would false-fail on the "." below.
     previous = QLocale()
     QLocale.setDefault(QLocale.c())
     try:
-        rendered = _format_amount(Decimal("-12.34"), "ZAR")
+        rendered = format_amount(Decimal("-12.34"), "ZAR")
         assert "12.34" in rendered, "the amount renders via QLocale with 2 decimals"
     finally:
         QLocale.setDefault(previous)
@@ -807,16 +807,16 @@ def test_FIBR0105_format_amount_sign_styles_are_locale_independent(qtbot):
     previous = QLocale()
     QLocale.setDefault(QLocale.c())
     try:
-        minus = _format_amount(Decimal("-25000"), "ZAR", "minus")
+        minus = format_amount(Decimal("-25000"), "ZAR", "minus")
         assert minus.startswith("-") and "(" not in minus and ")" not in minus
 
-        brackets = _format_amount(Decimal("-25000"), "ZAR", "brackets")
+        brackets = format_amount(Decimal("-25000"), "ZAR", "brackets")
         assert "(" in brackets and ")" in brackets and not brackets.startswith("-")
 
         # Positives and zero (incl. -0.00, which is not < 0) are bare under both.
         for style in ("minus", "brackets"):
             for value in (Decimal("69"), Decimal("0.00"), Decimal("-0.00")):
-                bare = _format_amount(value, "ZAR", style)
+                bare = format_amount(value, "ZAR", style)
                 assert not bare.startswith("-")
                 assert "(" not in bare and ")" not in bare
     finally:
@@ -828,7 +828,7 @@ def test_FIBR0105_format_amount_defaults_to_minus(qtbot):
     previous = QLocale()
     QLocale.setDefault(QLocale.c())
     try:
-        assert _format_amount(Decimal("-5"), "ZAR").startswith("-")
+        assert format_amount(Decimal("-5"), "ZAR").startswith("-")
     finally:
         QLocale.setDefault(previous)
 
@@ -839,14 +839,14 @@ def test_FIBR0105_format_amount_defaults_to_minus(qtbot):
 def test_FIBR0153_INV1_symbol_not_code(qtbot):
     """INV-1: a formatted amount begins with the display symbol (R for ZAR), never
     the ISO code."""
-    rendered = _format_amount(Decimal("1234.49"), "ZAR")
+    rendered = format_amount(Decimal("1234.49"), "ZAR")
     assert rendered.startswith("R"), rendered
     assert "ZAR" not in rendered, rendered
 
 
 def test_FIBR0153_INV2_exactly_one_space(qtbot):
     """INV-2: exactly one U+0020 between the symbol and the first magnitude digit."""
-    rendered = _format_amount(Decimal("1234.49"), "ZAR")
+    rendered = format_amount(Decimal("1234.49"), "ZAR")
     assert re.match(r"^R 1", rendered), rendered
     assert not re.match(r"^R  1", rendered), rendered
     assert not re.match(r"^R1", rendered), rendered
@@ -858,9 +858,9 @@ def test_FIBR0153_INV3_magnitude_locale_grouped_no_iso_code(qtbot):
     # (a) en_US (a non-C locale, so an ISO-code leak would actually show).
     QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
     try:
-        assert _format_amount(Decimal("1234.49"), "ZAR") == "R 1,234.49"
-        assert _format_amount(Decimal("1234.00"), "ZAR") == "R 1,234.00"
-        rendered = _format_amount(Decimal("1234.49"), "ZAR")
+        assert format_amount(Decimal("1234.49"), "ZAR") == "R 1,234.49"
+        assert format_amount(Decimal("1234.00"), "ZAR") == "R 1,234.00"
+        rendered = format_amount(Decimal("1234.49"), "ZAR")
         assert "ZAR" not in rendered and "USD" not in rendered, rendered
     finally:
         QLocale.setDefault(previous)
@@ -870,7 +870,7 @@ def test_FIBR0153_INV3_magnitude_locale_grouped_no_iso_code(qtbot):
     previous = QLocale()
     QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.SouthAfrica))
     try:
-        rendered = _format_amount(Decimal("1234.49"), "ZAR")
+        rendered = format_amount(Decimal("1234.49"), "ZAR")
         assert rendered.startswith("R "), rendered
         assert "ZAR" not in rendered and "USD" not in rendered, rendered
     finally:
@@ -882,15 +882,15 @@ def test_FIBR0153_INV4_sign_wraps_whole_body(qtbot):
     previous = QLocale()
     QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
     try:
-        assert _format_amount(Decimal("-1234.49"), "ZAR", "minus") == "-R 1,234.49"
-        assert _format_amount(Decimal("-1234.49"), "ZAR", "brackets") == "(R 1,234.49)"
+        assert format_amount(Decimal("-1234.49"), "ZAR", "minus") == "-R 1,234.49"
+        assert format_amount(Decimal("-1234.49"), "ZAR", "brackets") == "(R 1,234.49)"
     finally:
         QLocale.setDefault(previous)
 
 
 def test_FIBR0153_INV5_unknown_code_degrades(qtbot):
     """INV-5: an unmapped code falls back to the code itself, no crash."""
-    rendered = _format_amount(Decimal("1"), "XYZ")
+    rendered = format_amount(Decimal("1"), "XYZ")
     assert rendered.startswith("XYZ "), rendered
 
 
@@ -905,7 +905,7 @@ def test_FIBR0153_INV8_symbol_map_matches_exponent_map(qtbot):
 # The Amount-column colour/direction rendering tests moved with the transaction
 # table to the Transactions tab (FIBR-0012): see
 # tests/features/transactions_tab/test_transactions_tab.py. The pure
-# _format_amount tests above stay here (the shared formatter is shell-wide).
+# format_amount tests above stay here (the shared formatter is shell-wide).
 
 
 # --------------------------------------------------------------------------- #

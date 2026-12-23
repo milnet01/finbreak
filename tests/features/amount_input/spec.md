@@ -19,13 +19,13 @@ the `standard_bank_pdf` suite ships. No network, no real financial data
 | INV | What it pins |
 |-----|--------------|
 | INV-1 | `parse_transaction` stays **C-locale only** and no importer's result depends on the desktop locale: CSV, OFX and a Standard Bank PDF import identically under `C` and `de_DE`. The CSV fixture carries a **discriminating** row (`1.234,56` — rejected by C, read as 1234.56 by `de_DE`) so the leg can tell a moved locale layer from an unmoved one. |
-| INV-2 | Every string `_format_amount`'s **magnitude** can produce round-trips: 5 locales × 5 values, fed back through `parse_amount_input`, returns `abs(value)` exactly. Anchored on the shipping `_format_amount`, never a re-render of its `toString` line. |
+| INV-2 | Every string `format_amount`'s **magnitude** can produce round-trips: 5 locales × 5 values, fed back through `parse_amount_input`, returns `abs(value)` exactly. Anchored on the shipping `format_amount`, never a re-render of its `toString` line. |
 | INV-3 | The C form (`-12.34`, `1234.56`) is accepted under every locale — the invariant that keeps FIBR-0216's `-12.34` placeholder honest. |
 | INV-4 | When both conventions parse and **disagree**, the input is refused and the message names both readings, labelled `(grouped)` / `(decimal)`. Two `qtbot` legs: an ambiguous input shows an error and stores nothing; `-12,34` under `de_DE` **stores `amount_minor == -1234`** — the only leg that fails if `parse_amount_input` is never wired into `_on_add`. |
 | INV-5 | Group separators are removed **before** the decimal point is swapped. Three `de_DE` values; the wrong order makes each 100× too large, silently. |
 | INV-6 | The result is an exact `Decimal` rebuilt from the input string, never Qt's `toDouble` float. |
 | INV-7 | The measured `QLocale` matrix (spec § 2.1 / § 2.2) is asserted, not merely recorded — so a PySide6 upgrade that changes group-placement **strictness** lands as a red suite rather than a silent money-parsing change. |
-| INV-8 | The shape guard: an input matching `^[+-]?\d+(?:[.,]\d+)*[.,]\d{3}$` is refused when only one convention yields a candidate. Four groups — locale-candidate branch, C-candidate branch, grouped-head, and the bounds from the other side (no `_format_amount` magnitude matches; `en_US` `1.500` is still accepted; the `en_ZA` message names both readings). |
+| INV-8 | The shape guard: an input matching `^[+-]?\d+(?:[.,]\d+)*[.,]\d{3}$` is refused when only one convention yields a candidate. Four groups — locale-candidate branch, C-candidate branch, grouped-head, and the bounds from the other side (no `format_amount` magnitude matches; `en_US` `1.500` is still accepted; the `en_ZA` message names both readings). |
 | INV-9 | `parse_amount_input` raises **only** `ValueError`. Two tables — must-raise (`""`, `"-"`, `"nan"`, `"inf"`, `"."`, `","`) and must-return (`1_000`, a 400-digit string) — plus the two typed-U+2212 sign legs, which cover different locales and different mechanisms. |
 
 ## Out of scope

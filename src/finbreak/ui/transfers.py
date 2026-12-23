@@ -32,7 +32,7 @@ from finbreak.errors import VaultLockedError
 from finbreak.models import ConfirmedTransfer, TransferCandidate
 from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui._table_state import (
     SortableItem,
     enable_sorting,
@@ -195,7 +195,7 @@ class TransfersWidget(QWidget):
                     # pair renders in its own currency (FIBR-0087 INV-13), with
                     # the glyph + locale grouping (FIBR-0153).
                     SortableItem(
-                        _format_amount(pair.display_amount, pair.currency),
+                        format_amount(pair.display_amount, pair.currency),
                         pair.display_amount,
                     ),
                 )

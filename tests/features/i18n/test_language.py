@@ -40,7 +40,7 @@ from finbreak.models import MonthSummary, MonthVerdict
 from finbreak.services.auth import AuthService
 from finbreak.services.transactions import to_display_decimal
 from finbreak.ui import language
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui.main_window import MainWindow
 from finbreak.ui.month_summary import MonthSummaryStrip
 from finbreak.ui.settings import SettingsDialog
@@ -465,7 +465,7 @@ def test_INV9_month_name_follows_language(qtbot, controller):
         label = strip.findChild(QLabel, "month_summary_text")
         assert label is not None
         text = label.text()
-        amount = _format_amount(to_display_decimal(234000, 2), "ZAR")
+        amount = format_amount(to_display_decimal(234000, 2), "ZAR")
     finally:
         QLocale.setDefault(previous)
     assert "March" in text and "März" not in text

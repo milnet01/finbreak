@@ -32,7 +32,7 @@ The vault has one currency. `vault.py::Vault.create` stores `base_currency` and
 So:
 
 1. **A foreign account's amounts are shown as base currency.** Every display
-   site formats with `ui/_amount.py::_format_amount`, passing the code from
+   site formats with `ui/_amount.py::format_amount`, passing the code from
    `services/transactions.py::read_base_currency`. A USD account's $100 reads
    as R 100.
 2. **Every figure computed across accounts adds them as one currency.**
@@ -269,7 +269,7 @@ as `tests/features/i18n/test_translatable_strings.py` requires.
 
 **Trust boundary.** The currency is chosen from a fixed list, and the services
 refuse anything else. A value written outside the app reaches the screen
-through `_format_amount`, which falls back to printing the code. It reaches the
+through `format_amount`, which falls back to printing the code. It reaches the
 PDF header through `_header_html`, which escapes it. Nothing here adds a log
 line carrying a field value.
 

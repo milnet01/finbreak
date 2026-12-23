@@ -32,7 +32,7 @@ from finbreak.models import AlertKind, SpendingAlert
 from finbreak.services.alerts import AlertService
 from finbreak.services.auth import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.transactions import to_display_decimal
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui._widgets import as_typed
 
 
@@ -146,7 +146,7 @@ class AlertsDialog(QDialog):
         """The translated one-line summary for an alert, by kind (FIBR-0172 INV-18).
         Money is scaled from the alert's positive minor magnitude to a display Decimal
         here (the service carries integers, INV-15)."""
-        amount = _format_amount(
+        amount = format_amount(
             to_display_decimal(alert.amount_minor, self._exponent), alert.currency
         )
         if alert.kind is AlertKind.NEW_RECURRING:
@@ -154,7 +154,7 @@ class AlertsDialog(QDialog):
                 name=alert.label, amount=amount
             )
         if alert.kind is AlertKind.CATEGORY_SPIKE:
-            baseline = _format_amount(
+            baseline = format_amount(
                 to_display_decimal(alert.baseline_minor, self._exponent), alert.currency
             )
             return self.tr(

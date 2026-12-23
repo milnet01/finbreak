@@ -41,7 +41,7 @@ from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
 from finbreak.services.import_ import ImportPreview, ImportService, signature_for
 from finbreak.services.transactions import TransactionService
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.vault import Vault
 
 pytestmark = pytest.mark.features
@@ -858,8 +858,8 @@ def test_INV10c_preview_shows_rows_summary_and_period(qtbot, service, tmp_path):
     # decimal-not-minor-units intent independently of that formatter.
     coffee = cell_text(widget._preview_table, 0, 2)
     assert "10" in coffee and "1000" not in coffee, coffee
-    assert coffee == _format_amount(Decimal("-10.00"), "ZAR", NegativeStyle.MINUS)
-    assert cell_text(widget._preview_table, 2, 2) == _format_amount(
+    assert coffee == format_amount(Decimal("-10.00"), "ZAR", NegativeStyle.MINUS)
+    assert cell_text(widget._preview_table, 2, 2) == format_amount(
         Decimal("1000.00"), "ZAR", NegativeStyle.MINUS
     )
     assert widget._period_start.date().toString(Qt.DateFormat.ISODate) == "2026-01-05"
@@ -1284,7 +1284,7 @@ def test_FIBR0327_preview_honours_the_negative_style_preference(
         "FIBR-0327: a user who chose bracketed negatives must see them here too.\n"
         f"  actual: {cell!r}"
     )
-    assert cell == _format_amount(Decimal("-10.00"), "ZAR", NegativeStyle.BRACKETS)
+    assert cell == format_amount(Decimal("-10.00"), "ZAR", NegativeStyle.BRACKETS)
 
 
 # --------------------------------------------------------------------------- #

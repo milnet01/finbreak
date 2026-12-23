@@ -49,7 +49,7 @@ from finbreak.services.transactions import (
     to_display_decimal,
 )
 from finbreak.text import NUMBER_MASK
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui._table_state import (
     SortableItem,
     enable_sorting,
@@ -709,7 +709,7 @@ class AccountsWidget(QWidget):
             return self.tr("✓ balances reconcile")
         if recon.status is ReconciliationStatus.OFF:
             if recon.off_pair_count == 1:
-                money = _format_amount(
+                money = format_amount(
                     to_display_decimal(abs(recon.discrepancy_minor), exponent), symbol
                 )
                 return self.tr("⚠ off by {money}").format(money=money)

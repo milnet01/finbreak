@@ -552,7 +552,7 @@ read. The mitigation is the provisional *marking*, not the particular word, and
 every partial template still carries one.
 
 **`{amount}` is always a magnitude.** The strip renders
-`_format_amount(to_display_decimal(abs(v), exponent), symbol)` — the sign is
+`format_amount(to_display_decimal(abs(v), exponent), symbol)` — the sign is
 carried by the chosen template and never by the figure. `movement_minor` and
 `residual_minor` are the two signed fields in the design and they are exactly the
 two that feed these templates, so without the `abs` the `LOWER` and "better than
@@ -1120,7 +1120,7 @@ unguarded one, and the prefs write.
   *Breaks when:* an implementer writes three templates and interpolates "so far"
   ad hoc, so a mid-month cause or correction sentence is unqualified past tense
   about a month that is a third over — the mitigation §6.2 explicitly relies on;
-  or the signed `movement_minor` / `residual_minor` reach `_format_amount`
+  or the signed `movement_minor` / `residual_minor` reach `format_amount`
   unmodified, rendering "cost you -R500 less than your usual month".
   *Test:* two legs.
   (a) for each of the 18, assert the rendered label **contains that template's
@@ -1138,10 +1138,10 @@ unguarded one, and the prefs write.
   cell pin `residual_minor is None`, so slot 3 is absent by construction (§4.6).
   (b) **no rendered amount carries a sign**, asserted positively rather than by
   character search: for a slot rendering value `v`, build
-  `expected = _format_amount(to_display_decimal(abs(v), exponent), symbol)` and
+  `expected = format_amount(to_display_decimal(abs(v), exponent), symbol)` and
   assert the slot contains `expected` and contains neither `f"-{expected}"` nor
   `f"({expected})"`. A search for "`-` or `(` before a digit" **cannot fire** —
-  `_format_amount` composes `body = f"{sym} {magnitude}"` and returns
+  `format_amount` composes `body = f"{sym} {magnitude}"` and returns
   `f"-{body}"` or `f"({body})"`, so a signed amount reads `-R 500,00`, whose
   character after the sign is the currency symbol (verified against
   `ui/_amount.py`). Nor is the leg run "under both `NegativeStyle` settings":

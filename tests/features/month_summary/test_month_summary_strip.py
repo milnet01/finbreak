@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QLabel
 
 from finbreak.models import MonthCause, MonthSummary, MonthVerdict
 from finbreak.services.transactions import to_display_decimal
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui.month_summary import MonthSummaryStrip
 
 pytestmark = pytest.mark.features
@@ -82,7 +82,7 @@ def _render(qtbot, summary: MonthSummary) -> str:
 
 def _amount(value_minor: int) -> str:
     """What the strip must render for ``value_minor`` — a MAGNITUDE, always."""
-    return _format_amount(to_display_decimal(abs(value_minor), _EXP), _SYMBOL)
+    return format_amount(to_display_decimal(abs(value_minor), _EXP), _SYMBOL)
 
 
 _JUNE = "June"  # the source text; a catalog may give another form (FIBR-0473)
@@ -296,7 +296,7 @@ def test_INV14a_only_slot_one_carries_the_literal_so_far_prefix(qtbot) -> None:
 def test_INV14b_a_signed_field_renders_as_a_magnitude(
     qtbot, overrides, value_minor
 ) -> None:
-    """Asserted positively rather than by character search: ``_format_amount``
+    """Asserted positively rather than by character search: ``format_amount``
     composes ``body = f"{sym} {magnitude}"`` and returns ``f"-{body}"`` or
     ``f"({body})"``, so a signed amount reads ``-R 500,00`` — whose character
     after the sign is the currency symbol, not a digit."""

@@ -31,6 +31,6 @@ transaction table.
 | INV-8b | `test_INV8b_report_issue_opens_url` | the top-level Report-an-Issue action (right of Donate) calls `openUrl` once with the pinned `REPORT_ISSUE_URL` (the repo's `issues/new` form); a browser egress, not an app fetch (FIBR-0156) |
 | INV-9 | `test_INV9_manual_entry_roundtrip_from_home` / `_from_non_home` / `test_INV9_manual_entry_cancel_and_invalid` | Add inserts one tx + navigates to fresh Home from either context; Cancel/invalid insert nothing |
 | INV-9a | `test_INV9a_home_toggles_empty_and_table` | `HomeView.current_page().objectName()` is `home_page_empty` (0 tx) vs `home_page_table` (≥1 tx) |
-| INV-10 | `test_INV10_no_fixed_geometry_in_new_ui` + `test_INV10_format_amount_localised` | no numeric-literal `setGeometry/move/resize` in `ui/*.py`; `_format_amount` renders via `QLocale` |
+| INV-10 | `test_INV10_no_fixed_geometry_in_new_ui` + `test_INV10_format_amount_localised` | no numeric-literal `setGeometry/move/resize` in `ui/*.py`; `format_amount` renders via `QLocale` |
 
 Harness: reuses the FIBR-0004 `qtbot.waitSignal(dialog.completed/.unlocked)` real-Argon2id pattern on the happy paths; a monkeypatched `DeriveWorker` stub only for INV-2f's mid-flight assertion. All on-disk vaults live under `tmp_path`; no network, no real data.

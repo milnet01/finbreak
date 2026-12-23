@@ -24,7 +24,7 @@ from finbreak.importers.standard_bank import StandardBankImporter
 from finbreak.models import ColumnMapping
 from finbreak.services.auth import AuthService
 from finbreak.services.transactions import TransactionService, parse_transaction
-from finbreak.ui._amount import _format_amount, parse_amount_input
+from finbreak.ui._amount import format_amount, parse_amount_input
 from finbreak.ui.manual_entry import ManualEntryDialog
 
 pytestmark = pytest.mark.features
@@ -62,7 +62,7 @@ def service(paths) -> Iterator[AuthService]:
 
 
 def _magnitude(rendered: str) -> str:
-    """The magnitude of a ``_format_amount`` string: strip the ``-`` or ``( )``
+    """The magnitude of a ``format_amount`` string: strip the ``-`` or ``( )``
     negative wrapper, then the ``«symbol»␣`` prefix. The group separators inside
     the magnitude are NBSP/NNBSP, never the ASCII space the symbol is joined
     with, so partitioning on ``" "`` cannot cut the number."""
@@ -172,7 +172,7 @@ def test_INV1_parse_transaction_stays_c_locale_only_under_de_DE():
 
 
 # --------------------------------------------------------------------------- #
-# INV-2 — every _format_amount magnitude round-trips
+# INV-2 — every format_amount magnitude round-trips
 # --------------------------------------------------------------------------- #
 
 _ROUND_TRIP = (
@@ -186,14 +186,14 @@ _ROUND_TRIP = (
 
 @pytest.mark.parametrize("name", LOCALES)
 def test_INV2_every_format_amount_magnitude_round_trips(name):
-    """Anchored on the shipping _format_amount, never a re-render of its
+    """Anchored on the shipping format_amount, never a re-render of its
     toString line: a leg that renders the magnitude itself stays green when
-    _format_amount changes and the real round-trip breaks."""
+    format_amount changes and the real round-trip breaks."""
     with pinned(name):
         for value in _ROUND_TRIP:
-            magnitude = _magnitude(_format_amount(value, "ZAR"))
+            magnitude = _magnitude(format_amount(value, "ZAR"))
             assert parse_amount_input(magnitude) == abs(value), (
-                f"{name}: _format_amount({value}) magnitude {magnitude!r} must "
+                f"{name}: format_amount({value}) magnitude {magnitude!r} must "
                 "parse back to the magnitude it displayed"
             )
 
@@ -399,7 +399,7 @@ def test_INV8d_no_format_amount_magnitude_matches_the_guard(name):
     exponent 2, so a magnitude carries two decimals and two never match \\d{3}."""
     with pinned(name):
         for value in _ROUND_TRIP:
-            magnitude = _magnitude(_format_amount(value, "ZAR"))
+            magnitude = _magnitude(format_amount(value, "ZAR"))
             assert AMBIGUOUS_SHAPE.match(_guard_operand(magnitude)) is None, (
                 f"{name}: the guard would refuse the app's own {magnitude!r}"
             )
@@ -450,7 +450,7 @@ def test_INV9_hostile_looking_but_valid_input_returns_a_value():
 
 def test_INV9_sv_SE_accepts_a_typed_unicode_minus():
     """U+2212 IS sv_SE's negativeSign(), so this is what sign normalisation buys.
-    Not sourced from _format_amount, whose abs() means its output never carries
+    Not sourced from format_amount, whose abs() means its output never carries
     a sign at all."""
     with pinned("sv_SE"):
         assert parse_amount_input(f"{MINUS}1234,56") == Decimal("-1234.56")
@@ -525,7 +525,7 @@ _MAX_STORABLE = Decimal("92233720368547758.07")
 
 @pytest.mark.parametrize("name", LOCALES)
 def test_FIBR0327_a_large_amount_displays_the_digits_that_are_stored(name):
-    """FIBR-0327 — ``_format_amount`` built its magnitude with
+    """FIBR-0327 — ``format_amount`` built its magnitude with
     ``QLocale().toString(float(...), "f", d)``.
 
     Asserted on the DIGITS rather than on a whole formatted string, so the test
@@ -536,7 +536,7 @@ def test_FIBR0327_a_large_amount_displays_the_digits_that_are_stored(name):
     against.
     """
     with pinned(name):
-        rendered = _format_amount(_MAX_STORABLE, "ZAR")
+        rendered = format_amount(_MAX_STORABLE, "ZAR")
     digits = re.sub(r"\D", "", rendered)
     assert digits == "9223372036854775807", (
         f"{name}: the rendered amount must carry the stored digits.\n"
@@ -549,7 +549,7 @@ def test_FIBR0327_a_large_amount_displays_the_digits_that_are_stored(name):
 def test_FIBR0327_a_large_amount_still_round_trips(name):
     """The INV-2 round trip, at the size where float lost it."""
     with pinned(name):
-        magnitude = _magnitude(_format_amount(_MAX_STORABLE, "ZAR"))
+        magnitude = _magnitude(format_amount(_MAX_STORABLE, "ZAR"))
         assert parse_amount_input(magnitude) == _MAX_STORABLE, (
             f"{name}: {magnitude!r} must parse back to the amount displayed"
         )
@@ -560,7 +560,7 @@ def test_FIBR0327_grouping_follows_the_locale_not_a_fixed_three_digits():
     left to QLocale's integer overload rather than hand-rolled, so the exact
     render did not cost the locale its own rule."""
     with pinned("hi_IN"):
-        rendered = _format_amount(Decimal("12345678.00"), "ZAR")
+        rendered = format_amount(Decimal("12345678.00"), "ZAR")
     assert "1,23,45,678" in rendered, (
         "hi_IN groups by lakh, not by thousands.\n  actual: " + repr(rendered)
     )
@@ -589,8 +589,8 @@ def test_FIBR0398_an_amount_uses_one_digit_system(name):
     with pinned(name):
         locale = QLocale()
         own = {locale.toString(d) for d in range(10)}
-        shown = _format_amount(Decimal("2340.05"), "ZAR")
-        huge = _format_amount(Decimal("92233720368547758070.50"), "ZAR")
+        shown = format_amount(Decimal("2340.05"), "ZAR")
+        huge = format_amount(Decimal("92233720368547758070.50"), "ZAR")
     for text in (shown, huge):
         digits = [ch for ch in text if ch.isdigit()]
         assert digits and all(ch in own for ch in digits), text

@@ -29,12 +29,12 @@ Full contract: [`docs/specs/FIBR-0143.md`](../../../docs/specs/FIBR-0143.md).
 - **Empty branch (INV-4/D8).** A branch with no children → its pie is present but hidden
   and the shared `dashboard_pie_empty_{…}` placeholder shown.
 - **Header colour (D7).** With `amount_prefs.colour` on, the Expenditure header's name
-  **and** total are `_NEGATIVE_TEXT` and Income's are `_POSITIVE_TEXT`; off → default.
+  **and** total are `NEGATIVE_TEXT` and Income's are `POSITIVE_TEXT`; off → default.
 - **Net strip (INV-6).** Shows `summary().net`, sign-coloured when the pref is on.
 - **Recurring card (INV-5, unscoped INV-3).** With ≥1 confirmed item the
   `dashboard_recurring_{in,out,net}` labels equal
   `RecurringService.summary(today, currency)` for the scope's currency;
-  In / Out colours are **forced by role** (Out is `_NEGATIVE_TEXT` though `monthly_out`
+  In / Out colours are **forced by role** (Out is `NEGATIVE_TEXT` though `monthly_out`
   is a positive value); the hint shows only when **both directional totals are zero**
   (a net-zero-but-nonzero-directional case still shows figures); the card is **unscoped**
   by period and account — its figures do not change when the period selector, or the

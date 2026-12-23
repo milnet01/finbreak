@@ -31,7 +31,7 @@ from finbreak.services.reporting import (
 )
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.ui import language
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import format_amount
 
 _TODAY = date(2026, 1, 15)
 
@@ -286,8 +286,8 @@ def test_transfer_excluded_from_summary_but_marked_in_list(qapp, service):
     html, _ = _svc(service)._build_html(_options(account_ids=None), _TODAY)
     symbol = _symbol(service)
     # Summary income is the salary only — the +50 transfer leg is excluded.
-    assert _format_amount(Decimal("100.00"), symbol) in html
-    assert _format_amount(Decimal("150.00"), symbol) not in html
+    assert format_amount(Decimal("100.00"), symbol) in html
+    assert format_amount(Decimal("150.00"), symbol) not in html
     # The list is complete and marks both transfer legs.
     assert "to savings" in html and "from current" in html
     assert "⇄ Transfer" in html
@@ -403,7 +403,7 @@ def test_empty_account_set_is_empty_report_not_all(qapp, service):
     _add(service, a, 100_00)
     html, _ = _svc(service)._build_html(_options(account_ids=frozenset()), _TODAY)
     assert "By account" not in html
-    assert _format_amount(Decimal("100.00"), _symbol(service)) not in html  # empty
+    assert format_amount(Decimal("100.00"), _symbol(service)) not in html  # empty
 
 
 def test_report_is_always_rendered_on_a_light_page(qapp, service):
@@ -439,7 +439,7 @@ def test_known_total_appears_in_summary(qapp, service):
     html, _ = _svc(service)._build_html(
         _options(include_charts=False, include_transactions=False), _TODAY
     )
-    assert _format_amount(Decimal("200.00"), _symbol(service)) in html
+    assert format_amount(Decimal("200.00"), _symbol(service)) in html
 
 
 # --------------------------------------------------------------------------- #

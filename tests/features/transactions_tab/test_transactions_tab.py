@@ -511,7 +511,7 @@ def test_FIBR0105_amount_colour_marks_direction_when_on(qtbot, service, monkeypa
     from PySide6.QtCore import Qt
 
     from finbreak.services.auth import AmountPrefs
-    from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT
+    from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT
 
     _COL_DATE = 0
     view = _stub_view(
@@ -523,8 +523,8 @@ def test_FIBR0105_amount_colour_marks_direction_when_on(qtbot, service, monkeypa
     qtbot.addWidget(view)
     model = view._table.model()
     fg = Qt.ItemDataRole.ForegroundRole
-    assert model.index(0, _COL_AMOUNT).data(fg).color() == _NEGATIVE_TEXT
-    assert model.index(1, _COL_AMOUNT).data(fg).color() == _POSITIVE_TEXT
+    assert model.index(0, _COL_AMOUNT).data(fg).color() == NEGATIVE_TEXT
+    assert model.index(1, _COL_AMOUNT).data(fg).color() == POSITIVE_TEXT
     assert model.index(2, _COL_AMOUNT).data(fg) is None
     assert model.index(0, _COL_DATE).data(fg) is None
 
@@ -535,7 +535,7 @@ def test_FIBR0105_amount_colour_off_sets_no_foreground(qtbot, service, monkeypat
     from PySide6.QtCore import Qt
 
     from finbreak.services.auth import AmountPrefs
-    from finbreak.ui._amount import _NEGATIVE_TEXT
+    from finbreak.ui._amount import NEGATIVE_TEXT
 
     view = _stub_view(
         service,
@@ -546,7 +546,7 @@ def test_FIBR0105_amount_colour_off_sets_no_foreground(qtbot, service, monkeypat
     qtbot.addWidget(view)
     model = view._table.model()
     fg = Qt.ItemDataRole.ForegroundRole
-    assert model.index(0, _COL_AMOUNT).data(fg).color() == _NEGATIVE_TEXT
+    assert model.index(0, _COL_AMOUNT).data(fg).color() == NEGATIVE_TEXT
     view.set_amount_prefs(AmountPrefs("minus", False))
     assert model.index(0, _COL_AMOUNT).data(fg) is None
     assert model.index(1, _COL_AMOUNT).data(fg) is None
@@ -670,20 +670,20 @@ def test_FIBR0097_refresh_formats_only_painted_rows(qtbot, service, monkeypatch)
     QApplication.processEvents()
 
     calls = 0
-    real = module._format_amount
+    real = module.format_amount
 
     def counting(*args, **kwargs):
         nonlocal calls
         calls += 1
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(module, "_format_amount", counting)
+    monkeypatch.setattr(module, "format_amount", counting)
     view.refresh()
     QApplication.processEvents()
 
     assert 0 < calls < 200, (
         "FIBR-0097 INV-2: a refresh must format only the painted Amount cells.\n"
-        f"  _format_amount calls: {calls} for 2000 rows"
+        f"  format_amount calls: {calls} for 2000 rows"
     )
 
 
