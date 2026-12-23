@@ -160,9 +160,9 @@ Do not delete revoked entries — the history is the value.
 - **Tool / rule:** `debt-sweep:doc_drift` (and any reviewer reading
   ROADMAP headlines in isolation)
 - **Location:** finding signature — a ✅ bullet whose **headline**
-  names a symbol that does not exist. Seen at `ROADMAP.md:2011`
-  (FIBR-0069, `_signed_balance_from_tokens`) and `ROADMAP.md:2006`
-  (FIBR-0068, `_set_combo` "promoted to a shared UI util").
+  names a symbol that does not exist. Seen on FIBR-0069
+  (`_signed_balance_from_tokens`) and FIBR-0068 (`_set_combo` "promoted to a
+  shared UI util").
 - **Why this is a false positive:** in this project's ants-v1 roadmap
   format the headline records the work **as originally proposed**; the
   `Resolved:` body records what actually shipped, including any
@@ -170,13 +170,13 @@ Do not delete revoked entries — the history is the value.
   explicitly and correctly. FIBR-0069's body: *"Named `_signed_balance`
   (a single token) rather than the tentative
   `_signed_balance_from_tokens`, since every site passes one token"* —
-  and `src/finbreak/importers/standard_bank.py:191` defines
+  and `src/finbreak/importers/standard_bank.py` defines
   `_signed_balance`. FIBR-0068's body: *"IMPORTANT distinction
   surfaced, not forced: kept DISTINCT from
   `ImportWizardWidget._set_combo`, which is UNGUARDED by design …
   Merging them would have been a silent behavior change"* — and
-  `src/finbreak/ui/_widgets.py:6-9` repeats that rationale in the
-  module docstring, with `select_combo_data` at `:27`. Rewriting the
+  `src/finbreak/ui/_widgets.py` repeats that rationale in its
+  module docstring, beside `select_combo_data`. Rewriting the
   headlines to match the delivered names would **destroy** the
   proposed-vs-delivered contrast that makes each deviation legible.
   Rule for future sweeps: judge a shipped bullet's accuracy against

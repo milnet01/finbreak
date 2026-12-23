@@ -21,6 +21,9 @@ Sub-spec extracted from `documentation.md` for token efficiency:
 |----------|--------|
 | [roadmap-format.md](roadmap-format.md) | Detailed `ROADMAP.md` and `CHANGELOG.md` format spec — file-header marker, status / theme emojis, stable IDs (the generic `PROJ-NNNN` pattern — this project uses `FIBR-NNNN`), insertion semantics, `Kind:` / `Source:` taxonomy, current-work signaling, fold-in subsections, anti-patterns. Read when authoring either file or any tooling that consumes them. |
 
+[spec-format-overrides.md](spec-format-overrides.md) is this project's own:
+where its specs differ from the machine-global spec format.
+
 ## How they fit together
 
 The four Kind-scoped standards plus `ROADMAP.md` form a closed loop
@@ -52,7 +55,8 @@ existing code, no "ask the original author".
 
 Copy the eight standard files in this folder (the seven standards
 **plus** the `roadmap-format.md` sub-spec, which the closed loop
-above depends on — not this `README.md`) verbatim into your
+above depends on — not this `README.md` or
+`spec-format-overrides.md`) verbatim into your
 project's `docs/standards/`
 directory. They're intentionally
 project-agnostic: language-specific notes are guidance rather
