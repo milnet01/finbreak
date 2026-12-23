@@ -3288,6 +3288,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>finbreak 已解锁此保险库的密钥记录，但无法打开保险库文件本身——两者并不匹配，或保险库文件已损坏。如果您有备份，请恢复备份。</translation>
     </message>
     <message>
+        <source>This vault&apos;s file is damaged, so finbreak could not open it. If you have a backup, restore it.</source>
+        <translation>此保险库的文件已损坏，因此 finbreak 无法打开它。如果您有备份，请恢复备份。</translation>
+    </message>
+    <message>
         <source>finbreak&apos;s record of your recovery code is damaged, so it cannot be used. Your master password still opens this vault — use that, then set a new recovery code in Settings.</source>
         <translation>finbreak 中您的恢复码记录已损坏，无法使用。您的主密码仍可打开此保险库——请使用主密码，然后在“设置”中设置新的恢复码。</translation>
     </message>
@@ -3326,6 +3330,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
         <translation>finbreak 无法读取此保险库的安全设置文件（文件缺失或已损坏），因此无法解锁。如果您有保险库文件夹的备份，请恢复该备份。</translation>
+    </message>
+    <message>
+        <source>finbreak could not open this vault, because it is not allowed to read one of the vault&apos;s files. Check the permissions of your vault folder, then try again.</source>
+        <translation>finbreak 无法打开此保险库，因为它没有权限读取其中一个文件。请检查保险库文件夹的权限，然后重试。</translation>
     </message>
     <message>
         <source>The copy from before the update has been restored. Enter your password again to open it.</source>

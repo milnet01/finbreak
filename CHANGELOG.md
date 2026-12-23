@@ -53,6 +53,10 @@ signaling per
 
 ### Fixed
 
+- **Clearer messages when a vault or backup is damaged** (FIBR-0587, FIBR-0588)
+  A vault or backup cut short is called damaged, not a wrong password. A failed
+  vault upgrade no longer tells you to restore a backup when your vault is fine.
+
 - **Counts, chart dates and lists follow your language** (FIBR-0489, FIBR-0507)
   Counts use your language's digits and word forms. The 12-month chart shows
   month names you can read instead of a cut-off "2025-…". Accounts and

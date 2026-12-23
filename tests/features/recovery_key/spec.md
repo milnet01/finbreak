@@ -203,7 +203,7 @@ every credential, account and transaction here is synthetic
 
 - **INV-16** — `verify_rollback_copy` must not MODIFY the `.pre-v2` copy it
   exists to certify. Its own `probe.open(..., in_memory_temp=True)` omits
-  `migrate=False` — unlike `_opens`/`_reads_end_to_end` in the same module,
+  `migrate=False` — unlike `_opens`/`reads_end_to_end` in the same module,
   which both pass it for exactly this reason ("this is a question, not a
   use") — so `Vault.open`'s default `migrate=True` runs `run_migrations` and
   commits schema writes into the artefact S0 exists to leave untouched.
@@ -280,7 +280,7 @@ every credential, account and transaction here is synthetic
   sites" (security-model INV-3 is the wipe-key-material-in-finally rule
   itself). `vault_migration` is the one module that does not follow it:
   each of its six call sites mints a fresh, unnamed `bytearray(key)` copy
-  instead of passing `key` through — `_opens`, `_reads_end_to_end`,
+  instead of passing `key` through — `_opens`, `reads_end_to_end`,
   `_row_counts_or_none`, `verify_rollback_copy`, and `_convert`'s two opens
   (`live.open(bytearray(kek_master))`, `replacement.open(bytearray(dek),
   ...)`). Every copy is a second, un-wiped reference to live key material
@@ -306,7 +306,7 @@ every credential, account and transaction here is synthetic
   be if the site passed the real DEK through rather than copying it. The two
   legs together reach all six call sites: the migrate leg covers
   `verify_rollback_copy` and both `_convert` opens on a fresh, uninterrupted
-  `migrate_to_v2`; the resume leg covers `_opens`, `_reads_end_to_end` and
+  `migrate_to_v2`; the resume leg covers `_opens`, `reads_end_to_end` and
   `_row_counts_or_none` (each of the latter two called twice) via
   `resume()`'s branch 2. Neither leg prints a buffer's contents — only
   identity and whether it is still live.
@@ -608,10 +608,12 @@ every credential, account and transaction here is synthetic
   Source: FIBR-0582.
 
 - **INV-35** — What stops an unlock is named for what it is. A page the disk
-  will not give is the disk's, wherever it is met. A damaged page under a key
-  that fits is damage, never a wrong password, and an upgrade it stops says so.
-  A settings file the machine could not read is not called damaged. Where
-  nothing opens, a disk that refuses the older copy is named.
+  will not give is the disk's, wherever it is met. A damaged page, or a file cut
+  short, under a key that fits is damage, never a wrong password. An upgrade it
+  stops says so only when the damage is in the vault itself, not in the upgrade's
+  own copy. A settings file the machine could not read is not called damaged, and
+  one it may not read is named as such. Where nothing opens, a disk that refuses
+  the older copy is named.
   *Test:* the `test_FIBR0588_` tests in `test_migration.py` and
   `test_recovery_unlock.py`, and
   `test_recovery_unlock.py::test_FIBR0402_an_abandoned_migration_is_shown_after_unlock`.

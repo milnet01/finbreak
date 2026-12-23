@@ -3309,6 +3309,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>finbreak a déverrouillé l&apos;enregistrement de clé de ce coffre-fort, mais le fichier du coffre-fort lui-même n&apos;a pas pu être ouvert — les deux ne vont pas ensemble, ou le fichier du coffre-fort est endommagé. Si vous avez une sauvegarde, restaurez-la.</translation>
     </message>
     <message>
+        <source>This vault&apos;s file is damaged, so finbreak could not open it. If you have a backup, restore it.</source>
+        <translation>Le fichier de ce coffre-fort est endommagé, finbreak n&apos;a donc pas pu l&apos;ouvrir. Si vous avez une sauvegarde, restaurez-la.</translation>
+    </message>
+    <message>
         <source>finbreak&apos;s record of your recovery code is damaged, so it cannot be used. Your master password still opens this vault — use that, then set a new recovery code in Settings.</source>
         <translation>L&apos;enregistrement de votre code de récupération dans finbreak est endommagé&#xa0;: il ne peut donc pas être utilisé. Votre mot de passe principal ouvre toujours ce coffre-fort — utilisez-le, puis définissez un nouveau code de récupération dans Paramètres.</translation>
     </message>
@@ -3347,6 +3351,10 @@ Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la pro
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
         <translation>finbreak ne peut pas lire le fichier des paramètres de sécurité de ce coffre-fort (il est manquant ou endommagé)&#xa0;: le coffre-fort ne peut donc pas être déverrouillé. Si vous avez une sauvegarde de votre dossier de coffre-fort, restaurez-la.</translation>
+    </message>
+    <message>
+        <source>finbreak could not open this vault, because it is not allowed to read one of the vault&apos;s files. Check the permissions of your vault folder, then try again.</source>
+        <translation>finbreak n&apos;a pas pu ouvrir ce coffre-fort, car il n&apos;est pas autorisé à lire l&apos;un de ses fichiers. Vérifiez les autorisations de votre dossier de coffre-fort, puis réessayez.</translation>
     </message>
     <message>
         <source>The copy from before the update has been restored. Enter your password again to open it.</source>

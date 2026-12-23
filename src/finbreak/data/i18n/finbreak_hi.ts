@@ -3309,6 +3309,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>finbreak ने इस वॉल्ट का कुंजी रिकॉर्ड अनलॉक कर लिया, लेकिन वॉल्ट फ़ाइल ख़ुद नहीं खुल सकी — या तो ये दोनों एक-दूसरे के नहीं हैं, या वॉल्ट फ़ाइल ख़राब है। अगर आपके पास बैकअप है, तो उसे रीस्टोर करें।</translation>
     </message>
     <message>
+        <source>This vault&apos;s file is damaged, so finbreak could not open it. If you have a backup, restore it.</source>
+        <translation>इस वॉल्ट की फ़ाइल ख़राब है, इसलिए finbreak इसे नहीं खोल सका। अगर आपके पास बैकअप है, तो उसे रीस्टोर करें।</translation>
+    </message>
+    <message>
         <source>finbreak&apos;s record of your recovery code is damaged, so it cannot be used. Your master password still opens this vault — use that, then set a new recovery code in Settings.</source>
         <translation>आपके रिकवरी कोड का जो रिकॉर्ड finbreak रखता है, वह ख़राब है, इसलिए उसका उपयोग नहीं किया जा सकता। आपका मास्टर पासवर्ड अब भी यह वॉल्ट खोलता है — उसका उपयोग करें, फिर सेटिंग्स में एक नया रिकवरी कोड सेट करें।</translation>
     </message>
@@ -3347,6 +3351,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
         <translation>finbreak इस वॉल्ट की सुरक्षा-सेटिंग्स वाली फ़ाइल नहीं पढ़ सकता (वह गायब है या ख़राब है), इसलिए इसे अनलॉक नहीं किया जा सकता। अगर आपके पास अपने वॉल्ट फ़ोल्डर का बैकअप है, तो उसे रीस्टोर करें।</translation>
+    </message>
+    <message>
+        <source>finbreak could not open this vault, because it is not allowed to read one of the vault&apos;s files. Check the permissions of your vault folder, then try again.</source>
+        <translation>finbreak यह वॉल्ट नहीं खोल सका, क्योंकि उसे वॉल्ट की एक फ़ाइल पढ़ने की अनुमति नहीं है। अपने वॉल्ट फ़ोल्डर की अनुमतियाँ जाँचें, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
         <source>The copy from before the update has been restored. Enter your password again to open it.</source>

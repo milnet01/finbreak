@@ -791,7 +791,7 @@ def _rollback_offered(
             migrate_to_v2(
                 vault_path, sidecar_path, bytearray(_key), on_step=abort_before_s6
             )
-        monkeypatch.setattr(vault_migration, "_reads_end_to_end", lambda *a, **k: False)
+        monkeypatch.setattr(vault_migration, "reads_end_to_end", lambda *a, **k: False)
     elif branch == "branch 2":
         vault_path, sidecar_path, _key, _digests = _stalled_before_s5_with_filler(
             tmp_path, "b2"
@@ -1466,7 +1466,7 @@ def test_s6_keeps_the_copy_when_the_vault_does_not_read_end_to_end(
     # The vault opens and does not read. Interposed rather than byte-flipped so
     # the leg is about the DECISION -- open-is-enough versus reads-end-to-end --
     # rather than about how a particular page happens to fail.
-    monkeypatch.setattr(vault_migration, "_reads_end_to_end", lambda *a, **k: False)
+    monkeypatch.setattr(vault_migration, "reads_end_to_end", lambda *a, **k: False)
 
     # The unlock no longer succeeds: keeping the copy is not the same as
     # OFFERING it, and branch 1 matches at every later unlock, so returning
@@ -1598,7 +1598,7 @@ def test_branch_1_offers_the_pre_upgrade_copy_when_unreadable(tmp_path: Path) ->
         "  expected: True\n"
         f"  actual:   {opens}"
     )
-    reads_end_to_end = vault_migration._reads_end_to_end(vault_path, dek, compat)
+    reads_end_to_end = vault_migration.reads_end_to_end(vault_path, dek, compat)
     assert reads_end_to_end is False, (
         "precondition: the damaged database must NOT read end to end, or this "
         "leg is exercising branch 1's ordinary path rather than the "
@@ -1668,7 +1668,7 @@ def test_branch_1_still_opens_when_there_is_no_copy_to_offer(
     copy_vault.unlink()
     copy_sidecar.unlink()
 
-    monkeypatch.setattr(vault_migration, "_reads_end_to_end", lambda *a, **k: False)
+    monkeypatch.setattr(vault_migration, "reads_end_to_end", lambda *a, **k: False)
 
     # No raise: there is nothing to offer, so this stays the pre-C1 behaviour,
     # and the leg exists to keep it that way -- raising unconditionally would
@@ -1796,7 +1796,7 @@ def test_branch_2_does_not_swap_the_live_vault_for_a_damaged_replacement(
         "  expected: True\n"
         f"  actual:   {opens}"
     )
-    reads_end_to_end = vault_migration._reads_end_to_end(migrating_db, dek, compat)
+    reads_end_to_end = vault_migration.reads_end_to_end(migrating_db, dek, compat)
     assert reads_end_to_end is False, (
         "precondition: the damaged replacement must NOT read end to end, or "
         "this leg is exercising the ordinary branch-2 path rather than the "
@@ -1804,7 +1804,7 @@ def test_branch_2_does_not_swap_the_live_vault_for_a_damaged_replacement(
         "  expected: False\n"
         f"  actual:   {reads_end_to_end}"
     )
-    live_reads = vault_migration._reads_end_to_end(vault_path, kek, None)
+    live_reads = vault_migration.reads_end_to_end(vault_path, kek, None)
     assert live_reads is True, (
         "precondition: the live vault.db must still be the user's intact "
         "v1 database before resume() runs.\n"
@@ -1880,7 +1880,7 @@ def test_branch_2_does_not_swap_in_a_sound_but_short_replacement(
 
     # Precondition: it is SOUND. Without this the leg passes on the integrity
     # half and proves nothing about the row compare it exists for.
-    sound = vault_migration._reads_end_to_end(migrating_db, dek, compat)
+    sound = vault_migration.reads_end_to_end(migrating_db, dek, compat)
     assert sound is True, (
         "precondition: deleting rows must leave the replacement internally "
         "sound, or this leg is re-testing the damage check.\n"
@@ -1938,7 +1938,7 @@ def test_branch_2_keeps_the_replacement_when_the_live_vault_cannot_be_compared(
     dek = unwrap_slot(MASTER_PASSWORD, sidecar, SLOT_MASTER)
     compat = vault_migration.read_sidecar_v2(sidecar_path).cipher_compatibility
 
-    reads = vault_migration._reads_end_to_end(migrating_db, dek, compat)
+    reads = vault_migration.reads_end_to_end(migrating_db, dek, compat)
     assert reads is True, (
         "precondition: the replacement must be SOUND, or the leg is exercising "
         "the debris path rather than the cannot-compare one.\n"
@@ -2060,7 +2060,7 @@ def test_verify_rollback_copy_does_not_modify_the_copy(
 ) -> None:
     """FIBR-0313 H2, first half: ``verify_rollback_copy``'s own
     ``probe.open(bytearray(key), in_memory_temp=True)`` omits ``migrate=False``
-    -- unlike ``_opens``/``_reads_end_to_end`` in this same module, which both
+    -- unlike ``_opens``/``reads_end_to_end`` in this same module, which both
     pass it for exactly this reason ("this is a question, not a use", per
     their own docstrings). ``Vault.open``'s default is ``migrate=True``, so
     opening the copy to CERTIFY it runs ``run_migrations`` and COMMITS
@@ -2417,7 +2417,7 @@ def test_migrate_to_v2_passes_its_callers_key_through_without_copying(
     ``live.open`` on the live vault and ``replacement.open`` on the
     ``.migrating`` replacement, the same caller function distinguished here by
     the database each opens. The other three
-    (``_opens``, ``_reads_end_to_end``, ``_row_counts_or_none``) are
+    (``_opens``, ``reads_end_to_end``, ``_row_counts_or_none``) are
     resume-only and are covered by the sibling leg below.
 
     KEK-master is THIS TEST's own buffer, handed to ``migrate_to_v2`` and
@@ -2447,7 +2447,7 @@ def test_resume_branch_2_passes_its_callers_keys_through_without_copying(
     """``resume()`` through branch 2 (crash between S4 and S5, sound
     replacement) reaches the four M4 sites the migrate leg above does not:
     ``_opens`` (branch 1's own failed check against the still-v1 live
-    database, handed the DEK), ``_reads_end_to_end`` (called twice --
+    database, handed the DEK), ``reads_end_to_end`` (called twice --
     ``vault.db.migrating``'s soundness and the swapped-in live vault's, both
     handed the DEK) and ``_row_counts_or_none`` (called twice -- the live v1
     database with the KEK, the replacement with the DEK).
@@ -2489,7 +2489,7 @@ def test_resume_branch_2_passes_its_callers_keys_through_without_copying(
         watched,
         expected_callers={
             "_opens",
-            "_reads_end_to_end",
+            "reads_end_to_end",
             "_row_counts_or_none",
             "verify_rollback_copy",
         },
@@ -2757,7 +2757,7 @@ def test_the_resume_row_compare_logs_table_names_not_counts(
     vault_path, sidecar_path, key, _digests = _fresh_v1_vault(tmp_path, "resume-counts")
     migrating = _suffixed(vault_path, MIGRATING_SUFFIX)
 
-    monkeypatch.setattr(vault_migration, "_reads_end_to_end", lambda *a, **k: True)
+    monkeypatch.setattr(vault_migration, "reads_end_to_end", lambda *a, **k: True)
     # accounts agrees, transactions does not -- so a message naming every table
     # would pass an "is the table named" check while still saying too much.
     answers = [
@@ -3089,7 +3089,7 @@ _FULL_READ_SHORT_OF_MEMORY = r"""
 import sys
 from pathlib import Path
 from sqlcipher3 import dbapi2
-from finbreak.services.vault_migration import _reads_end_to_end
+from finbreak.services.vault_migration import reads_end_to_end
 
 path, key = Path(sys.argv[1]), bytearray.fromhex(sys.argv[2])
 keep = dbapi2.connect(":memory:")
@@ -3098,7 +3098,7 @@ answers = set()
 for limit in range(800_000, 40_000, -40_000):
     keep.execute(f"PRAGMA hard_heap_limit = {limit}").fetchall()
     try:
-        answers.add(str(_reads_end_to_end(path, key, None)))
+        answers.add(str(reads_end_to_end(path, key, None)))
     except MemoryError:
         answers.add("MemoryError")
 print(sorted(answers))
@@ -3151,7 +3151,7 @@ def test_FIBR0583_a_damaged_page_that_reads_as_a_shortage_is_damage(
         handle.write(bytes([byte[0] ^ 0xFF]))
 
     for sql, answer in (
-        ("PRAGMA integrity_check", vault_migration._reads_end_to_end),
+        ("PRAGMA integrity_check", vault_migration.reads_end_to_end),
         ("SELECT count(*)", vault_migration._row_counts_or_none),
     ):
         monkeypatch.setattr(vault_migration, "Vault", faulty_vault(sql, MemoryError()))
@@ -3178,7 +3178,7 @@ def test_FIBR0583_a_page_the_disk_will_not_give_is_not_damage(
         vault_migration, "Vault", faulty_vault("PRAGMA integrity_check", fault, row)
     )
     with pytest.raises(OSError):
-        vault_migration._reads_end_to_end(tmp_path / "v.db", key, None)
+        vault_migration.reads_end_to_end(tmp_path / "v.db", key, None)
 
 
 def test_FIBR0583_a_vault_another_program_holds_is_not_damaged(
@@ -3239,3 +3239,63 @@ def test_FIBR0588_an_upgrade_a_damaged_page_stops_is_reported_as_damage(
     assert service.unlock(bytearray(MASTER_PASSWORD)) is True, "precondition"
     assert service.consume_migration_failure() == "damaged"
     service.lock()
+
+
+def test_FIBR0588_a_locked_vault_under_a_wrong_key_is_not_damaged(
+    tmp_path: Path,
+) -> None:
+    """Under a wrong key every page fails its check, so a lock met first was
+    reported as damage."""
+    path = tmp_path / "v.db"
+    vault, _params, key = create_v1_vault(path, tmp_path / "v.json")
+    vault.close()
+    holder = dbapi2.connect(str(path), isolation_level=None)
+    holder.execute(f"PRAGMA key = \"x'{key.hex()}'\"")
+    holder.execute("PRAGMA locking_mode = EXCLUSIVE")
+    holder.execute("BEGIN EXCLUSIVE")
+    try:
+        with pytest.raises(OSError, match="locked"):
+            Vault(path, tmp_path / "v.json").open(bytearray(32))
+    finally:
+        holder.close()
+
+
+def test_FIBR0588_damage_in_the_upgrades_own_copy_is_not_the_vaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The notice said the vault was damaged and to restore a backup, which would
+    replace a whole vault with older data."""
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "whole")
+    real = vault_migration._fsync
+
+    def spoils_the_copy(path: Path) -> None:
+        real(path)
+        if path == vault_migration.migrating_copy_path(vault_path):
+            with path.open("r+b") as handle:
+                handle.seek(-100, 2)
+                byte = handle.read(1)
+                handle.seek(-1, 1)
+                handle.write(bytes([byte[0] ^ 0xFF]))
+
+    monkeypatch.setattr(vault_migration, "_fsync", spoils_the_copy)
+    service = AuthService(vault_path, sidecar_path)
+    assert service.unlock(bytearray(MASTER_PASSWORD)) is True, "precondition"
+    assert service.consume_migration_failure() == "machine"
+    service.lock()
+
+
+def test_FIBR0588_an_older_copys_key_record_the_disk_refuses_is_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reader wraps the fault, so it counted as "no copy"."""
+
+    def refused(*_args: Any) -> None:
+        raise KdfPolicyError("unreadable") from OSError(5, "Input/output error")
+
+    monkeypatch.setattr(vault_migration, "verify_rollback_copy", refused)
+    paths = (tmp_path / "v.db", tmp_path / "v.json")
+    with pytest.raises(OSError, match="Input/output"):
+        vault_migration.rollback_copy_is_usable(
+            *paths, bytearray(32), disk_refusal_raises=True
+        )
+    assert not vault_migration.rollback_copy_is_usable(*paths, bytearray(32))

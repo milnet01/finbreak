@@ -682,6 +682,9 @@ class AuthService:
                 # secure its rollback copy so the user can free space and retry,
                 # and a log line alone left every unlock repeating the whole-vault
                 # copy with nothing shown (FIBR-0402).
+                # The damage may be in a copy the upgrade had just written, and
+                # "restore a backup" is bad advice over a whole vault.
+                damaged = damaged and self._vault_is_damaged(key)
                 opened = self._open_with(key, None)
                 if opened:
                     self._migration_failed = "damaged" if damaged else "machine"
@@ -716,6 +719,18 @@ class AuthService:
         """
         notice, self._just_migrated = self._just_migrated, False
         return notice
+
+    def _vault_is_damaged(self, key: bytearray) -> bool:
+        """Whether the vault's own file is damaged. A machine fault that stops the
+        check is no yes. Asked on a connection of its own: one that has met a
+        damaged page answers every later query with an error."""
+        try:
+            return not vault_migration.reads_end_to_end(
+                self._vault.vault_path, key, None
+            )
+        except (OSError, MemoryError):
+            log.exception("could not check the vault after its upgrade failed")
+            return False
 
     def consume_migration_failure(self) -> MigrationFailure | None:
         """Once, why this unlock could not convert a v1 vault it tried to,

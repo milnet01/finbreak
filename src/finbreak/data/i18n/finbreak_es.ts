@@ -3309,6 +3309,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>finbreak ha desbloqueado el registro de claves de esta bóveda, pero no se pudo abrir el propio archivo de la bóveda — los dos no se corresponden o el archivo de la bóveda está dañado. Si tienes una copia de seguridad, restáurala.</translation>
     </message>
     <message>
+        <source>This vault&apos;s file is damaged, so finbreak could not open it. If you have a backup, restore it.</source>
+        <translation>El archivo de esta bóveda está dañado, así que finbreak no pudo abrirlo. Si tienes una copia de seguridad, restáurala.</translation>
+    </message>
+    <message>
         <source>finbreak&apos;s record of your recovery code is damaged, so it cannot be used. Your master password still opens this vault — use that, then set a new recovery code in Settings.</source>
         <translation>El registro que guarda finbreak de tu código de recuperación está dañado, así que no se puede usar. Tu contraseña maestra sigue abriendo esta bóveda — úsala y después configura un nuevo código de recuperación en Ajustes.</translation>
     </message>
@@ -3347,6 +3351,10 @@ No se borra nada si dices que No — puedes hacerlo la próxima vez.</translatio
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
         <translation>finbreak no puede leer el archivo de configuración de seguridad de esta bóveda (falta o está dañado), así que no se puede desbloquear. Si tienes una copia de seguridad de la carpeta de tu bóveda, restáurala.</translation>
+    </message>
+    <message>
+        <source>finbreak could not open this vault, because it is not allowed to read one of the vault&apos;s files. Check the permissions of your vault folder, then try again.</source>
+        <translation>finbreak no pudo abrir esta bóveda porque no tiene permiso para leer uno de sus archivos. Comprueba los permisos de la carpeta de tu bóveda y vuelve a intentarlo.</translation>
     </message>
     <message>
         <source>The copy from before the update has been restored. Enter your password again to open it.</source>

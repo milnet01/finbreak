@@ -54,6 +54,7 @@ from finbreak.ui._unlock_throttle import (
 from finbreak.ui._worker import DeriveWorker, settle
 from finbreak.ui.icons import icon
 from finbreak.ui.recovery_key import RecoveryCodeField
+from finbreak.vault import DamagedDatabaseError
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +75,21 @@ def _pairing_broken() -> str:
         "could not be opened — the two do not belong together, or the vault file "
         "is damaged. If you have a backup, restore it.",
     )
+
+
+def _vault_file_damaged() -> str:
+    """The key fits, so nothing is said of a mismatch."""
+    return QCoreApplication.translate(
+        "UnlockDialog",
+        "This vault's file is damaged, so finbreak could not open it. If you "
+        "have a backup, restore it.",
+    )
+
+
+def _state_error_text(fault: VaultStateError) -> str:
+    if isinstance(fault.__cause__, DamagedDatabaseError):
+        return _vault_file_damaged()
+    return _pairing_broken()
 
 
 # § 13.3's terminal branch, where a verified pre-upgrade copy is beside the
@@ -174,9 +190,21 @@ def _unreadable_settings_file(fault: KdfPolicyError, damaged: str) -> str:
     cause = fault.__cause__
     if isinstance(cause, MemoryError):
         return _short_of_memory()
+    if isinstance(cause, PermissionError):
+        return _not_permitted()
     if isinstance(cause, OSError) and not isinstance(cause, FileNotFoundError):
         return _disk_refused()
     return damaged
+
+
+def _not_permitted() -> str:
+    """Freeing space does not help here, so it is not the disk message."""
+    return QCoreApplication.translate(
+        "UnlockDialog",
+        "finbreak could not open this vault, because it is not allowed to read "
+        "one of the vault's files. Check the permissions of your vault folder, "
+        "then try again.",
+    )
 
 
 def _short_of_memory() -> str:
@@ -539,10 +567,10 @@ class UnlockDialog(QDialog):
             )
             self.unlock_failed.emit()
             return
-        except VaultStateError:
+        except VaultStateError as exc:
             # No rollback arm: § 13.3's ladder, which raises that offer, runs
             # from the master slot alone (see `_offer_rollback`).
-            self._error.setText(_pairing_broken())
+            self._error.setText(_state_error_text(exc))
             self.unlock_failed.emit()
             return
         except OSError:
@@ -585,13 +613,13 @@ class UnlockDialog(QDialog):
             )
             self.unlock_failed.emit()
             return
-        except VaultStateError:
+        except VaultStateError as exc:
             # The slot unwrapped but SQLCipher refused the DEK: the sidecar and
             # the database are from different vaults, or the database is damaged.
             # Give it its own message — it is indistinguishable to the user from
             # a wrong password, and the consequences differ absolutely, so the
             # destructive reset is never suggested from this state (§ 6).
-            self._error.setText(_pairing_broken())
+            self._error.setText(_state_error_text(exc))
             self.unlock_failed.emit()
             return
         except SchemaVersionError:

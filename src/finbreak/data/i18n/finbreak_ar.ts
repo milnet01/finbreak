@@ -3393,6 +3393,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>فتح finbreak سجلّ مفتاح هذه الخزنة، لكن تعذّر فتح ملف الخزنة نفسه — إما أن الاثنين لا ينتميان إلى بعضهما، أو أن ملف الخزنة تالف. إذا كانت لديك نسخة احتياطية، فاستعدها.</translation>
     </message>
     <message>
+        <source>This vault&apos;s file is damaged, so finbreak could not open it. If you have a backup, restore it.</source>
+        <translation>ملف هذه الخزنة تالف، لذا تعذّر على finbreak فتحه. إذا كانت لديك نسخة احتياطية، فاستعدها.</translation>
+    </message>
+    <message>
         <source>finbreak&apos;s record of your recovery code is damaged, so it cannot be used. Your master password still opens this vault — use that, then set a new recovery code in Settings.</source>
         <translation>سجلّ finbreak الخاص برمز الاسترداد تالف، لذا لا يمكن استخدامه. ما زالت كلمة المرور الرئيسية تفتح هذه الخزنة — استخدمها، ثم عيّن رمز استرداد جديدًا من الإعدادات.</translation>
     </message>
@@ -3431,6 +3435,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing or damaged), so it can&apos;t be unlocked. If you have a backup of your vault folder, restore it.</source>
         <translation>لا يستطيع finbreak قراءة ملف إعدادات الأمان لهذه الخزنة (فهو مفقود أو تالف)، لذا لا يمكن فتح قفلها. إذا كانت لديك نسخة احتياطية من مجلد خزنتك، فاستعدها.</translation>
+    </message>
+    <message>
+        <source>finbreak could not open this vault, because it is not allowed to read one of the vault&apos;s files. Check the permissions of your vault folder, then try again.</source>
+        <translation>تعذّر على finbreak فتح هذه الخزنة، لأنه غير مسموح له بقراءة أحد ملفاتها. تحقق من أذونات مجلد خزنتك، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>The copy from before the update has been restored. Enter your password again to open it.</source>

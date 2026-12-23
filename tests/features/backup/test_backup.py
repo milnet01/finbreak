@@ -2905,3 +2905,20 @@ def test_FIBR0587_a_rekey_that_did_nothing_replaces_nothing(tmp_path, monkeypatc
     with pytest.raises(BackupWriteError):
         BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
     _assert_unchanged(d, vb, sb)
+
+
+def test_FIBR0587_a_backup_cut_between_two_pages_is_damaged(tmp_path):
+    """Every page left in it is whole, so the page check finds nothing."""
+    from finbreak.errors import BackupDamagedError
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    with zipfile.ZipFile(fbk) as zf:
+        db = zf.read("vault.db")
+    bad = tmp_path / "cut.fbk"
+    _write_fbk_with_db(fbk, bad, db[:-8192])
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    with pytest.raises(BackupDamagedError):
+        BackupService(auth.vault, auth).restore_backup(bad, _BACKUP_PW, _M2)
+    _assert_unchanged(d, vb, sb)
+    verdict = BackupService(auth.vault, auth).verify_backup(bad, _BACKUP_PW)
+    assert verdict == VerifyResult(False, None, None, "corrupt")

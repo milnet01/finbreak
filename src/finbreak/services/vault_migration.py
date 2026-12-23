@@ -203,7 +203,7 @@ def _opens(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
     return True
 
 
-def _reads_end_to_end(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
+def reads_end_to_end(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
     """``True`` iff ``key`` opens ``db_path`` AND every page of it reads back.
 
     The strong form of :func:`_opens`, and the difference is the one
@@ -331,7 +331,7 @@ def _replacement_verdict(
     file, and this returns ``UNCOMPARABLE`` for it rather than the ``False``
     branch 2 acted on destructively (FIBR-0337 H1).
     """
-    if not _reads_end_to_end(migrating_db, dek, cipher_compat):
+    if not reads_end_to_end(migrating_db, dek, cipher_compat):
         return _Replacement.UNSOUND
     live_counts = _row_counts_or_none(vault_path, kek_master, None)
     if live_counts is None:
@@ -758,8 +758,10 @@ def rollback_copy_is_usable(
     try:
         verify_rollback_copy(copy_vault, copy_sidecar, key)
     except (VaultStateError, KdfPolicyError, DatabaseError, OSError) as exc:
-        if disk_refusal_raises and isinstance(exc, OSError):
-            raise
+        # The key-record reader wraps what the machine refused.
+        fault = exc if isinstance(exc, OSError) else exc.__cause__
+        if disk_refusal_raises and isinstance(fault, OSError | MemoryError):
+            raise fault from exc
         log.info("no usable pre-upgrade copy beside the vault: %s", exc)
         return False
     return True
@@ -905,7 +907,7 @@ def _finish_if_readable(
     caller goes on to open the vault as before. That state is INV-7 already
     broken with no route back, which this cannot mend and does not pretend to.
     """
-    if not _reads_end_to_end(vault_path, dek, cipher_compat):
+    if not reads_end_to_end(vault_path, dek, cipher_compat):
         log.warning(
             "migration resume: the vault opens but does not read end to end; "
             "keeping the pre-upgrade copy and leaving the migration pending"

@@ -138,15 +138,26 @@ _DAMAGED_PAGE = re.compile(r"HMAC verification failed|page \d+ has an invalid si
 # SQLite's code for a file the key does not open. Every page fails its check
 # under a wrong key, so there the check says nothing.
 _NOT_A_DATABASE = 26
+# Its code for a file whose first page the key opens and whose content is wrong.
+_CORRUPT = 11
+
+
+def _failing_pages(conn: dbapi2.Connection) -> list[str]:
+    with machine_faults_named():
+        rows = conn.execute("PRAGMA cipher_integrity_check").fetchall()
+    return [str(row[0]) for row in rows]
+
+
+def _first_page_fails(rows: list[str]) -> bool:
+    return any(re.search(r"HMAC verification failed for page 1$", r) for r in rows)
 
 
 def refuse_damaged_pages(conn: dbapi2.Connection) -> None:
     """Check each page of the open database against its HMAC, short of memory or
     not (measured 2026-12-23, FIBR-0583): ``DamagedDatabaseError`` for a page that
     fails, ``OSError`` for one the disk would not give."""
-    with machine_faults_named():
-        rows = conn.execute("PRAGMA cipher_integrity_check").fetchall()
-    unread = [str(row[0]) for row in rows if not _DAMAGED_PAGE.match(str(row[0]))]
+    rows = _failing_pages(conn)
+    unread = [row for row in rows if not _DAMAGED_PAGE.match(row)]
     if unread:
         raise OSError(errno.EIO, unread[0])
     if rows:
@@ -166,12 +177,20 @@ def file_faults_told_apart(conn: dbapi2.Connection) -> Iterator[None]:
         with machine_faults_named():
             yield
     except (dbapi2.DatabaseError, MemoryError, OSError) as exc:
-        if getattr(exc, "sqlite_errorcode", 0) == _NOT_A_DATABASE:
+        code = getattr(exc, "sqlite_errorcode", 0) & 0xFF
+        if code == _NOT_A_DATABASE:
             raise
         try:
+            if _first_page_fails(_failing_pages(conn)):
+                raise exc  # as under a wrong key, so nothing says it is damage
             refuse_damaged_pages(conn)
-        except (dbapi2.DatabaseError, OSError) as found:
+        except (dbapi2.DatabaseError, OSError, MemoryError) as found:
+            if found is exc:
+                raise
             raise found from exc
+        if code == _CORRUPT:
+            # Every page left is whole, as in a file cut short between two.
+            raise DamagedDatabaseError(str(exc)) from exc
         raise
 
 

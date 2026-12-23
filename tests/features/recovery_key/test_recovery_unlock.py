@@ -1492,3 +1492,34 @@ def test_FIBR0505_no_show_button_without_a_recovery_code(
     service.lock()
     dialog = _dialog(qtbot, service)
     assert dialog.findChild(QToolButton, "unlock_show_recovery_code").isHidden()
+
+
+@pytest.mark.parametrize("cut_pages", [1, 3])
+def test_FIBR0588_an_old_vault_cut_short_is_not_a_wrong_password(
+    qtbot: Any, paths: tuple[Path, Path], service: AuthService, cut_pages: int
+) -> None:
+    """Cut between two pages, every page that is left passes its check."""
+    vault, _params, key = create_v1_vault(*paths)
+    vault.close()
+    size = paths[0].stat().st_size
+    with paths[0].open("r+b") as handle:
+        handle.truncate(size - cut_pages * 4096)
+    dialog = _dialog(qtbot, service)
+    dialog._on_derived(key)
+    assert "file is damaged" in dialog._error.text(), dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 0
+    assert key == bytearray(32), "security-model INV-3"
+
+
+def test_FIBR0588_a_settings_file_not_allowed_to_be_read_says_so(
+    qtbot: Any, service: AuthService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Freeing disk space, which it advised, does not help."""
+
+    def refused(*_args: Any) -> None:
+        raise KdfPolicyError("unreadable") from PermissionError(13, "Permission denied")
+
+    dialog = _dialog(qtbot, service)
+    monkeypatch.setattr(service, "complete_unlock", refused)
+    dialog._on_derived(bytearray(32))
+    assert "not allowed to read" in dialog._error.text(), dialog._error.text()
