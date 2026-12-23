@@ -12,6 +12,7 @@ downgrade; a vault newer than this build is refused, not silently downgraded.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from sqlcipher3 import dbapi2
@@ -73,14 +74,16 @@ def run_migrations(conn: dbapi2.Connection) -> None:
             f"({LATEST_SCHEMA_VERSION}); upgrade finbreak"
         )
     for target in range(current + 1, LATEST_SCHEMA_VERSION + 1):
-        _MIGRATIONS[target](conn)
-        log.info("migrated schema to version %d", target)
+        # ``False`` is a step that found its work already done; it is not logged as
+        # run.
+        if _MIGRATIONS[target](conn) is not False:
+            log.info("migrated schema to version %d", target)
 
 
 def _migrate_to_v2(conn: dbapi2.Connection) -> None:
     """v1->v2: add ``accounts``, seed one Default, and rebuild ``transactions``
     with a required ``account_id`` foreign key, backfilling every existing row
-    to the Default account. One atomic unit (INV-4)."""
+    to the Default account. One atomic unit (FIBR-0005 INV-4)."""
     with owned_transaction(conn):
         conn.execute(
             "CREATE TABLE accounts("
@@ -117,7 +120,7 @@ def _migrate_to_v3(conn: dbapi2.Connection) -> None:
     """v2->v3: add the self-referential ``categories`` table and seed the two
     Type roots (Income/Expenditure) + their default categories. A ``CREATE`` +
     seed ``INSERT``s only — no table rebuild — but still one atomic unit
-    (INV-4): with the vault's ``isolation_level=""`` the driver does not
+    (FIBR-0005 INV-4): with the vault's ``isolation_level=""`` the driver does not
     implicitly ``BEGIN`` around the ``CREATE`` (DDL), so a failure mid-seed
     could otherwise leave an empty ``categories`` table (a half-migrated
     v2.5). The explicit ``BEGIN`` — the step's first statement, discrete
@@ -155,7 +158,7 @@ def _migrate_to_v4(conn: dbapi2.Connection) -> None:
     ``isolation_level=""`` the driver does not implicitly ``BEGIN`` around DDL,
     so a failure between the two ``CREATE``s could leave a half-built v3.5. The
     explicit ``BEGIN`` — the step's first statement, discrete ``execute`` calls
-    so the runner owns the transaction — makes it all-or-nothing (INV-8)."""
+    so the runner owns the transaction — makes it all-or-nothing (FIBR-0007 INV-8)."""
     with owned_transaction(conn):
         conn.execute(
             "CREATE TABLE import_profiles("
@@ -181,7 +184,7 @@ def _migrate_to_v5(conn: dbapi2.Connection) -> None:
     FIBR-0009's opt-in remembered PDF password. A nullable ``ADD COLUMN`` is an
     **in-place** change (SQLite backfills every existing row with ``NULL``) — no
     table rebuild, unlike the v1->v2 NOT-NULL+FK case. Still one atomic unit
-    (INV-8): with the vault's ``isolation_level=""`` the driver does not
+    (FIBR-0009 INV-8): with the vault's ``isolation_level=""`` the driver does not
     implicitly ``BEGIN`` around the DDL, so the explicit ``BEGIN`` — the step's
     first statement, the ``UPDATE schema_version`` its last before ``COMMIT`` —
     makes it all-or-nothing. ``NULL`` = "no remembered password" (the default for
@@ -197,7 +200,7 @@ def _migrate_to_v6(conn: dbapi2.Connection) -> None:
     can attribute unambiguously (D9). A nullable ``ADD COLUMN`` with a plain
     (non-cascade) ``REFERENCES`` is an in-place change — SQLite requires the
     added FK column's default to be ``NULL`` (which it is), so no table rebuild.
-    Still one atomic unit (INV-8): the ``BEGIN`` is the step's first statement
+    Still one atomic unit: the ``BEGIN`` is the step's first statement
     and the column-add **and** the backfill share it, so a failure mid-backfill
     leaves a re-openable v5 vault.
 
@@ -245,9 +248,9 @@ def _migrate_to_v7(conn: dbapi2.Connection) -> None:
     delete-category cascade is service-owned (FIBR-0010 INV-7), clearing references
     explicitly so it can also reset the source + re-apply. **No backfill** — pre-v7
     rows are all auto/uncategorised (``NULL``/``NULL``), exactly correct; the first
-    rule run categorises them. One atomic unit (INV-15): with the vault's
-    ``isolation_level=""`` the driver does not implicitly ``BEGIN`` around the DDL,
-    so the explicit ``BEGIN`` — the step's first statement, ``UPDATE
+    rule run categorises them. One atomic unit (FIBR-0010 INV-15): with the
+    vault's ``isolation_level=""`` the driver does not implicitly ``BEGIN`` around
+    the DDL, so the explicit ``BEGIN`` — the step's first statement, ``UPDATE
     schema_version`` its last — makes it all-or-nothing (a mid-step failure leaves a
     re-openable v6)."""
     with owned_transaction(conn):
@@ -271,13 +274,14 @@ def _migrate_to_v8(conn: dbapi2.Connection) -> None:
     candidate transfer pair. Both FKs are ``ON DELETE CASCADE`` (unlike FIBR-0010's
     service-owned category cascade): removing the row is the *entire* cleanup when a
     referenced transaction is deleted (no source-reset, no re-apply), so the FK does
-    it automatically and ``delete_for_statement`` needs no change (INV-8). Canonical
-    ordering (``txn_a_id`` < ``txn_b_id``, D4) + ``UNIQUE(txn_a_id, txn_b_id)`` give
-    each pair one representation across both statuses. **No backfill** — a fresh
-    table. One atomic unit (INV-9): with the vault's ``isolation_level=""`` the
-    driver does not implicitly ``BEGIN`` around the DDL, so the explicit ``BEGIN`` —
-    the step's first statement, ``UPDATE schema_version`` its last — makes it
-    all-or-nothing (a mid-step failure leaves a re-openable v7)."""
+    it automatically and ``delete_for_statement`` needs no change (FIBR-0011
+    INV-8). Canonical ordering (``txn_a_id`` < ``txn_b_id``, D4) +
+    ``UNIQUE(txn_a_id, txn_b_id)`` give each pair one representation across both
+    statuses. **No backfill** — a fresh table. One atomic unit (FIBR-0011 INV-9):
+    with the vault's ``isolation_level=""`` the driver does not implicitly
+    ``BEGIN`` around the DDL, so the explicit ``BEGIN`` — the step's first
+    statement, ``UPDATE schema_version`` its last — makes it all-or-nothing (a
+    mid-step failure leaves a re-openable v7)."""
     with owned_transaction(conn):
         conn.execute(
             "CREATE TABLE transfer_pairs("
@@ -298,13 +302,14 @@ def _migrate_to_v9(conn: dbapi2.Connection) -> None:
     on transaction ids** (unlike ``transfer_pairs``): a recurring decision is about a
     *payee stream*, so it must outlive the specific transactions that formed it — new
     imports add fresh charges under the same key, and a dismissed/confirmed stream
-    stays dismissed/confirmed (INV-8). Hence **no FK to transactions and no
+    stays dismissed/confirmed (FIBR-0142 INV-8). Hence **no FK to transactions and no
     cascade** — nothing to clean up when a transaction is deleted. ``UNIQUE(direction,
     merchant_key)`` gives each stream one row across both statuses (upsert target).
-    **No backfill** — a fresh table. One atomic unit (INV-10): with the vault's
-    ``isolation_level=""`` the driver does not implicitly ``BEGIN`` around the DDL, so
-    the explicit ``BEGIN`` — the step's first statement, ``UPDATE schema_version`` its
-    last — makes it all-or-nothing (a mid-step failure leaves a re-openable v8)."""
+    **No backfill** — a fresh table. One atomic unit (FIBR-0142 INV-10): with the
+    vault's ``isolation_level=""`` the driver does not implicitly ``BEGIN`` around
+    the DDL, so the explicit ``BEGIN`` — the step's first statement, ``UPDATE
+    schema_version`` its last — makes it all-or-nothing (a mid-step failure leaves a
+    re-openable v8)."""
     with owned_transaction(conn):
         conn.execute(
             "CREATE TABLE recurring_decisions("
@@ -340,10 +345,11 @@ def _migrate_to_v10(conn: dbapi2.Connection) -> None:
       count + delete.
 
     A pure-DDL step: indexes touch no row data, so there is no backfill. Still one
-    atomic unit (INV-1): with the vault's ``isolation_level=""`` the driver does not
-    implicitly ``BEGIN`` around the DDL, so the explicit ``BEGIN`` — the step's first
-    statement, ``UPDATE schema_version`` its last — makes it all-or-nothing (a
-    mid-build failure leaves a re-openable v9 with no partial indexes)."""
+    atomic unit (tests/features/db_performance/spec.md INV-1): with the vault's
+    ``isolation_level=""`` the driver does not implicitly ``BEGIN`` around the DDL,
+    so the explicit ``BEGIN`` — the step's first statement, ``UPDATE
+    schema_version`` its last — makes it all-or-nothing (a mid-build failure leaves
+    a re-openable v9 with no partial indexes)."""
     with owned_transaction(conn):
         conn.execute(
             "CREATE INDEX idx_transactions_account_date_amount "
@@ -380,10 +386,10 @@ def _migrate_to_v11(conn: dbapi2.Connection) -> None:
     ``run_migrations`` calls this only for a vault at exactly v10 (``range(current+1,
     LATEST+1)``), so the bare ``ALTER`` runs once and is never replayed (it is not
     replay-safe on its own).
-    One atomic unit (INV-9): with the vault's ``isolation_level=""`` the driver does
-    not implicitly ``BEGIN`` around the DDL, so the explicit ``BEGIN`` — the step's
-    first statement, ``UPDATE schema_version`` its last — makes it all-or-nothing (a
-    mid-step failure leaves a re-openable v10)."""
+    One atomic unit (FIBR-0171 INV-9): with the vault's ``isolation_level=""`` the
+    driver does not implicitly ``BEGIN`` around the DDL, so the explicit ``BEGIN`` —
+    the step's first statement, ``UPDATE schema_version`` its last — makes it
+    all-or-nothing (a mid-step failure leaves a re-openable v10)."""
     with owned_transaction(conn):
         conn.execute(
             "ALTER TABLE statement_periods ADD COLUMN closing_balance_minor INTEGER"
@@ -432,11 +438,7 @@ def _migrate_to_v13(conn: dbapi2.Connection) -> None:
     implicitly ``BEGIN`` around the DDL, so the explicit ``BEGIN`` — the step's
     first statement, ``UPDATE schema_version`` its last — makes it all-or-nothing
     (a failure between the two ``ALTER``s leaves a re-openable v12 with
-    **neither** column added). ``owned_transaction``'s precondition holds: its
-    docstring is worded more broadly than the real constraint — it says "must not
-    execute", but ``run_migrations`` SELECTs the version first and every existing
-    step still works, because a *read* opens no transaction at
-    ``isolation_level=""``; it is a prior **write** that would."""
+    **neither** column added)."""
     with owned_transaction(conn):
         conn.execute("ALTER TABLE accounts ADD COLUMN account_number TEXT")
         conn.execute("ALTER TABLE accounts ADD COLUMN note TEXT")
@@ -459,7 +461,7 @@ def _migrate_to_v14(conn: dbapi2.Connection) -> None:
     ``julianday()``.
 
     A pure-DDL step like ``_migrate_to_v10``: indexes touch no row data, so there
-    is no backfill. Still one atomic unit (INV-1) -- with the vault's
+    is no backfill. Still one atomic unit -- with the vault's
     ``isolation_level=""`` the driver opens no implicit transaction around DDL,
     so the explicit ``BEGIN`` is the step's first statement and
     ``UPDATE schema_version`` its last."""
@@ -504,7 +506,7 @@ _FAMILY_B_ROWS_SQL = (
 )
 
 
-def _migrate_to_v16(conn: dbapi2.Connection) -> None:
+def _migrate_to_v16(conn: dbapi2.Connection) -> bool:
     """v15 -> v16: store Home Loan rows as money in / money out (FIBR-0467).
 
     Before 1.1.0 the Family B parser stored each row as the change in the amount
@@ -514,7 +516,7 @@ def _migrate_to_v16(conn: dbapi2.Connection) -> None:
     pair would display wrongly. Both its rows return to the totals and to the
     suggestions. A rejected pair stays; it only hides one suggestion.
 
-    Data-only, one atomic unit like every sibling step.
+    Data-only, one atomic unit like every sibling step. Returns whether it ran.
 
     **The only step that re-reads the version under the write lock.** Every
     other step's DDL fails loudly if a second connection already ran it, but
@@ -526,7 +528,7 @@ def _migrate_to_v16(conn: dbapi2.Connection) -> None:
     with owned_transaction(conn, immediate=True):
         (version,) = conn.execute("SELECT version FROM schema_version").fetchone()
         if version >= 16:
-            return
+            return False
         conn.execute(
             f"UPDATE transactions SET amount_minor = -amount_minor WHERE id IN ({rows})"  # nosec B608
         )
@@ -539,6 +541,7 @@ def _migrate_to_v16(conn: dbapi2.Connection) -> None:
             f"   AND (a.id IN ({rows}) OR b.id IN ({rows})))"  # nosec B608
         )
         conn.execute("UPDATE schema_version SET version = 16")
+    return True
 
 
 def _migrate_to_v17(conn: dbapi2.Connection) -> None:
@@ -597,7 +600,7 @@ def _migrate_to_v19(conn: dbapi2.Connection) -> None:
         conn.execute("UPDATE schema_version SET version = 19")
 
 
-_MIGRATIONS = {
+_MIGRATIONS: dict[int, Callable[[dbapi2.Connection], bool | None]] = {
     2: _migrate_to_v2,
     3: _migrate_to_v3,
     4: _migrate_to_v4,

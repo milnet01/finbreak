@@ -59,6 +59,7 @@ log = logging.getLogger(__name__)
 
 # The § 13.2 step names, in order. ``on_step`` is called with each one.
 STEPS = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
+S0, S1, S2, S3, S4, S5, S6 = STEPS
 
 # Suffixes § 13.2 fixes: the D8 rollback copy (S0, removed at S6) and the
 # replacement database being built (S1, unlinked first so a stale one from an
@@ -169,35 +170,32 @@ def _check_end_to_end(conn: Connection) -> None:
         raise DamagedDatabaseError(answer)
 
 
-def _opens(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
-    """``True`` iff ``key`` opens ``db_path``. Closes what it opens.
+def _open_probe(
+    db_path: Path, key: bytearray, cipher_compat: int | None = None
+) -> Vault:
+    """``db_path`` opened to be asked about, not used. The caller closes it.
 
     ``in_memory_temp`` keeps the probe from converting the file's journal mode
-    or spilling plaintext to a temp store, and ``migrate=False`` keeps it from
-    running the schema migrations — this is a question, not a use.
+    or spilling plaintext to a temp store. ``migrate=False`` keeps it from
+    running the schema migrations, which COMMIT: INV-13 says no byte of the live
+    pair moves until a verified copy exists (FIBR-0310 P7).
 
-    That last one was the sentence's claim and not its behaviour.
-    ``Vault.open`` runs ``run_migrations``, which COMMITS, so § 13.3 branch 3
-    asked "does KEK-master open this?" by writing to the live v1 database —
-    before ``_ensure_rollback_copy`` had secured anything. INV-13 says no byte
-    of the live pair moves until a verified copy exists (FIBR-0310 P7).
+    ``key`` is the caller's own buffer, NOT a copy — the rule every
+    Vault.open/create/rekey site follows. open() only reads key.hex() and never
+    mutates, so a copy is a second, un-wiped reference to live key material
+    outside the owning frame's finally-wipe (security-model INV-3, FIBR-0313 M4).
     """
+    probe = Vault(db_path, db_path)
+    probe.open(key, in_memory_temp=True, cipher_compat=cipher_compat, migrate=False)
+    return probe
+
+
+def _opens(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
+    """``True`` iff ``key`` opens ``db_path``. Closes what it opens."""
     if not db_path.exists():
         return False
-    probe = Vault(db_path, db_path)
     try:
-        # Pass the caller's own buffer, NOT a copy — the rule every other
-        # Vault.open/create/rekey site follows, stated at backup.py's
-        # _open_backup_vault: open() only reads key.hex() and never mutates, so
-        # a copy is a second, un-wiped reference to live key material outside
-        # the owning frame's finally-wipe (security-model INV-3). It binds
-        # every `.open` below too (FIBR-0313 M4).
-        probe.open(
-            key,
-            in_memory_temp=True,
-            cipher_compat=cipher_compat,
-            migrate=False,
-        )
+        probe = _open_probe(db_path, key, cipher_compat)
     except DatabaseError:
         return False
     probe.close()
@@ -221,14 +219,8 @@ def reads_end_to_end(db_path: Path, key: bytearray, cipher_compat: int | None) -
     """
     if not db_path.exists():
         return False
-    probe = Vault(db_path, db_path)
     try:
-        probe.open(
-            key,
-            in_memory_temp=True,
-            cipher_compat=cipher_compat,
-            migrate=False,
-        )
+        probe = _open_probe(db_path, key, cipher_compat)
     except DatabaseError:
         return False
     try:
@@ -270,14 +262,8 @@ def _row_counts_or_none(
     """
     if not db_path.exists():
         return None
-    probe = Vault(db_path, db_path)
     try:
-        probe.open(
-            key,
-            in_memory_temp=True,
-            cipher_compat=cipher_compat,
-            migrate=False,
-        )
+        probe = _open_probe(db_path, key, cipher_compat)
     except DatabaseError:
         return None
     try:
@@ -452,21 +438,13 @@ def verify_rollback_copy(
     nothing exists to compare them to, so a second full read of the pages
     ``integrity_check`` has just walked would buy nothing.
 
-    **The probe passes ``migrate=False``, and this function of all of them.**
-    It omitted it while its two siblings carried it, so ``Vault.open``'s default
-    ran ``run_migrations`` and COMMITTED schema writes into the one artefact S0
-    exists to leave untouched — a certifier modifying what it certifies. P7 made
-    this same correction for the live pair; the rollback copy is the other half
-    of it (FIBR-0313 H2).
-
-    It also closes an exception escaping :func:`rollback_copy_is_usable`, which
-    is typed ``-> bool`` and asked on the last-resort branch:
-    ``run_migrations`` is the only place ``SchemaVersionError`` is raised, and
-    ``Vault.open`` returns before it when migrations are skipped. **What a
-    too-new copy then verifies AS is deliberate**: it reads end to end, so it
-    passes, and the offer is made. Refusing it would hide an intact vault from
-    the user over a number in a table, where restoring it leads to "update
-    finbreak" and their data back.
+    **The probe skips the schema migrations, and here of all places**: they would
+    commit writes into the one artefact S0 exists to leave untouched (FIBR-0313
+    H2). So a too-new copy is not refused with ``SchemaVersionError``, which
+    :func:`rollback_copy_is_usable` does not catch. **What it verifies AS is
+    deliberate**: it reads end to end, so it passes, and the offer is made.
+    Refusing it would hide an intact vault from the user over a number in a
+    table, where restoring it leads to "update finbreak" and their data back.
     """
     if not copy_vault_path.exists() or not copy_sidecar_path.exists():
         raise VaultStateError("the rollback copy was not written")
@@ -482,8 +460,7 @@ def verify_rollback_copy(
             "pre-upgrade pair"
         )
     load_and_validate_params(copy_sidecar_path)
-    probe = Vault(copy_vault_path, copy_sidecar_path)
-    probe.open(key, in_memory_temp=True, migrate=False)
+    probe = _open_probe(copy_vault_path, key)
     try:
         _check_end_to_end(probe.connection)
         # Fold the copy's WAL into the copy itself, so it is ONE file from
@@ -529,7 +506,7 @@ def migrate_to_v2(
     step = on_step or _noop
     params = load_and_validate_params(sidecar_path)
 
-    step("S0")
+    step(S0)
     copy_vault, copy_sidecar = write_rollback_copy(vault_path, sidecar_path)
     verify_rollback_copy(copy_vault, copy_sidecar, key)
 
@@ -563,7 +540,7 @@ def _convert(
     migrating_db = _suffixed(vault_path, MIGRATING_SUFFIX)
     migrating_sidecar = _suffixed(sidecar_path, MIGRATING_SUFFIX)
 
-    step("S1")
+    step(S1)
     # export_to pre-creates its target O_EXCL and unlinks nothing on failure, so
     # debris from an interrupted run would make every retry raise
     # FileExistsError and wedge the migration permanently (§ 6).
@@ -579,7 +556,7 @@ def _convert(
     finally:
         live.close()
 
-    step("S2")
+    step(S2)
     replacement = Vault(migrating_db, migrating_sidecar)
     try:
         try:
@@ -592,6 +569,8 @@ def _convert(
             raise VaultStateError(
                 f"the migrated vault failed integrity_check: {exc}"
             ) from exc
+        finally:
+            replacement.close()  # before the unlink below, which Windows needs
         if actual_counts != expected_counts:
             # Named, never counted: this message reaches `_unlock_v1`'s
             # `log.exception`, so the counts would land in the plaintext log
@@ -601,14 +580,11 @@ def _convert(
                 f"{_tables_disagreeing(expected_counts, actual_counts)}"
             )
     except Exception:
-        replacement.close()
         migrating_db.unlink(missing_ok=True)
         _drop_wal_siblings(migrating_db)
         raise
-    finally:
-        replacement.close()
 
-    step("S3")
+    step(S3)
     wrapped = wrap_dek(kek_master, bytes(dek), SLOT_MASTER, params)
     pending = replace(
         new_sidecar(params, {SLOT_MASTER: SlotRecord.from_wrap(params.salt, wrapped)}),
@@ -623,7 +599,7 @@ def _convert(
     write_sidecar_v2(migrating_sidecar, pending)
     _fsync(migrating_sidecar)
 
-    step("S4")
+    step(S4)
     os.replace(migrating_sidecar, sidecar_path)
     # S4 must be DURABLE before S5 begins. Both renames are atomic, but neither
     # directory entry is on the platter until the parent is flushed -- and if S5's
@@ -632,11 +608,11 @@ def _convert(
     # over an intact vault (FIBR-0327).
     fsync_dir(sidecar_path.parent)
 
-    step("S5")
+    step(S5)
     _swap_database(vault_path, migrating_db)
 
-    step("S6")
-    _finish(sidecar_path, pending, vault_path)
+    step(S6)
+    _finish(vault_path, sidecar_path, pending)
 
 
 def _swap_database(vault_path: Path, migrating_db: Path) -> None:
@@ -654,7 +630,7 @@ def _swap_database(vault_path: Path, migrating_db: Path) -> None:
     fsync_dir(vault_path.parent)
 
 
-def _finish(sidecar_path: Path, sidecar: VaultSidecar, vault_path: Path) -> None:
+def _finish(vault_path: Path, sidecar_path: Path, sidecar: VaultSidecar) -> None:
     """S6 — remove the rollback pair, then clear ``migration_pending``.
 
     S2 verified the replacement row for row before anything was swapped, so past
@@ -845,7 +821,7 @@ def restore_rollback_copy(vault_path: Path, sidecar_path: Path) -> None:
 
 
 def _finish_quietly(
-    sidecar_path: Path, sidecar: VaultSidecar, vault_path: Path
+    vault_path: Path, sidecar_path: Path, sidecar: VaultSidecar
 ) -> None:
     """S6 on the RESUME path, where the vault has just been proven to open.
 
@@ -855,28 +831,22 @@ def _finish_quietly(
     ``.pre-v2`` pair. § 6 hands a disk-full at S1..S6 to § 13's resume rules,
     and those rules cannot mean "lock the user out of a vault that opens".
 
-    A failure leaves ``migration_pending`` set, so the state stays resumable and
-    the next unlock re-enters branch 1 and finishes the job. Only ``OSError`` is
+    A failure leaves ``migration_pending`` set, because :func:`_finish` clears it
+    last (FIBR-0310 R8). So the state stays resumable and the next unlock
+    re-enters branch 1 and finishes the job. Only ``OSError`` is
     absorbed — the disk-full and held-file class § 6 names. Any other failure
     here is a defect and still reaches the caller (FIBR-0307 finding 3).
-
-    That sentence used to read "leaves the sidecar exactly as it was", and it
-    was false for the case it most needed to cover: :func:`_finish` cleared the
-    flag before unlinking, so an ``OSError`` on the unlink left the copy on disk
-    with nothing to bring anything back to it. :func:`_finish` now removes the
-    copy first, which is what makes the claim true rather than restated
-    (FIBR-0310 R8).
     """
     try:
-        _finish(sidecar_path, sidecar, vault_path)
+        _finish(vault_path, sidecar_path, sidecar)
     except OSError as exc:
         log.warning("migration resume: S6 bookkeeping did not complete: %s", exc)
 
 
 def _finish_if_readable(
+    vault_path: Path,
     sidecar_path: Path,
     sidecar: VaultSidecar,
-    vault_path: Path,
     dek: bytearray,
     cipher_compat: int | None,
     kek_master: bytearray,
@@ -890,17 +860,12 @@ def _finish_if_readable(
     opens with its schema intact and every row unreachable (FIBR-0310 P6).
 
     A vault that opens but does not read keeps BOTH: the copy stays, and
-    ``migration_pending`` stays set. **Keeping them is not the same as offering
-    them, and this returned here saying it was** — the sentence read "so the
-    rollback is still offered", and nothing raised. ``resume``'s branch 1
-    matches on the DEK opening the live database, which is still true at every
-    later unlock, so the terminal branch that makes the offer was unreachable:
-    the user was let into a vault with unreachable rows, at that unlock and
-    every one after it, with a verified pre-upgrade pair beside them and
-    nothing saying so (FIBR-0313 C1).
-
-    So the offer is made HERE, on the terminal branch's own terms — the pair is
-    on disk and opens with the key the user has just proved. INV-7 is what
+    ``migration_pending`` stays set. **Keeping them is not offering them, so the
+    offer is made HERE** rather than left to ``resume``'s terminal branch.
+    Branch 1 matches on the DEK opening the live database, which stays true at
+    every later unlock, so the terminal branch is never reached (FIBR-0313 C1).
+    The terms are that branch's own: the pair is on disk and opens with the key
+    the user has just proved. INV-7 is what
     settles it rather than a preference for raising: the contract is that the
     pre- or the post-migration pair opens *with every row intact*, and the
     database in front of us is not that one. The ``.pre-v2`` pair is, and
@@ -922,7 +887,7 @@ def _finish_if_readable(
                 taken_at=rollback_copy_taken_at(vault_path, sidecar_path),
             )
         return
-    _finish_quietly(sidecar_path, sidecar, vault_path)
+    _finish_quietly(vault_path, sidecar_path, sidecar)
 
 
 def _ensure_rollback_copy(
@@ -989,7 +954,7 @@ def resume(
     # 1 — the DEK opens the live database: the crash was after S5.
     if _opens(vault_path, dek, compat):
         log.info("migration resume: crash was after S5; finishing")
-        _finish_if_readable(sidecar_path, sidecar, vault_path, dek, compat, kek_master)
+        _finish_if_readable(vault_path, sidecar_path, sidecar, dek, compat, kek_master)
         return
 
     # 2 — a sound replacement is sitting there: the crash was between S4 and S5.
@@ -1004,7 +969,7 @@ def resume(
             _ensure_rollback_copy(vault_path, sidecar_path, kek_master, sidecar)
             _swap_database(vault_path, migrating_db)
             _finish_if_readable(
-                sidecar_path, sidecar, vault_path, dek, compat, kek_master
+                vault_path, sidecar_path, sidecar, dek, compat, kek_master
             )
             return
         if verdict is _Replacement.UNCOMPARABLE:

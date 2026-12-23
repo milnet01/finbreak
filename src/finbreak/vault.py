@@ -272,6 +272,12 @@ def verify_staging_dirs(vault_path: Path) -> list[Path]:
     )
 
 
+def old_copy_path(live: Path, stamp: str, suffix: str = "") -> Path:
+    """Where a restore stamped ``stamp`` keeps the replaced ``live`` file, or its
+    journal ``suffix``. ``old_copy_sets`` reads these names back."""
+    return live.with_name(f"{live.name}.{stamp}.old{suffix}")
+
+
 def old_copy_sets(vault_path: Path, sidecar_path: Path) -> dict[str, list[Path]]:
     """Every `*.old` set beside the vault, keyed by its stamp.
 

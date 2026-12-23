@@ -202,11 +202,10 @@ every credential, account and transaction here is synthetic
   Source: FIBR-0313 H1.
 
 - **INV-16** — `verify_rollback_copy` must not MODIFY the `.pre-v2` copy it
-  exists to certify. Its own `probe.open(..., in_memory_temp=True)` omits
-  `migrate=False` — unlike `_opens`/`reads_end_to_end` in the same module,
-  which both pass it for exactly this reason ("this is a question, not a
-  use") — so `Vault.open`'s default `migrate=True` runs `run_migrations` and
-  commits schema writes into the artefact S0 exists to leave untouched.
+  exists to certify. It opens the copy through `_open_probe`, as `_opens`,
+  `reads_end_to_end` and `_row_counts_or_none` do, and that passes
+  `migrate=False`: `Vault.open`'s default would run `run_migrations` and
+  commit schema writes into the artefact S0 exists to leave untouched.
   *Test:* `test_migration.py::test_verify_rollback_copy_does_not_modify_the_copy`
   — builds a copy genuinely behind `LATEST_SCHEMA_VERSION` (suppressing
   `run_migrations` for one `Vault.create()` call, since every fixture built
@@ -245,7 +244,7 @@ every credential, account and transaction here is synthetic
   neither raises nor withholds the offer. Reachable in production as a genuine
   app downgrade mid-migration: `_ensure_rollback_copy`'s retake copies the
   live database byte-for-byte with no migration run first (its own check,
-  `_opens`, passes `migrate=False`), so a copy taken or retaken by a build
+  `_opens`, skips migrations), so a copy taken or retaken by a build
   with a higher `LATEST_SCHEMA_VERSION` and later read by a build with a
   lower one carries exactly this shape.
   Source: FIBR-0313 H2.
@@ -278,33 +277,28 @@ every credential, account and transaction here is synthetic
   mode by number: a `bytes(kek)` copy "lands in the *caller's* frame, out of
   reach of the `finally` that wipes the bytearray — an INV-3 breach at eight
   sites" (security-model INV-3 is the wipe-key-material-in-finally rule
-  itself). `vault_migration` is the one module that does not follow it:
-  each of its six call sites mints a fresh, unnamed `bytearray(key)` copy
-  instead of passing `key` through — `_opens`, `reads_end_to_end`,
-  `_row_counts_or_none`, `verify_rollback_copy`, and `_convert`'s two opens
-  (`live.open(bytearray(kek_master))`, `replacement.open(bytearray(dek),
-  ...)`). Every copy is a second, un-wiped reference to live key material
+  itself). `vault_migration` opens a vault in `_open_probe`, for `_opens`,
+  `reads_end_to_end`, `_row_counts_or_none` and `verify_rollback_copy`, and
+  twice in `_convert` (`live` and `replacement`). A copy in any of them is a second, un-wiped reference to live key material
   sitting outside the owning frame's `finally`-wipe — orphaned the moment
   `Vault.open` returns, since `Vault.open` only reads `key.hex()` inside
-  `_connect` and never mutates or wipes the argument it is given. One
-  `resume()` through branch 3 mints up to eight such copies.
+  `_connect` and never mutates or wipes the argument it is given.
   *Test:*
   `test_migration.py::test_migrate_to_v2_passes_its_callers_key_through_without_copying`
   and
   `test_migration.py::test_resume_branch_2_passes_its_callers_keys_through_without_copying`
   — monkeypatch `vault_migration.Vault` with a subclass that records the exact
   buffer OBJECT (never a copy) handed to every `.open()` call, labelled by
-  caller and line number. For every site handed a buffer the test itself
+  the function that asked and the database opened. For every site handed a buffer the test itself
   owns (both legs' KEK-master, and the resume leg's DEK — resume() mints
   nothing and wipes nothing itself, unlike migrate_to_v2), assert the
   recorded object IS that owned buffer by identity: a call-site copy fails
   this, a pass-through passes it. The one exception is `_convert`'s
-  `replacement.open(bytearray(dek), ...)` site in the migrate leg — the DEK
-  there is minted INSIDE `migrate_to_v2` and wiped by its own `finally`, so
+  `replacement` open in the migrate leg — the DEK there is minted INSIDE `migrate_to_v2` and wiped by its own `finally`, so
   the test cannot hold it by identity ahead of time; that site is instead
   checked for being zeroed once `migrate_to_v2` has returned, which it would
   be if the site passed the real DEK through rather than copying it. The two
-  legs together reach all six call sites: the migrate leg covers
+  legs together reach all six callers: the migrate leg covers
   `verify_rollback_copy` and both `_convert` opens on a fresh, uninterrupted
   `migrate_to_v2`; the resume leg covers `_opens`, `reads_end_to_end` and
   `_row_counts_or_none` (each of the latter two called twice) via

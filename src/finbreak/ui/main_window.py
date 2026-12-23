@@ -173,6 +173,7 @@ from finbreak.ui.update_dialog import UpdateDialog
 from finbreak.ui.user_text import user_text
 from finbreak.vault import (
     JOURNAL_SUFFIXES,
+    old_copy_path,
     old_copy_sets,
     restore_assembly_dirs,
     set_aside,
@@ -1616,16 +1617,16 @@ class MainWindow(QMainWindow):
         sidecar_path = self._service.vault.sidecar_path
         sets = old_copy_sets(vault_path, sidecar_path)
 
-        def _by_stamp(base: str) -> dict[str, Path]:
+        def _by_stamp(live: Path) -> dict[str, Path]:
             return {
                 stamp: path
                 for stamp, copies in sets.items()
                 for path in copies
-                if path.name == f"{base}.{stamp}.old"
+                if path.name == old_copy_path(live, stamp).name
             }
 
-        db_olds = _by_stamp(vault_path.name)
-        sidecar_olds = _by_stamp(sidecar_path.name)
+        db_olds = _by_stamp(vault_path)
+        sidecar_olds = _by_stamp(sidecar_path)
         # A crash between backup._install's two move-aside renames: the database
         # (and perhaps its journal) went aside under a stamp the sidecar never
         # got, and nothing was installed. There is no common stamp for this
@@ -1696,7 +1697,7 @@ class MainWindow(QMainWindow):
         sidecar_path = self._service.vault.sidecar_path
         journals = [
             (
-                vault_path.with_name(f"{vault_path.name}.{stamp}.old{suffix}"),
+                old_copy_path(vault_path, stamp, suffix),
                 vault_path.with_name(vault_path.name + suffix),
             )
             for suffix in JOURNAL_SUFFIXES

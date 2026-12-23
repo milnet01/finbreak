@@ -290,3 +290,25 @@ def test_FIBR0553_v16_takes_the_write_lock_before_it_reads_the_version(v15) -> N
     assert second == ["database is locked"]
     assert _amount(svc, rows["selected"]) == -5_000
     assert _version(svc) == 16
+
+
+def test_FIBR0522_a_skipped_v16_is_not_logged_as_run(v15, monkeypatch, caplog) -> None:
+    """The log line says a step ran, so the migrator that finds v16 already
+    applied must not write it. The first migrator is played inside the step's
+    own call, after ``run_migrations`` has read 15."""
+    from finbreak import migrations
+
+    svc, _, _ = v15
+    real_step = migrations._migrate_to_v16
+
+    def raced(conn):
+        real_step(conn)
+        return real_step(conn)
+
+    monkeypatch.setitem(migrations._MIGRATIONS, 16, raced)
+    monkeypatch.setattr(migrations, "LATEST_SCHEMA_VERSION", 16)
+    with caplog.at_level("INFO", logger="finbreak.migrations"):
+        migrations.run_migrations(svc.vault.connection)
+
+    assert _version(svc) == 16, "precondition: the first migrator applied it"
+    assert "migrated schema to version 16" not in caplog.text

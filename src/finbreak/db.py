@@ -29,7 +29,9 @@ def owned_transaction(
 ) -> Iterator[dbapi2.Connection]:
     """Run the ``with`` body as one owned ``BEGIN … COMMIT``; ``ROLLBACK`` and
     re-raise on any exception. The ``BEGIN`` is the block's first statement, so
-    the caller must not ``execute`` on ``conn`` before entering the block.
+    the caller must have no uncommitted write on ``conn``, whose transaction would
+    make it fail. A read before the block is fine: with the vault's
+    ``isolation_level=""`` a read opens no transaction.
 
     ``immediate`` takes the write lock at ``BEGIN``, so a value the body reads
     cannot be changed by another connection before the body writes."""

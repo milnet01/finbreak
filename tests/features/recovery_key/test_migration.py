@@ -2322,6 +2322,8 @@ def _watch_vault_open_buffers(
         def open(self, key: bytearray, *args: Any, **kwargs: Any) -> None:
             frame = inspect.currentframe()
             back = frame.f_back if frame is not None else None
+            if back is not None and back.f_code.co_name == "_open_probe":
+                back = back.f_back  # the shared opener; its caller is the site
             caller = back.f_code.co_name if back is not None else "<unknown>"
             # Labelled by caller function and by the database being opened --
             # never by line number, which any edit above the call site shifts.
@@ -2931,7 +2933,7 @@ def test_FIBR0403_s6_flushes_the_vault_directory_before_clearing_the_flag(
 
     monkeypatch.setattr(vault_migration, "replace", lambda record, **_k: record)
 
-    vault_migration._finish(sidecar_path, object(), vault_path)  # type: ignore[arg-type]
+    vault_migration._finish(vault_path, sidecar_path, object())  # type: ignore[arg-type]
 
     assert "flush db" in events, events
     assert events.index("flush db") < events.index("clear flag"), events
@@ -3041,7 +3043,7 @@ def test_FIBR0544_s6_removes_the_temp_files_of_a_crashed_copy(
 
     monkeypatch.setattr(vault_migration, "write_sidecar_v2", lambda *_a, **_k: None)
     monkeypatch.setattr(vault_migration, "replace", lambda record, **_k: record)
-    vault_migration._finish(sidecar_path, object(), vault_path)  # type: ignore[arg-type]
+    vault_migration._finish(vault_path, sidecar_path, object())  # type: ignore[arg-type]
 
     after = sorted(p.name for p in vault_path.parent.glob("*.tmp"))
     assert after == [], f"a completed migration left the copy's temp files: {after}"

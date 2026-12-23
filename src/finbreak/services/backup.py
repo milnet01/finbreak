@@ -80,6 +80,7 @@ from finbreak.vault import (
     Vault,
     disk_errno,
     is_out_of_memory,
+    old_copy_path,
     old_copy_sets,
     old_copy_time,
     refuse_damaged_pages,
@@ -167,7 +168,7 @@ def _fsync_file(path: Path) -> None:
     thence to ``FlushFileBuffers``, which wants write access. Mirrors
     ``vault_migration._fsync``, whose docstring carries the measurement.
 
-    Unlike ``_fsync_dir`` this RAISES rather than degrading. A directory fsync is
+    Unlike ``crypto.fsync_dir`` this RAISES rather than degrading. A directory fsync is
     genuinely unportable, so failing an otherwise complete write over it would be
     worse than the gap; a file that cannot be flushed is a vault installed with no
     guarantee it survives the next power loss, and there is no partial credit
@@ -647,7 +648,7 @@ class BackupService:
         return sorted(
             stamp
             for stamp, paths in sets.items()
-            if {f"{path.name}.{stamp}.old" for path in live}
+            if {old_copy_path(path, stamp).name for path in live}
             <= {path.name for path in paths}
         )
 
@@ -796,23 +797,15 @@ class BackupService:
                 # exist to be recoverable.
                 stamp = self._new_stamp()
                 if real_db.exists():
-                    move_aside(
-                        real_db, real_db.with_name(f"{real_db.name}.{stamp}.old")
-                    )
+                    move_aside(real_db, old_copy_path(real_db, stamp))
                 for suffix, sibling in zip(JOURNAL_SUFFIXES, wal_siblings, strict=True):
                     if sibling.exists():
-                        move_aside(
-                            sibling,
-                            real_db.with_name(f"{real_db.name}.{stamp}.old{suffix}"),
-                        )
+                        move_aside(sibling, old_copy_path(real_db, stamp, suffix))
                 if real_sidecar.exists():
                     # On disk first: recovery takes a set with its sidecar for
                     # complete, and a journal still live for the restore's own.
                     fsync_dir(real_db.parent)
-                    move_aside(
-                        real_sidecar,
-                        real_sidecar.with_name(f"{real_sidecar.name}.{stamp}.old"),
-                    )
+                    move_aside(real_sidecar, old_copy_path(real_sidecar, stamp))
                 # The *.old pair IS the recovery copy (INV-5), so its directory
                 # entries are made durable HERE, before the seam below -- whose whole
                 # premise is that the old pair is already safely aside. A fsync
