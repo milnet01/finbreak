@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from conftest import _PW
+from finbreak.importers.base import SourceAccountHint
 from finbreak.models import ColumnMapping
 from finbreak.repositories.accounts import AccountRepository
 from finbreak.repositories.transactions import TransactionRepository
@@ -333,3 +334,30 @@ def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, ste
         "the import wizard kept decrypted statement data after the lock:\n  "
         + "\n  ".join(survived)
     )
+
+
+def test_FIBR0552_lock_forgets_what_names_the_file_and_its_account(
+    qtbot, service, tmp_path
+):
+    """The chosen file's path and fingerprint, its column names and the printed
+    account number each identify the statement, so a lock drops all four."""
+    window = _unlocked(qtbot, service)
+    window._open_import()
+    wizard = window._live
+    assert isinstance(wizard, ImportWizardWidget)
+    path = tmp_path / f"{MARK}.csv"
+    path.write_text(f"When,{MARK},Amount\n2026-07-01,x,-1.00\n", encoding="utf-8")
+    wizard._select_file(str(path))
+    # As a preview leaves it for a statement whose account nothing matches.
+    wizard._pending_hint = SourceAccountHint(number=MARK)
+    assert wizard._source_path == str(path), "precondition"
+    assert wizard._source_sha256, "precondition"
+    assert MARK in wizard._header, "precondition: on the map step"
+
+    service._on_idle_timeout()
+
+    assert shiboken6.isValid(wizard), "the deferred-delete window is the subject"
+    assert wizard._pending_hint is None, "the printed account number was kept"
+    assert wizard._header == [], "the column names were kept"
+    assert wizard._source_path == "", "the file's path was kept"
+    assert wizard._source_sha256 is None, "the file's fingerprint was kept"

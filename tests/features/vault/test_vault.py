@@ -1967,3 +1967,17 @@ def test_FIBR0546_a_received_key_is_not_wiped_when_its_worker_goes(qtbot, monkey
     (received,) = blocker.args
     shiboken6.delete(owner)
     assert not _zeroed(received), "the worker wiped a key its receiver had taken"
+
+
+def test_FIBR0552_manual_entry_shows_its_error_as_plain_text(qtbot, service):
+    """An error can quote text the user or a statement supplied, so the dialog's
+    error line must never render it as formatting."""
+    from PySide6.QtCore import Qt
+
+    from finbreak.ui.manual_entry import ManualEntryDialog
+
+    service.first_run(bytearray(_PW), "ZAR")
+    dialog = ManualEntryDialog(service)
+    qtbot.addWidget(dialog)
+
+    assert dialog._error.textFormat() == Qt.TextFormat.PlainText

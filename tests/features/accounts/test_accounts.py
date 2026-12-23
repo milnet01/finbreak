@@ -535,6 +535,43 @@ def test_FIBR0493_account_name_in_confirms_and_errors_is_shown_as_text(
     assert widget._error.textFormat() == Qt.TextFormat.PlainText
 
 
+def test_FIBR0552_forget_password_question_shows_the_name_as_typed(
+    qtbot, service, monkeypatch
+):
+    """The account name in the Forget question can come from a statement header,
+    so markup in it must show as typed."""
+    from PySide6.QtGui import Qt as QtGuiNamespace
+    from PySide6.QtGui import QTextDocument
+    from PySide6.QtWidgets import QMessageBox
+
+    from finbreak.ui.accounts import AccountsWidget
+
+    asked: list[str] = []
+
+    def _no(_parent, _title, text, *a, **k):
+        asked.append(text)
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", _no)
+    name = "<b>Bold</b> & co"
+    svc = AccountService(service.vault)
+    spare = svc.add_account(name, "other")
+    svc.set_pdf_password(spare.id, "not-a-real-password")
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    widget._select_account(spare.id)
+    widget._forget_pw_button.click()
+
+    assert len(asked) == 1, "precondition: the question was asked"
+    shown = QTextDocument()
+    # QMessageBox's default AutoText decides this way too.
+    if QtGuiNamespace.mightBeRichText(asked[0]):
+        shown.setHtml(asked[0])
+    else:
+        shown.setPlainText(asked[0])
+    assert name in shown.toPlainText(), "the name is shown exactly as stored"
+
+
 def test_delete_confirmation_no_keeps_the_account(qtbot, service, monkeypatch):
     """Declining the delete confirmation removes nothing — the confirm actually
     gates the destructive action. (indie-review H-E)"""

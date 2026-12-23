@@ -26,7 +26,13 @@ import pytest
 from conftest import _PW, _acct
 from finbreak.errors import FinbreakError, UserMessage
 from finbreak.importers.base import ParseResult, SourceAccountHint
-from finbreak.importers.pdf_importer import PasswordError
+from finbreak.importers.csv_importer import read_header
+from finbreak.importers.pdf_importer import (
+    PasswordError,
+    PdfImporter,
+    default_table_index,
+    table_to_text,
+)
 from finbreak.models import AccountType, ColumnMapping, TransactionDraft
 from finbreak.repositories.statement_periods import StatementPeriodRepository
 from finbreak.services.accounts import AccountService
@@ -1663,3 +1669,57 @@ def test_FIBR0502_an_error_stop_keeps_a_committed_record(tmp_path):
 
     assert landed.outcome == "committed", landed.outcome
     assert waiting.outcome == "not_attempted", waiting.outcome
+
+
+# -- FIBR-0552 ---------------------------------------------------------------- #
+
+_TABLE_PDF = Path(__file__).parent.parent / "pdf_import" / "fixtures"
+
+
+def _two_table_pdfs(tmp_path: Path) -> list[str]:
+    paths = []
+    for name in ("a.pdf", "b.pdf"):
+        (tmp_path / name).write_bytes((_TABLE_PDF / "single_table.pdf").read_bytes())
+        paths.append(str(tmp_path / name))
+    return paths
+
+
+def test_FIBR0552_a_worker_read_pdf_lets_go_of_its_text_once_parsed(service, tmp_path):
+    """The wizard reads a PDF on a worker and settles it afterwards; that route
+    must drop the parsed file's text just as an inline scan does."""
+    deferred = BatchImportService(service.vault, defer_pdf_reads=True)
+    files = deferred.build(_two_table_pdfs(tmp_path)[:1])
+    _scan_all(deferred, files)
+    pending = deferred.take_pdf_read(files)
+    assert pending is not None, "precondition: the PDF waits to be read"
+    record, job = pending
+    tables = job()
+    assert isinstance(tables, list), "precondition: a generic table read"
+    header = read_header(table_to_text(tables[default_table_index(tables)]))
+    date, details, amount = header[:3]
+    mapping = ColumnMapping(date, details, amount, None, None, "%Y-%m-%d", False)
+    ImportService(service.vault).save_profile("table", header, mapping)
+
+    deferred.settle_pdf_read(record, tables)
+
+    assert record.parsed is not None, "precondition: the file was parsed"
+    assert record.source_text is None, "the parsed file's text was kept"
+
+
+def test_FIBR0552_the_held_cap_counts_decrypted_pdf_bytes(
+    service, tmp_path, monkeypatch
+):
+    """A decrypted PDF waiting for its worker read is held in memory, so it
+    counts towards the cap like text does."""
+    deferred = BatchImportService(service.vault, defer_pdf_reads=True)
+    paths = _two_table_pdfs(tmp_path)
+    plaintext = PdfImporter.decrypt_to_plaintext(Path(paths[0]).read_bytes())
+    monkeypatch.setattr(
+        "finbreak.services.batch_import._MAX_BATCH_HELD_BYTES", len(plaintext)
+    )
+    files = deferred.build(paths)
+
+    _scan_all(deferred, files)
+
+    assert files[0].plaintext is not None, "precondition: the first PDF is held"
+    assert files[1].outcome == "not_attempted", files[1].outcome

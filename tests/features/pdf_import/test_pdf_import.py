@@ -1562,7 +1562,9 @@ def test_FIBR0408_the_password_dialog_says_when_the_last_one_failed(qtbot, retry
 # FIBR-0494 — every stream is charged at what it decodes to, and a page may
 # not show more text than a statement does
 # --------------------------------------------------------------------------- #
-def _pdf_with_contents(streams: list[tuple[bytes, list[str]]]) -> bytes:
+def _pdf_with_contents(
+    streams: list[tuple[bytes, list[str]]], parms: dict[str, int] | None = None
+) -> bytes:
     """One page whose content is ``streams``, each stored as given with its
     filters, so the test controls exactly what the reader has to decode."""
     pdf = pikepdf.new()
@@ -1572,6 +1574,8 @@ def _pdf_with_contents(streams: list[tuple[bytes, list[str]]]) -> bytes:
         stream = pikepdf.Stream(pdf, data)
         names = [pikepdf.Name(name) for name in filters]
         stream.Filter = names[0] if len(names) == 1 else pikepdf.Array(names)
+        if parms is not None:
+            stream.DecodeParms = pikepdf.Dictionary(parms)
         parts.append(pdf.make_indirect(stream))
     pdf.pages[0].Contents = parts[0] if len(parts) == 1 else pikepdf.Array(parts)
     out = io.BytesIO()
@@ -1676,6 +1680,52 @@ def test_FIBR0494_lzw_and_runlength_are_charged_what_they_decode_to(encode):
     assert len(bomb) < 2 * 1024 * 1024, "precondition: the file itself is small"
     with pytest.raises(ValueError, match="far more data"):
         PdfImporter.decrypt_to_plaintext(bomb)
+
+
+def test_FIBR0552_an_early_change_0_stream_is_charged_what_it_decodes_to():
+    """Only the stream's /DecodeParms says how its LZW codes widen; decoded
+    without it the stream breaks off early and is charged almost nothing."""
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    one = _lzw_encode(b" " * (1024 * 1024), 0)
+    bomb = _pdf_with_contents([(one, ["/LZWDecode"])] * 80, {"/EarlyChange": 0})
+    with pytest.raises(ValueError, match="far more data"):
+        PdfImporter.decrypt_to_plaintext(bomb)
+
+
+@pytest.mark.parametrize("start", [b"<~", b"~"], ids=["adobe", "tilde"])
+def test_FIBR0552_ascii85_with_a_leading_marker_opens(start):
+    """pdfminer accepts an optional leading marker, so refusing it would refuse
+    a file every reader opens."""
+    import base64
+    import zlib
+
+    from finbreak.importers.pdf_importer import PdfImporter
+
+    packed = start + base64.a85encode(zlib.compress(b"q Q " * 64)) + b"~>"
+    PdfImporter.decrypt_to_plaintext(
+        _pdf_with_contents([(packed, ["/ASCII85Decode", "/FlateDecode"])])
+    )
+
+
+def test_FIBR0552_standard_bank_keeps_a_small_statement_s_pages_cached(monkeypatch):
+    """The generic table reader follows on a PDF that is not Standard Bank, and
+    reuses the page layouts; releasing them doubled its time."""
+    import pdfplumber.page
+
+    from finbreak.importers.standard_bank import StandardBankImporter
+
+    closed: list[int] = []
+    real_close = pdfplumber.page.Page.close
+
+    def close(self):
+        closed.append(self.page_number)
+        real_close(self)
+
+    monkeypatch.setattr(pdfplumber.page.Page, "close", close)
+    with pdfplumber.open(io.BytesIO(_text_pdf([_shows(5)] * 3))) as pdf:
+        StandardBankImporter().parse_document(pdf, 2)
+        assert closed == [], f"pages {closed} were released while still reusable"
 
 
 def test_FIBR0494_odd_ascii_hex_before_flate_is_measured():
