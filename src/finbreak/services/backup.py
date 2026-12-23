@@ -70,6 +70,7 @@ from finbreak.vault import (
     SQLCIPHER_COMPAT_ACCEPTED,
     VERIFY_STAGING_PREFIX,
     Vault,
+    is_out_of_memory,
     old_copy_sets,
     old_copy_time,
     verify_staging_dirs,
@@ -137,11 +138,8 @@ def _primary_code(exc: DatabaseError) -> int:
 
 
 def _is_memory_error(exc: BaseException) -> bool:
-    """True when argon2 or SQLite could not get memory. ``sqlcipher_export``
-    reports it under the generic code, so only the message tells (FIBR-0566)."""
-    return isinstance(exc, (HashingError, MemoryError)) or (
-        isinstance(exc, DatabaseError) and str(exc) == "out of memory"
-    )
+    """True when argon2 or SQLite could not get memory (FIBR-0566)."""
+    return isinstance(exc, HashingError) or is_out_of_memory(exc)
 
 
 @contextmanager

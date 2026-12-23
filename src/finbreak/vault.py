@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -62,6 +63,29 @@ OLD_COPY_SUFFIXES = (".old", ".old-wal", ".old-shm")
 
 # The stamp in those names, UTC. Fixed width, so sorting the text is chronological.
 OLD_COPY_STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
+
+
+def is_out_of_memory(exc: BaseException) -> bool:
+    """True when SQLite could not get memory. A plain statement raises
+    ``MemoryError``; SQL run inside another statement reports it under the
+    generic code, so only the message tells (FIBR-0566)."""
+    return isinstance(exc, MemoryError) or (
+        isinstance(exc, dbapi2.DatabaseError) and str(exc) == "out of memory"
+    )
+
+
+@contextmanager
+def memory_shortage_named() -> Iterator[None]:
+    """Raise SQLite's out-of-memory as ``MemoryError``, whichever way it came.
+
+    Every caller reads a ``DatabaseError`` as an answer about the key or the
+    file, and running out of memory is neither (FIBR-0571)."""
+    try:
+        yield
+    except dbapi2.DatabaseError as exc:
+        if is_out_of_memory(exc):
+            raise MemoryError(str(exc)) from exc
+        raise
 
 
 def old_copy_time(stamp: str) -> datetime | None:
@@ -302,6 +326,7 @@ class Vault:
             conn.close()
             raise
 
+    @memory_shortage_named()
     def open(
         self,
         key: bytearray,
@@ -311,6 +336,8 @@ class Vault:
         migrate: bool = True,
     ) -> None:
         """Open the vault with the raw key; a wrong key / tamper raises here.
+
+        Too little memory raises ``MemoryError``, never a ``DatabaseError``.
 
         ``in_memory_temp`` sets ``temp_store=MEMORY`` on the connection *before*
         ``run_migrations`` runs, so a restore's migration rebuilds spill no

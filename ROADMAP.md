@@ -3989,7 +3989,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
 
-- 📋 [FIBR-0571] **Unlock screen: running out of memory must be named, not raised.**
+- 🚧 [FIBR-0571] **Unlock screen: running out of memory must be named, not raised.**
   Review type: Codebase
   - src/finbreak/ui/unlock.py _on_derived and _on_recovery_derived — a
     MemoryError from complete_unlock escapes the slot with no text shown.

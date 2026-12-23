@@ -41,6 +41,11 @@ signaling per
 
 ### Fixed
 
+- **Unlocking while the computer is short of memory now says so** (FIBR-0571)
+  finbreak could show an unexpected error, say the vault was damaged, or, for a
+  vault from an older version, treat the right password as wrong and make you
+  wait. It now names the memory and lets you try again at once.
+
 - **Your old vault survives a restore that goes wrong more than once** (FIBR-0575)
   If a restore broke off and finbreak then also failed to put your old vault
   back when it next started, a later start could replace it with an older copy

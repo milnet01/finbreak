@@ -565,6 +565,13 @@ every credential, account and transaction here is synthetic
   "system")` and the loss sentence; undated, the loss sentence and no date.
   Source: FIBR-0019 INV-15 (FIBR-0423).
 
+- **INV-30** — An unlock that runs out of memory opening the database names the
+  memory, on either route and for a v1 vault, in both forms SQLite reports it.
+  It is not charged to the throttle, names no credential and wipes the key.
+  *Test:* `test_recovery_unlock.py::test_FIBR0571_an_unlock_short_of_memory_names_the_memory`,
+  `test_recovery_unlock.py::test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named`.
+  Source: FIBR-0019 § 6 (FIBR-0571).
+
 ## Rationale
 
 `AuthService.reset_vault` — "start over" — is the live answer to *I forgot my

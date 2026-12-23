@@ -23,6 +23,7 @@ from _recovery_helpers import (
     MASTER_PASSWORD,
     NEW_MASTER_PASSWORD,
     code_secret,
+    create_v1_vault,
     create_vault,
     forge_wrong_code_with_a_valid_check_symbol,
     keep_recovery_key,
@@ -32,6 +33,7 @@ from _recovery_helpers import (
     unwrap_slot,
 )
 
+from finbreak.crypto import derive_key
 from finbreak.errors import KeyUnwrapError
 from finbreak.keywrap import SLOT_MASTER
 from finbreak.services.auth import AuthService
@@ -932,3 +934,99 @@ def test_FIBR0499_the_screen_does_not_charge_a_missing_slot(
     assert UnlockThrottle().remaining(datetime.now(UTC)) == 0, (
         "a vault with no recovery slot was charged as a failed attempt"
     )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0571 — running out of memory is named, never a raise or a wrong password
+# --------------------------------------------------------------------------- #
+def _out_of_memory(form: str) -> Exception:
+    """The two forms SQLite reports it in: ``MemoryError`` from a plain
+    statement, and an ``OperationalError`` told only by its text from SQL that
+    runs inside another statement, as a schema migration's does."""
+    from sqlcipher3.dbapi2 import OperationalError
+
+    return MemoryError() if form == "MemoryError" else OperationalError("out of memory")
+
+
+@pytest.mark.parametrize("form", ["MemoryError", "OperationalError"])
+@pytest.mark.parametrize("route", ["password", "recovery", "v1 password"])
+def test_FIBR0571_an_unlock_short_of_memory_names_the_memory(
+    qtbot: Any,
+    paths: tuple[Path, Path],
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+    form: str,
+) -> None:
+    """Right credential, too little memory to open the database. It escaped the
+    Qt slot with nothing shown; in its other form it told the user the vault was
+    damaged, or charged a correct password to the backoff."""
+    from finbreak import vault as vault_module
+
+    dialog = _dialog(qtbot, service)
+    if route == "v1 password":
+        v1, _params, key = create_v1_vault(*paths)
+        v1.close()
+        slot = dialog._on_derived
+    else:
+        code = create_vault(service)
+        keep_recovery_key(service, code)
+        service.lock()
+        secret = code_secret(code) if route == "recovery" else MASTER_PASSWORD
+        params = (
+            service.recovery_params() if route == "recovery" else service.load_params()
+        )
+        key = derive_key(bytearray(secret), params.salt, params)
+        slot = (
+            dialog._on_recovery_derived if route == "recovery" else dialog._on_derived
+        )
+    outcomes: list[str] = []
+    dialog.unlock_failed.connect(lambda: outcomes.append("failed"))
+    dialog.unlocked.connect(lambda: outcomes.append("unlocked"))
+    dialog.recovery_unlocked.connect(lambda: outcomes.append("unlocked"))
+
+    def exhausted(_conn: Any) -> None:
+        raise _out_of_memory(form)
+
+    monkeypatch.setattr(vault_module, "run_migrations", exhausted)
+    slot(key)
+
+    assert outcomes == ["failed"]
+    message = dialog._error.text()
+    assert "short of memory" in message, message
+    assert "password" not in message.lower(), f"INV-20 names no credential: {message}"
+    assert UnlockThrottle().load().fail_count == 0, (
+        "a right credential on a machine short of memory was charged as a failure"
+    )
+    assert key == bytearray(32), "the key must still be wiped (security-model INV-3)"
+    assert not service.vault.is_open
+
+
+def test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named(
+    qtbot: Any,
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """§ 13.3's ladder runs the export, whose exhaustion SQLite reports as an
+    ``OperationalError``; nothing above it knew that form."""
+    from dataclasses import replace
+
+    from finbreak.crypto import write_sidecar_v2
+    from finbreak.services import vault_migration
+
+    dialog = _dialog(qtbot, service)
+    create_vault(service)
+    write_sidecar_v2(
+        service._sidecar_path, replace(service.read_sidecar(), migration_pending=True)
+    )
+    service.lock()
+
+    def exhausted(*_args: Any) -> None:
+        raise _out_of_memory("OperationalError")
+
+    monkeypatch.setattr(vault_migration, "resume", exhausted)
+    params = service.load_params()
+    dialog._on_derived(derive_key(bytearray(MASTER_PASSWORD), params.salt, params))
+
+    assert "short of memory" in dialog._error.text(), dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 0

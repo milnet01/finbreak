@@ -64,6 +64,7 @@ from finbreak.services.reporting import (
 from finbreak.vault import (
     SQLCIPHER_COMPAT_ACCEPTED,
     Vault,
+    memory_shortage_named,
     old_copy_sets,
     restore_assembly_dirs,
     set_aside_files,
@@ -553,9 +554,10 @@ class AuthService:
                 # `migration_pending`, so nothing refused the other state.
                 # This is what refuses it (FIBR-0337 M1).
                 if sidecar.migration_pending and slot == SLOT_MASTER:
-                    vault_migration.resume(
-                        self._vault.vault_path, self._sidecar_path, kek, dek
-                    )
+                    with memory_shortage_named():
+                        vault_migration.resume(
+                            self._vault.vault_path, self._sidecar_path, kek, dek
+                        )
                     sidecar = read_sidecar_v2(self._sidecar_path)
             except Exception:
                 # The DEK is live key material from the unwrap above, and every

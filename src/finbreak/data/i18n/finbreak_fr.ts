@@ -3289,6 +3289,10 @@ Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la pro
         <translation>finbreak n&apos;a pas pu vérifier ce que vous avez saisi, car le contrôle de sécurité lui-même a échoué — l&apos;ordinateur manque peut-être de mémoire. Fermez d&apos;autres programmes et réessayez.</translation>
     </message>
     <message>
+        <source>finbreak could not open this vault, because the computer seems to be short of memory. Close other programs and try again.</source>
+        <translation>finbreak n&apos;a pas pu ouvrir ce coffre-fort, car l&apos;ordinateur semble manquer de mémoire. Fermez d&apos;autres programmes et réessayez.</translation>
+    </message>
+    <message>
         <source>Could not unlock. Check your recovery code and try again.</source>
         <translation>Déverrouillage impossible. Vérifiez votre code de récupération et réessayez.</translation>
     </message>

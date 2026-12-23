@@ -3289,6 +3289,10 @@ No se borra nada si dices que No — puedes hacerlo la próxima vez.</translatio
         <translation>finbreak no pudo comprobar lo que introdujiste porque falló la propia comprobación de seguridad — puede que el equipo tenga poca memoria. Cierra otros programas y vuelve a intentarlo.</translation>
     </message>
     <message>
+        <source>finbreak could not open this vault, because the computer seems to be short of memory. Close other programs and try again.</source>
+        <translation>finbreak no pudo abrir esta bóveda porque parece que el equipo tiene poca memoria. Cierra otros programas y vuelve a intentarlo.</translation>
+    </message>
+    <message>
         <source>Could not unlock. Check your recovery code and try again.</source>
         <translation>No se pudo desbloquear. Comprueba tu código de recuperación y vuelve a intentarlo.</translation>
     </message>

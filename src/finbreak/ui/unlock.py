@@ -471,6 +471,9 @@ class UnlockDialog(QDialog):
             self._error.setText(_pairing_broken())
             self.unlock_failed.emit()
             return
+        except MemoryError:
+            self._out_of_memory()
+            return
         if unlocked:
             self._throttle.reset()  # a correct code clears the counter (INV-5)
             # NOT `unlocked`: D6 requires a new master password before the main
@@ -530,6 +533,9 @@ class UnlockDialog(QDialog):
             log.exception("the resumed migration could not write")
             self._error.setText(_migration_write_failed())
             self.unlock_failed.emit()
+            return
+        except MemoryError:
+            self._out_of_memory()
             return
         if unlocked:
             self._throttle.reset()  # a correct password clears the counter (INV-5)
@@ -618,6 +624,19 @@ class UnlockDialog(QDialog):
                 "finbreak could not check what you entered, because the "
                 "security check itself failed — the computer may be short of "
                 "memory. Close other programs and try again."
+            )
+        )
+        self.unlock_failed.emit()
+
+    def _out_of_memory(self) -> None:
+        """Too little memory to open the vault with the key derived. It says
+        nothing about the credential or the file, so it is not charged to the
+        throttle, and the words name no credential (INV-20, FIBR-0571)."""
+        log.exception("opening the vault ran out of memory")
+        self._error.setText(
+            self.tr(
+                "finbreak could not open this vault, because the computer seems "
+                "to be short of memory. Close other programs and try again."
             )
         )
         self.unlock_failed.emit()

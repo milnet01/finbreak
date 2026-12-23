@@ -3289,6 +3289,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
         <translation>finbreak आपकी डाली गई जानकारी की जाँच नहीं कर सका, क्योंकि सुरक्षा जाँच ही विफल हो गई — हो सकता है कंप्यूटर में मेमोरी कम हो। दूसरे प्रोग्राम बंद करें और दोबारा कोशिश करें।</translation>
     </message>
     <message>
+        <source>finbreak could not open this vault, because the computer seems to be short of memory. Close other programs and try again.</source>
+        <translation>finbreak यह वॉल्ट नहीं खोल सका, क्योंकि लगता है कंप्यूटर में मेमोरी कम है। दूसरे प्रोग्राम बंद करें और दोबारा कोशिश करें।</translation>
+    </message>
+    <message>
         <source>Could not unlock. Check your recovery code and try again.</source>
         <translation>अनलॉक नहीं हो सका। अपना रिकवरी कोड जाँचें और दोबारा कोशिश करें।</translation>
     </message>

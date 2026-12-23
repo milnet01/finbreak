@@ -3274,6 +3274,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
         <translation>finbreak 无法验证您输入的内容，因为安全检查本身失败了——计算机可能内存不足。请关闭其他程序后重试。</translation>
     </message>
     <message>
+        <source>finbreak could not open this vault, because the computer seems to be short of memory. Close other programs and try again.</source>
+        <translation>finbreak 无法打开此保险库，因为计算机似乎内存不足。请关闭其他程序后重试。</translation>
+    </message>
+    <message>
         <source>Could not unlock. Check your recovery code and try again.</source>
         <translation>无法解锁。请检查恢复码后重试。</translation>
     </message>

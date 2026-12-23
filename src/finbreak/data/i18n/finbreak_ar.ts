@@ -3349,6 +3349,10 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
         <translation>تعذّر على finbreak التحقق مما أدخلته، لأن فحص الأمان نفسه فشل — ربما تكون ذاكرة الكمبيوتر غير كافية. أغلق البرامج الأخرى وحاول مجددًا.</translation>
     </message>
     <message>
+        <source>finbreak could not open this vault, because the computer seems to be short of memory. Close other programs and try again.</source>
+        <translation>تعذّر على finbreak فتح هذه الخزنة، لأن ذاكرة الكمبيوتر تبدو غير كافية. أغلق البرامج الأخرى وحاول مجددًا.</translation>
+    </message>
+    <message>
         <source>Could not unlock. Check your recovery code and try again.</source>
         <translation>تعذّر فتح القفل. تحقق من رمز الاسترداد وحاول مجددًا.</translation>
     </message>
