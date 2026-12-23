@@ -10,6 +10,7 @@ session, it cannot go stale the way a committed fixture would.
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import subprocess
 import tomllib
@@ -294,6 +295,10 @@ def test_INV5_qt_strings_find_a_regional_catalog(qtbot, catalogs, controller):
 # --------------------------------------------------------------------------- #
 # INV-6 — every shipped catalog is current
 # --------------------------------------------------------------------------- #
+# A developer's own git config must not decide which files the copy tracks.
+_HERMETIC_GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+
 def _tree_copy(dest: Path) -> Path:
     """The files the script reads, in a fresh git index of their own."""
     for rel in [
@@ -304,18 +309,19 @@ def _tree_copy(dest: Path) -> Path:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(_ROOT / rel, target)
     (dest / "src/finbreak/data/i18n").mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
-    subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
+    env = {**os.environ, **_HERMETIC_GIT}
+    subprocess.run(["git", "init", "-q"], cwd=dest, check=True, env=env)
+    subprocess.run(["git", "add", "-A"], cwd=dest, check=True, env=env)
     return dest / "src/finbreak/data/i18n"
 
 
-def _run_script(tree: Path, *langs: str) -> None:
+def _run_script(tree: Path) -> None:
     subprocess.run(
-        ["bash", _SCRIPT, *langs],
+        ["bash", _SCRIPT],
         cwd=tree,
         check=True,
         capture_output=True,
-        env=_tool_env(),
+        env={**_tool_env(), **_HERMETIC_GIT},
     )
 
 
@@ -331,9 +337,7 @@ def test_INV6_catalogs_are_current(tmp_path):
     assert _snapshot(i18n) == committed, "re-run scripts/update-translations.sh"
 
     # The check itself must see a stale catalog, or an empty set passes blind.
-    _run_script(tmp_path, "pt")
-    fresh = _snapshot(i18n)
-    ts = i18n / "finbreak_pt.ts"
+    ts = sorted(i18n.glob("finbreak_*.ts"))[0]
     ts.write_text(
         ts.read_text(encoding="utf-8").replace(
             "<context>",
@@ -343,11 +347,9 @@ def test_INV6_catalogs_are_current(tmp_path):
         ),
         encoding="utf-8",
     )
-    planted = _snapshot(i18n)
-    assert planted != fresh
+    assert _snapshot(i18n) != committed
     _run_script(tmp_path)
-    assert _snapshot(i18n) != planted, "the stale string was not removed"
-    assert _snapshot(i18n) == fresh
+    assert _snapshot(i18n) == committed, "the stale string was not removed"
 
 
 # --------------------------------------------------------------------------- #
@@ -430,7 +432,7 @@ def test_INV8_picker_saving_the_same_choice_does_neither(
     window = _unlocked_window(qtbot, service, controller)
     workspace = window._workspace
     writes: list[str] = []
-    monkeypatch.setattr(language, "save_language_pref", writes.append)
+    monkeypatch.setattr("finbreak.ui.main_window.save_language_pref", writes.append)
     fired: list[int] = []
     controller.languageChanged.connect(lambda: fired.append(1))
     _save_language(window, "system")

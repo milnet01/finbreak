@@ -11,6 +11,8 @@ from __future__ import annotations
 import fcntl
 import os
 import socket
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -34,6 +36,8 @@ def name(tmp_path) -> str:
 def _cleanup(name):
     yield
     QLocalServer.removeServer(name)
+    # listen() leaves its claim file in the shared temp dir.
+    Path(single_instance._claim_path(name)).unlink(missing_ok=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -172,6 +176,8 @@ def test_INV3b_two_launches_recovering_one_stale_socket_do_not_both_win(
 
     with monkeypatch.context() as scoped:
         scoped.setattr(single_instance, "another_instance_is_running", _probe_then_race)
+        # The racer cannot get the claim, so do not sit out the full wait.
+        scoped.setattr(single_instance, "_CLAIM_WAIT_S", 0.05)
         first = single_instance.listen(name)
 
     assert interposed, (
@@ -313,7 +319,9 @@ def test_INV6_a_knock_unminimises_and_raises_the_window(qtbot, name):
     server.close()
 
 
-def test_row27_a_launch_that_loses_the_claim_waits_for_the_new_owner(qapp, name):
+def test_row27_a_launch_that_loses_the_claim_waits_for_the_new_owner(
+    qapp, name, monkeypatch
+):
     """The loser of the recovery claim used to return None at once, and app.py
     then re-probed straight away -- while the winner could still be between its
     own re-probe, removeServer and listen, so nothing answered, and the loser ran
@@ -338,8 +346,20 @@ def test_row27_a_launch_that_loses_the_claim_waits_for_the_new_owner(qapp, name)
     fcntl.flock(fd, fcntl.LOCK_EX)  # the winner holds the claim
     owner = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 
+    loser_is_waiting = threading.Event()
+
+    def _claim_poll(seconds: float) -> None:
+        loser_is_waiting.set()
+        time.sleep(seconds)
+
+    monkeypatch.setattr(
+        single_instance,
+        "time",
+        SimpleNamespace(monotonic=time.monotonic, sleep=_claim_poll),
+    )
+
     def _winner() -> None:
-        time.sleep(0.3)
+        loser_is_waiting.wait(timeout=5)
         os.unlink(path)
         owner.bind(path)
         owner.listen(1)

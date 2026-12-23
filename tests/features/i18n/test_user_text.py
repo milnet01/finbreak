@@ -287,14 +287,20 @@ def test_INV5_batch_status_cell_is_translated(
     qtbot.addWidget(widget)
     widget.show()
     widget._select_files([str(tmp_path / "empty.csv"), str(tmp_path / "good.csv")])
-    qtbot.waitUntil(
-        lambda: any(f.outcome == "failed" for f in widget._batch_files), timeout=3000
-    )
-    row = next(i for i, f in enumerate(widget._batch_files) if f.outcome == "failed")
-    status = cell_text(widget._batch_review._table, row, import_batch.COL_STATUS)
-    assert "⟦the file has no header row⟧" in status, (
-        f"the failed file's reason must reach its cell translated; got {status!r}"
-    )
+
+    def reason_in_cell() -> None:
+        row = next(
+            (i for i, f in enumerate(widget._batch_files) if f.outcome == "failed"),
+            None,
+        )
+        assert row is not None, "no file has failed yet"
+        status = cell_text(widget._batch_review._table, row, import_batch.COL_STATUS)
+        assert "⟦the file has no header row⟧" in status, (
+            f"the failed file's reason must reach its cell translated; got {status!r}"
+        )
+
+    # The outcome is set before the table is redrawn, so wait on the cell.
+    qtbot.waitUntil(reason_in_cell, timeout=3000)
 
 
 def test_INV5_preview_reason_cell_is_translated(

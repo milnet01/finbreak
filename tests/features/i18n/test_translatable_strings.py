@@ -142,8 +142,8 @@ def test_the_walk_actually_sees_a_planted_offence(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     lines = _offences(planted)
-    assert len(lines) == 8, (
-        "the walk must catch all eight dropped shapes and neither of the two "
-        "good ones, or a green run above proves nothing.\n"
-        f"  expected: 8 offences\n  actual:   {len(lines)} -- {lines}"
+    flagged = sorted(int(line.split(":")[1]) for line in lines)
+    assert flagged == [5, 7, 9, 11, 13, 14, 15, 16], (
+        "the walk must catch each of the eight dropped shapes and neither of the "
+        f"two good ones, or a green run above proves nothing.\n  actual: {lines}"
     )

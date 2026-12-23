@@ -45,6 +45,7 @@ def test_INV1_records_reach_an_owner_only_rotating_file(
     assert handler.maxBytes > 0 and handler.backupCount > 0
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no POSIX file modes there")
 def test_INV1_a_rotated_file_is_owner_only_too(tmp_path, clean_finbreak_logger):
     path = log_file.install_log_file(tmp_path)
     assert path is not None
@@ -53,8 +54,7 @@ def test_INV1_a_rotated_file_is_owner_only_too(tmp_path, clean_finbreak_logger):
     )
     handler.doRollover()
     logging.getLogger("finbreak").warning("after the rollover")
-    if sys.platform != "win32":
-        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
 def test_INV2_installing_twice_adds_one_handler(tmp_path, clean_finbreak_logger):
@@ -67,8 +67,9 @@ def test_INV2_installing_twice_adds_one_handler(tmp_path, clean_finbreak_logger)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privilege there")
-def test_INV2_installing_twice_through_a_symlinked_folder_adds_one_handler(
-    tmp_path, clean_finbreak_logger
+@pytest.mark.parametrize("order", [("link", "real"), ("real", "link")], ids="-".join)
+def test_INV2_installing_through_a_symlinked_folder_and_not_adds_one_handler(
+    tmp_path, clean_finbreak_logger, order
 ):
     # full-review 2026-11-28 lane 04: the handler's path is not resolved, so the
     # duplicate check missed it behind a symlinked data folder, and every line
@@ -77,8 +78,8 @@ def test_INV2_installing_twice_through_a_symlinked_folder_adds_one_handler(
     real.mkdir()
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    log_file.install_log_file(link)
-    log_file.install_log_file(link)
+    for folder in order:
+        log_file.install_log_file({"link": link, "real": real}[folder])
     files = [
         h for h in clean_finbreak_logger.handlers if isinstance(h, RotatingFileHandler)
     ]

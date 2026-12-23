@@ -14,6 +14,7 @@ No network, no real OBS build, no financial data.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -938,8 +939,16 @@ def test_FIBR0462_the_remote_tag_must_be_the_local_one(tmp_path, remote):
     tag = re.search(r'<param name="revision">([^<]+)</param>', _SERVICE.read_text())
     assert tag is not None
     other = tmp_path / "other"
+    # A developer's own git config (hooks) must not run in the clone.
     subprocess.run(
-        ["git", "clone", "-q", str(root), str(other)], check=True, capture_output=True
+        ["git", "clone", "-q", str(root), str(other)],
+        check=True,
+        capture_output=True,
+        env={
+            **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+        },
     )
     if remote == "moved":
         _git(other, "commit", "-q", "--allow-empty", "-m", "elsewhere")
