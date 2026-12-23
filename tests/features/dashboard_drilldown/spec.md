@@ -54,6 +54,9 @@ Covers:
 - **Ripple.** The `QScrollArea` wrap is transparent to `findChild` (tiles + both charts
   + the tree all still resolve); `DrillNode` / `DrillLabels` import cleanly.
 
+INV-1 holds on corrupt data too: a category cycle is counted once, and a row whose
+category is missing shows under Uncategorised (the `test_FIBR0504_` tests).
+
 INV-8 (money exact) rides on INV-1 (integer `amount_minor` throughout); the INV-9
 no-network + no-schema halves are the existing AST scan + the unchanged
 `LATEST_SCHEMA_VERSION`.

@@ -252,3 +252,12 @@ def test_FIBR0087_INV16_usd_scope_starts_with_exactly_the_usd_accounts(qtbot):
     ticked = {aid for aid, c in d._account_checks.items() if c.isChecked()}
     assert ticked == {3}
     assert _btn(d).isEnabled()
+
+
+def test_FIBR0504_an_ampersand_in_an_account_name_is_shown(qtbot):
+    """Qt reads a single "&" as a shortcut marker and does not draw it."""
+    joint = Account(3, "Mine & Yours", "current", "2026-01-01T00:00:00Z")
+    d = _dialog(qtbot, accounts=(joint,))
+    check = d._account_checks[3]
+    assert check.shortcut().isEmpty()
+    assert check.text().replace("&&", "&") == "Mine & Yours"

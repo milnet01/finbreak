@@ -15,7 +15,8 @@ Coverage in this directory:
 - `test_alert_service.py` — `AlertService.alerts(today)` over a real in-memory
   SQLCipher vault: new-recurring / spike / missed-debit assembly, transfer +
   None-bucket exclusion, dismissal scope, ordering, money-safety (INV-1, INV-2,
-  INV-4, INV-5, INV-9, INV-11, INV-13, INV-15, INV-16, INV-19).
+  INV-4, INV-5, INV-9, INV-11, INV-13, INV-15, INV-16, INV-19). A prior month
+  with no spend row but transfers counts as missing data (FIBR-0504).
 - `test_migration_v12.py` — the v12 `alert_dismissals` migration + drift guards
   (INV-14, INV-14a).
 - `test_alerts_ui.py` — the Home **Alerts button** + `AlertsDialog` (FIBR-0185,

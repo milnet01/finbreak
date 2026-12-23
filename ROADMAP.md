@@ -1897,7 +1897,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0504] **Reporting, alerts and PDF export: correctness fixes.**
+- 🚧 [FIBR-0504] **Reporting, alerts and PDF export: correctness fixes.**
   Review type: Codebase
   - src/finbreak/services/reporting.py:476 — drill-down totals break
     on corrupt data (orphan rows dropped, a parent cycle counted
@@ -3142,7 +3142,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: review-fix.
   Source: review-code-2026-11-23 (FIBR-0087 sweep).
 
-- 📋 [FIBR-0490] **The spending-spike alert's wording disagrees with its spec.**
+- 🚧 [FIBR-0490] **The spending-spike alert's wording disagrees with its spec.**
   Found by review-code 2026-11-23 (lane 06). ui/alerts_dialog.py renders
   a category spike as "{name} spending is up: {amount} vs usual
   {baseline}"; docs/specs/FIBR-0172 D3 says "The UI renders the ratio".
@@ -4029,7 +4029,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
 
-- 📋 [FIBR-0573] **Charts keep the old theme's label colour after a live theme switch.**
+- 🚧 [FIBR-0573] **Charts keep the old theme's label colour after a live theme switch.**
   Review type: Codebase
   - src/finbreak/ui/forecast.py _chart_theme and src/finbreak/ui/home.py —
     charts take their text colour from the palette when drawn, and only

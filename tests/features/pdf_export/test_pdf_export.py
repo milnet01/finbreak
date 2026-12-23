@@ -961,3 +961,12 @@ def test_FIBR0391_today_is_required_never_the_os_clock(qapp, service, tmp_path):
         svc.render_pdf_bytes(_options())  # type: ignore[call-arg]
     with pytest.raises(TypeError, match="today"):
         svc.export(_options(), tmp_path / "report.pdf")  # type: ignore[call-arg]
+
+
+def test_FIBR0504_an_uncategorised_row_says_so(qapp, service):
+    """The Category cell was blank, which reads as a fault in the report."""
+    _add(service, _accounts(service)[0].id, -10_00)
+    html, _ = _svc(service)._build_html(
+        _options(include_summary=False, include_charts=False), _TODAY
+    )
+    assert "<td>Uncategorised</td>" in html

@@ -53,6 +53,15 @@ signaling per
 
 ### Fixed
 
+- **Chart labels stay readable when you switch theme** (FIBR-0573)
+  Home and Forecast kept the old theme's label colour until you left the tab.
+
+- **Fewer false spending alerts, and clearer reports** (FIBR-0504)
+  A month holding only transfers or income no longer counts as a month you spent
+  nothing. The PDF report says "Uncategorised" instead of leaving the category
+  blank, and the export window shows an "&" in an account name. Dashboard totals
+  now add up even if the stored categories are damaged.
+
 - **The Accounts screen shows an account's own currency** (FIBR-0492)
   An account holding a currency code finbreak does not offer showed the last
   account's currency, and Update could save that. Showing account numbers no

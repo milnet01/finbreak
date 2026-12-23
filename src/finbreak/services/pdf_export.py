@@ -464,6 +464,7 @@ class PdfExportService:
                 QCoreApplication.translate("PdfExport", "⇄ Transfer")
                 if txn.id in transfer_ids
                 else escape(cat)
+                or QCoreApplication.translate("PdfExport", "Uncategorised")
             )
             # The user's date format, as the header and the period line above
             # already use (FIBR-0013 D6). Rendering the raw stored ISO here put

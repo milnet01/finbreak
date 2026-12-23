@@ -34,6 +34,8 @@ is set, locks it with AES-256 — the money-clarity report a user can share.
   rather than the options object on purpose — a dialog that still built the radios
   but stopped reading them would pass an options-only check while showing the user
   a control that does nothing. Both proved by mutation.
+- **Labels (FIBR-0504).** A row with no category reads "Uncategorised" in the
+  list, and the dialog shows an "&" in an account name as typed.
 - **Empty period (INV-13).** A no-rows selection still produces a valid PDF.
 - **Atomic + safe (INV-2/INV-12).** `export(options, out_path)` is the sole writer:
   temp file → `os.replace`; on any failure the temp is unlinked and no partial or

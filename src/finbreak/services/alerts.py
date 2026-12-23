@@ -291,8 +291,8 @@ class AlertService:
         repo = ReportingRepository(self._conn)
         # per (year, month) -> {category_id -> summed OUT magnitude}
         totals: dict[tuple[int, int], dict[int, int]] = {}
-        # Months holding at least one transaction of any kind. A prior month with
-        # none was never imported: it is missing data, not a zero-spend month,
+        # Months holding at least one spend row that is no transfer. A prior month
+        # with none was never imported: it is missing data, not a zero-spend month,
         # and averaging it in as 0 made every category look like a spike on a
         # vault with under four months imported (full audit 2026-09-27, row 13;
         # the same rule as FIBR-0231 § 4.8 condition 1).
@@ -303,8 +303,10 @@ class AlertService:
             for txn_id, _occurred, amount_minor, category_id in repo.rows_in_range(
                 start.isoformat(), end.isoformat(), account_ids
             ):
+                if txn_id in excluded or amount_minor >= 0:
+                    continue
                 has_data.add(ym)
-                if txn_id in excluded or amount_minor >= 0 or category_id is None:
+                if category_id is None:
                     continue
                 bucket[category_id] = bucket.get(category_id, 0) + -amount_minor
             totals[ym] = bucket

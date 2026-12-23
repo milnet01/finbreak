@@ -364,3 +364,23 @@ def test_FIBR0087_INV9_alerts_per_currency_and_old_keys_still_match(service) -> 
     svc.dismiss(f"category_spike:{groceries}:2026-06")
     left = _by_kind(svc.alerts(_TODAY), AlertKind.CATEGORY_SPIKE)
     assert [(a.currency, a.key) for a in left] == [("USD", usd_alert.key)]
+
+
+def test_FIBR0504_a_month_of_transfers_or_income_only_is_not_zero_spend(
+    service,
+) -> None:
+    """March holds a confirmed transfer and April a salary, with no spending
+    imported for either. Averaged in as zero, they made May's and June's equal
+    spending read as a threefold spike."""
+    a = _acct(service)
+    b = AccountService(service.vault).add_account("Savings", "savings").id
+    groceries = _groceries(service)
+    debit = _add(service, a, "2026-03-10", -50_000, "to savings")
+    credit = _add(service, b, "2026-03-10", 50_000, "from current")
+    TransferDetectionService(service.vault).confirm(debit, credit)
+    _add(service, a, "2026-04-25", 900_000, "Salary")
+    _add(service, a, "2026-05-20", -100_000, "Groceries May", groceries)
+    _add(service, a, "2026-06-20", -100_000, "Groceries Jun", groceries)
+
+    alerts = AlertService(service.vault).alerts(_TODAY)
+    assert _by_kind(alerts, AlertKind.CATEGORY_SPIKE) == []

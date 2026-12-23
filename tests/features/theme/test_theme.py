@@ -17,7 +17,10 @@ from PySide6.QtWidgets import QApplication, QComboBox, QTableView, QWidget
 
 from conftest import _PW
 from finbreak import paths
+from finbreak.datetime_format import today as app_today
+from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
+from finbreak.services.transactions import TransactionService
 from finbreak.ui import theme
 from finbreak.ui.main_window import MainWindow
 from finbreak.ui.settings import SettingsDialog
@@ -701,3 +704,37 @@ def test_INV11_stylesheet_has_row_highlight_selectors():
     assert "::item:hover" in ss
     assert "::item:selected" in ss
     assert theme.THEMES["midnight"].tokens.accent_soft.name() in ss
+
+
+@pytest.mark.parametrize("tab", ["home", "forecast"])
+def test_FIBR0573_charts_on_show_follow_a_live_theme_switch(
+    qtbot, service, theme_isolation, tab
+):
+    """A chart takes its label colour as it is drawn, so a switch from dark to
+    light left the labels nearly invisible."""
+    account = AccountService(service.vault).list_accounts()[0]
+    TransactionService(service.vault).add_transaction(
+        account.id, app_today().isoformat(), "-10.00", "x"
+    )
+    controller = theme.ThemeController(_app())
+    controller.set_theme("midnight")
+    window = MainWindow(service, theme_controller=controller)
+    qtbot.addWidget(window)
+    window._enter_unlocked()
+    workspace = window._workspace
+    assert workspace is not None
+
+    def label_colour() -> QColor:
+        if tab == "home":
+            assert window._home_tab is not None
+            return window._home_tab._trend_chart.chart().legend().labelColor()
+        assert window._forecast_tab is not None
+        return window._forecast_tab._chart_view.chart().axes()[0].labelsColor()
+
+    page = window._home_tab if tab == "home" else window._forecast_tab
+    assert page is not None
+    workspace.setCurrentWidget(page)
+    dark = label_colour()
+
+    controller.set_theme("ledger")
+    assert label_colour() == page.palette().text().color() != dark

@@ -505,6 +505,7 @@ class MainWindow(QMainWindow):
         # populated; only when a controller is present (D10).
         if self._theme is not None:
             self._theme.themeChanged.connect(self._retint_toolbar_icons)
+            self._theme.themeChanged.connect(self._redraw_charts)
         if self._language is not None:
             self._language.languageChanged.connect(self._on_language_changed)
         self._build_content()
@@ -758,6 +759,19 @@ class MainWindow(QMainWindow):
         glyphs never show stale-theme tones after a live theme switch."""
         for name, action in self._icon_actions.items():
             action.setIcon(toolbar_icon(name))
+
+    def _redraw_charts(self) -> None:
+        """Redraw the charts on show, which take their label colour from the
+        palette as they are drawn (FIBR-0573). A hidden tab redraws when shown."""
+        if self._workspace is None or not shiboken6.isValid(self._workspace):
+            return
+        index = self._workspace.currentIndex()
+        if index not in (_TAB_HOME, _TAB_FORECAST):
+            return
+        try:
+            self._refresh_tab(index)
+        except VaultLockedError:
+            return  # an auto-lock got in first; unlock rebuilds the workspace
 
     # --- content + status --------------------------------------------------- #
     def _build_content(self) -> None:

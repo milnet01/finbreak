@@ -786,3 +786,47 @@ def test_FIBR0027_merchant_name_costs_a_small_multiple_of_normalise_text():
 
     ratio = best(merchant_name) / best(normalise_text)
     assert ratio < 20, f"merchant_name costs {ratio:.0f}x normalise_text"
+
+
+def test_FIBR0504_a_category_cycle_is_counted_once(service):
+    """Corrupt data: X and Y are each other's parent, Z hangs under Y, and all
+    three hold rows. Each of X and Y was a top node holding the other."""
+    a, _b = _two_accounts(service)
+    exp_root = _root(service, "expenditure")
+    categories = CategoryService(service.vault)
+    x = categories.add_category(exp_root.id, "Ztest X")
+    y = categories.add_category(x.id, "Ztest Y")
+    z = categories.add_category(y.id, "Ztest Z")
+    conn = service.vault.connection
+    conn.execute("UPDATE categories SET parent_id = ? WHERE id = ?", (y.id, x.id))
+    conn.commit()
+    for category, amount in ((x, -10000), (y, -20000), (z, -40000)):
+        _force_cat(service, _add(service, a, amount, "2026-01-05"), category.id)
+
+    reporting = ReportingService(service.vault)
+    _, spending, _ = reporting.drill_down(_JAN, None, _TODAY, labels=_LABELS)
+    assert (
+        spending.amount
+        == reporting.summary(_JAN, None, _TODAY).expenditure
+        == Decimal("700.00")
+    )
+    _assert_parent_sums_children(spending)
+
+
+def test_FIBR0504_a_row_of_a_missing_category_is_uncategorised(service):
+    """Corrupt data: the row's category is gone. The row was dropped, so the
+    branch fell short of its tile."""
+    a, _b = _two_accounts(service)
+    txn = _add(service, a, -30000, "2026-01-05", "SHOP")
+    conn = service.vault.connection
+    conn.execute("PRAGMA foreign_keys = OFF")
+    _force_cat(service, txn, 999_999)
+
+    reporting = ReportingService(service.vault)
+    _, spending, _ = reporting.drill_down(_JAN, None, _TODAY, labels=_LABELS)
+    assert (
+        spending.amount
+        == reporting.summary(_JAN, None, _TODAY).expenditure
+        == Decimal("300.00")
+    )
+    assert _child(spending, _LABELS.uncategorised).amount == Decimal("300.00")

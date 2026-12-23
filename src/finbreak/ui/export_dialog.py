@@ -140,7 +140,8 @@ class ExportDialog(QDialog):
         col.addWidget(self._all_accounts_check)
         self._account_checks: dict[int, QCheckBox] = {}
         for account in sorted(self._accounts, key=lambda a: a.name):
-            chk = QCheckBox(account.name)
+            # Doubled, or Qt reads "&" as a shortcut marker and hides it.
+            chk = QCheckBox(account.name.replace("&", "&&"))
             chk.toggled.connect(self._update_export_enabled)
             self._account_checks[account.id] = chk
             col.addWidget(chk)

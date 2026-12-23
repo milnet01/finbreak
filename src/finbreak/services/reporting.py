@@ -135,6 +135,16 @@ class _DrillRow(NamedTuple):
     description: str
 
 
+def _lowest_in_cycle(member: Category, by_id: dict[int, Category]) -> int:
+    """The lowest id in the parent cycle ``member`` belongs to."""
+    lowest = member.id
+    parent_id = member.parent_id
+    while parent_id is not None and parent_id != member.id:
+        lowest = min(lowest, parent_id)
+        parent_id = by_id[parent_id].parent_id
+    return lowest
+
+
 def _sorted_nodes(items: list[tuple[DrillNode, str]]) -> tuple[DrillNode, ...]:
     """INV-7 order: descending magnitude, then label ascending, then a per-node
     **uniform string** key — so a mixed category+merchant sibling list (D4a) never
@@ -383,7 +393,10 @@ class ReportingService:
                 children_by_parent.setdefault(cat.parent_id, []).append(cat)
         own_rows: dict[int | None, list[_DrillRow]] = {}
         for row in rows:
-            own_rows.setdefault(row.category_id, []).append(row)
+            # A category that no longer exists (corrupt or restored data) counts as
+            # none: dropping the row would leave the branch short of its tile.
+            known = row.category_id if row.category_id in by_id else None
+            own_rows.setdefault(known, []).append(row)
 
         def top_of_chain(category_id: int) -> int:
             """Climb ``parent_id`` until the parent is a root; that direct-child-of-a-
@@ -391,16 +404,20 @@ class ReportingService:
             its own top-of-chain, and a broken chain **or a corrupt-data cycle** stops
             the climb — the loop never spins (the ``seen`` set breaks a cycle, mirroring
             the ``seen``-set parent-chain guard in
-            ``categorization.leaf_categories_grouped``). Staying total here keeps every
-            row placed (no drop, INV-1) even on data the write path rejects."""
+            ``categorization.leaf_categories_grouped``). Every category in or under one
+            cycle gets the same answer, its lowest id: each member contains the rest,
+            so two answers would count their rows twice. Staying total here keeps
+            every row placed (no drop, INV-1) even on data the write path rejects."""
             cat = by_id.get(category_id)
             if cat is None or cat.parent_id is None:
                 return category_id
             seen = {cat.id}
             while cat.parent_id not in roots:
                 parent = by_id.get(cat.parent_id)
-                if parent is None or parent.id in seen:
-                    return cat.id  # orphan or cycle — stop, stay total
+                if parent is None:
+                    return cat.id  # orphan — stop, stay total
+                if parent.id in seen:
+                    return _lowest_in_cycle(parent, by_id)
                 seen.add(parent.id)
                 cat = parent
             return cat.id
@@ -471,10 +488,7 @@ class ReportingService:
 
         top_items: list[tuple[DrillNode, str]] = []
         for top_id in {top_of_chain(cid) for cid in own_rows if cid is not None}:
-            top_category = by_id.get(top_id)
-            if top_category is None:
-                continue  # no live category_id is ever an orphan, but stay total
-            node = category_node(top_category)
+            node = category_node(by_id[top_id])
             if node is not None:
                 top_items.append((node, f"cat:{top_id}"))
         if own_rows.get(None):
