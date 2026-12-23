@@ -377,7 +377,9 @@ class CategoriesWidget(QWidget):
         """Select the tree item for ``category_id`` anywhere in the tree, walked
         recursively so it reaches a Level-3 node (UI tests)."""
 
-        def walk(item: QTreeWidgetItem) -> bool:
+        def walk(item: QTreeWidgetItem | None) -> bool:
+            if item is None:
+                return False
             if item.data(0, _ID_ROLE) == category_id:
                 self._tree.setCurrentItem(item)
                 return True
@@ -385,7 +387,7 @@ class CategoriesWidget(QWidget):
 
         for i in range(self._tree.topLevelItemCount()):
             root = self._tree.topLevelItem(i)
-            if root is not None and walk(root):
+            if walk(root):
                 return
 
     def _refresh(self) -> None:

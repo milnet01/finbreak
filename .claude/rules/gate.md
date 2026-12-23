@@ -25,9 +25,9 @@ adding one cannot make this go stale):
 |---|---|---|
 | [`git`](https://git-scm.com/) | any | **a run-time dependency of the gate, not just of checkout** — the gitignore and bundling feature tests shell out to `git check-ignore` / `git rev-parse` / `git ls-files` |
 | [`gitleaks`](https://github.com/gitleaks/gitleaks/releases) | 8.30.1 | a different build runs a different rule engine over the same `.gitleaks.toml` |
-| [`shellcheck`](https://github.com/koalaman/shellcheck/releases) | 0.11.0 | rule set differs per release; distro builds lag badly |
+| [`shellcheck`](https://github.com/koalaman/shellcheck/releases) | 0.12.0 | rule set differs per release; distro builds lag badly |
 | [`actionlint`](https://github.com/rhysd/actionlint/releases) | 1.7.12 | ships its own checks *and* shells out to `shellcheck` |
-| [`zizmor`](https://github.com/zizmorcore/zizmor/releases) | 1.29.0 | audit set grows per release; a newer build fails a tree an older one passed |
+| [`zizmor`](https://github.com/zizmorcore/zizmor/releases) | 1.33.1 | audit set grows per release; a newer build fails a tree an older one passed |
 
 Each **pinned** one is version-sensitive the same way: an older build runs a
 **different rule set over the same files**, so a local gate can pass where CI

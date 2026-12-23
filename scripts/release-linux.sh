@@ -305,7 +305,7 @@ ASSET_COUNT=${#PUBLISHED[@]}
 # responsible for still catches the zero-asset case v0.1.20 shipped.
 MISSING=()
 for want in "$APPIMAGE" "$APPIMAGE.sig" SHA256SUMS SHA256SUMS.sig "finbreak-$VERSION-linux.cdx.json"; do
-    printf '%s\n' "${PUBLISHED[@]}" | grep -qxF -- "$want" || MISSING+=("$want")
+    grep -qxF -- "$want" <<<"$ASSET_NAMES" || MISSING+=("$want")
 done
 if [ ${#MISSING[@]} -ne 0 ]; then
     {
@@ -330,7 +330,7 @@ for name in "${PUBLISHED[@]}"; do
     case "$name" in
     *.sig)
         subject="${name%.sig}"
-        if ! printf '%s\n' "${PUBLISHED[@]}" | grep -Fxq -- "$subject"; then
+        if ! grep -Fxq -- "$subject" <<<"$ASSET_NAMES"; then
             echo "release-linux: PUBLISH INCOMPLETE — $name is published but $subject, the artifact it signs, is not" >&2
             exit 1
         fi
@@ -349,7 +349,7 @@ fi
 # A correctly built, correctly signed AppImage under any other name is
 # invisible to every installed copy's updater — the trap .claude/bump.json
 # warns about in prose with "no automated guard". This is that guard.
-if ! printf '%s\n' "${PUBLISHED[@]}" | grep -q -- '-x86_64.AppImage$'; then
+if ! grep -q -- '-x86_64.AppImage$' <<<"$ASSET_NAMES"; then
     echo "release-linux: PUBLISH INCOMPLETE — no asset matches the updater's AppImage suffix -x86_64.AppImage" >&2
     exit 1
 fi

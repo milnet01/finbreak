@@ -75,7 +75,7 @@ def wrap_dek(kek: bytes | bytearray, dek: bytes, slot: str, params: KdfParams) -
     ``finally`` that wipes the bytearray beside several of them. INV-3 names
     every KEK, so the copy was an INV-3 breach at eight sites (FIBR-0310 P8).
     ``AESGCM`` takes the buffer and copies the key into its own context —
-    measured on the pinned ``cryptography`` 50.0.0: an ``AESGCM`` built from a
+    measured on ``cryptography`` 51.0.1: an ``AESGCM`` built from a
     bytearray still decrypts after that bytearray is zeroed. That residual copy
     is OpenSSL's and is not reachable from Python.
 

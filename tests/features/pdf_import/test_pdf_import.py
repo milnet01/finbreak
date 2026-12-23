@@ -510,7 +510,9 @@ def test_INV2_lock_during_pdf_password_prompt_destroys_wizard_no_crash(
     assert not shiboken6.isValid(dialog), "the open password dialog is destroyed too"
     stack = window.centralWidget()
     assert isinstance(stack, QStackedWidget)
-    assert stack.currentWidget().objectName() == "placeholder_locked"
+    page = stack.currentWidget()
+    assert page is not None
+    assert page.objectName() == "placeholder_locked"
 
 
 # --------------------------------------------------------------------------- #
@@ -584,7 +586,9 @@ def test_FIBR0104_a_lock_mid_read_drops_the_result_without_a_crash(
     qtbot.wait(50)  # deliver anything the worker queued
     stack = window.centralWidget()
     assert isinstance(stack, QStackedWidget)
-    assert stack.currentWidget().objectName() == "placeholder_locked"
+    page = stack.currentWidget()
+    assert page is not None
+    assert page.objectName() == "placeholder_locked"
 
 
 def test_FIBR0104_the_lock_hook_cuts_off_a_read_still_running(

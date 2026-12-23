@@ -29,7 +29,7 @@ rm -rf vendor && mkdir vendor
 python3 -m pip wheel --no-deps ofxparse==0.21 -w vendor
 for PY in 3.12 3.13 3.14; do
     python3 -m pip download --only-binary=:all: --python-version "$PY" \
-        --find-links vendor -d vendor -r "$DEPS" pyinstaller==6.21.0
+        --find-links vendor -d vendor -r "$DEPS" pyinstaller==6.22.3
 done
 tar caf vendor.tar.gz vendor/
 echo "vendor.tar.gz written ($(find vendor -name '*.whl' | wc -l) wheels)"

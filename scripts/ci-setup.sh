@@ -105,8 +105,8 @@ gitleaks version
 # set over the same files, so an unpinned distro build can pass locally and fail
 # in CI. Pin here, the one place both ci.yml and ci-docker.sh read.
 echo "== shellcheck (the gate lints its own shell scripts) =="
-SHELLCHECK_VERSION=0.11.0
-SHELLCHECK_SHA256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+SHELLCHECK_VERSION=0.12.0
+SHELLCHECK_SHA256=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
 fetch_verified \
     "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
     "$SHELLCHECK_SHA256" "$WORK/shellcheck.tar.xz"
@@ -134,8 +134,8 @@ actionlint --version
 # It runs OFFLINE by default, so unlike pip-audit this stage adds no network
 # dependency to the gate and cannot flake on a registry timeout.
 echo "== zizmor (the gate audits its own workflows for supply-chain risk) =="
-ZIZMOR_VERSION=1.29.0
-ZIZMOR_SHA256=dd96df044a6e8538d5f423790f453bdd03d49e5b2bcc38214acc41a2f1297839
+ZIZMOR_VERSION=1.33.1
+ZIZMOR_SHA256=3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
 fetch_verified \
     "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
     "$ZIZMOR_SHA256" "$WORK/zizmor.tar.gz"

@@ -49,7 +49,7 @@ installed** (captured before PyInstaller enters the venv) and runs
 **output-existence guard**. The Linux surface is `_build-smoke-in-container.sh`;
 the **Windows** surface is **two files** — the `pip freeze` → `runtime-frozen.txt`
 write in `build-windows-exe.py` and the `shell: bash` `pip-audit … cyclonedx-json`
-step in `windows-build.yml`. Assert the pinned `pip-audit==2.10.0` install, the
+step in `windows-build.yml`. Assert the pinned `pip-audit==` install, the
 `pip-audit -r … --no-deps … cyclonedx-json` invocation, the existence guard, and
 the `-linux.cdx.json` / `-windows.cdx.json` output names (§ 3.4).
 

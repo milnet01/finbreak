@@ -90,7 +90,9 @@ def _page(window: MainWindow) -> QWidget:
     """The page the shell's stack shows now, failing if there is none."""
     stack = window.centralWidget()
     assert isinstance(stack, QStackedWidget)
-    return stack.currentWidget()
+    page = stack.currentWidget()
+    assert page is not None
+    return page
 
 
 def _workspace(window: MainWindow) -> QTabWidget:

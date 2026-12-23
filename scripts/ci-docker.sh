@@ -45,5 +45,5 @@ runtime="$(command -v podman || command -v docker || true)"
 # (FIBR-0345; harness INV-6). podman refuses tag+digest together.
 scripts/_tracked-files.sh . | tar -c --null -T - .git | "$runtime" run --rm -i \
     -e FINBREAK_TEST_WORKERS="${FINBREAK_TEST_WORKERS:-4}" \
-    docker.io/library/python@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e \
+    docker.io/library/python@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 \
     bash -c 'mkdir /work && tar -x -C /work && chown -R 1001:1001 /work && cd /work && ./scripts/ci-setup.sh && ./scripts/ci-local.sh "$@"' _ "$@"

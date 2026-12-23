@@ -92,7 +92,7 @@ if [ -n "${VERSION:-}" ]; then
     # pip-audit is NOT in the freeze venv (it's a dev-group tool the gate installs
     # on the HOST), so install the SAME pin (pyproject) into the venv now — AFTER
     # the snapshot, so it never pollutes it; it only READS the frozen file.
-    python -m pip install --quiet pip-audit==2.10.0
+    python -m pip install --quiet pip-audit==2.10.1
     OUT="/out/finbreak-$VERSION-linux.cdx.json"
     # Remove any stale SBOM from a same-version re-cut first (/out is persistent —
     # build-smoke.sh only mkdir -p's it), so the guard below can't false-pass on it.
@@ -109,9 +109,9 @@ if [ -n "${VERSION:-}" ]; then
     # resolver/network failure writes NO file, which `|| true` would hide until the
     # § 3.5 upload of a mandatory asset. Assert the output exists now.
     [ -f "$OUT" ] || { echo "SBOM: pip-audit produced no output — a real failure, not a tolerated advisory" >&2; exit 1; }
-    python -m pip install --quiet pyinstaller==6.21.0
+    python -m pip install --quiet pyinstaller==6.22.3
 else
-    python -m pip install --quiet "${RUNTIME_DEPS[@]}" pyinstaller==6.21.0
+    python -m pip install --quiet "${RUNTIME_DEPS[@]}" pyinstaller==6.22.3
 fi
 
 # INV-2: exactly one Qt binding must be present before freezing (PyInstaller

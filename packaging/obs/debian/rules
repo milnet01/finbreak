@@ -28,7 +28,7 @@ override_dh_auto_build:
 	python3 -m venv debian/_bvenv
 	. debian/_bvenv/bin/activate && \
 	python3 -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > debian/_deps.txt && \
-	pip install --no-index --find-links vendor/ -r debian/_deps.txt pyinstaller==6.21.0 && \
+	pip install --no-index --find-links vendor/ -r debian/_deps.txt pyinstaller==6.22.3 && \
 	pyinstaller -y --onedir --name finbreak \
 	    --paths src \
 	    --add-data "$(CURDIR)/src/finbreak/ui/icons:finbreak/ui/icons" \

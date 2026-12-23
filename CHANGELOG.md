@@ -37,6 +37,9 @@ signaling per
 
 ### Changed
 
+- **The libraries finbreak is built with are updated** (FIBR-0560)
+  This covers the window toolkit, the PDF reader and the encryption library. The
+  PDF one carries security fixes.
 - **Restoring a backup advises you on the new master password** (FIBR-0505)
   It shows the same advice as when you create a vault. It never refuses a
   password.

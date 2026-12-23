@@ -762,6 +762,15 @@ def test_INV6_ci_image_is_pinned_by_one_digest_at_every_site() -> None:
     )
 
 
+def test_FIBR0560_the_clean_room_image_is_pinned_by_digest() -> None:
+    """The release's Python-free proof ran in whatever debian:13-slim named that
+    day."""
+    text = (_ROOT / "scripts" / "build-smoke.sh").read_text(encoding="utf-8")
+    images = re.findall(r'^TEST_IMAGE="(.+)"$', text, re.MULTILINE)
+    assert len(images) == 1, images
+    assert re.fullmatch(r"docker\.io/library/debian@sha256:[0-9a-f]{64}", images[0])
+
+
 # --------------------------------------------------------------------------- #
 # Full audit 2026-09-27 row 45 — ci-setup.sh on a developer's own machine.
 # CLAUDE.md tells apt-host developers to run it, so it must not weaken their

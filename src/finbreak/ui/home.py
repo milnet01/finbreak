@@ -412,7 +412,7 @@ class HomeView(QWidget):
             return
 
     # --- shell / test accessors -------------------------------------------- #
-    def current_page(self) -> QWidget:
+    def current_page(self) -> QWidget | None:
         return self._stack.currentWidget()
 
     def transaction_count(self) -> int:

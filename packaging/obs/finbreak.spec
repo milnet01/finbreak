@@ -152,7 +152,7 @@ tar -xf %{SOURCE1}
 %{py3} -m venv _bvenv
 . _bvenv/bin/activate
 python3 -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > _deps.txt
-pip install --no-index --find-links vendor/ -r _deps.txt pyinstaller==6.21.0
+pip install --no-index --find-links vendor/ -r _deps.txt pyinstaller==6.22.3
 # Freeze --onedir targeting __main__.py. Flags mirror scripts/_build-smoke-in-container.sh
 # (the gated AppImage freeze) — the SAME --onedir mode and collect/hidden-import set.
 # Keep in lockstep with that script and with

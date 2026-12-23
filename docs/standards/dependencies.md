@@ -142,6 +142,10 @@ Do not only bump when something breaks. Surface what's behind, on cadence:
 - `python -m pip list --outdated` (runtime + dev deps).
 - `gh api repos/<owner>/<action>/releases/latest` for each pinned CI
   action; check `runs-on:` / `container:` image tags against their latest.
+- The two image digests in `scripts/build-smoke.sh` (the Python one is also in
+  `ci.yml` and `ci-docker.sh`): compare with the
+  `docker-content-digest` header Docker Hub gives for the tag now. Dependabot
+  does not watch them.
 - On a security advisory — `pip-audit` (already a gate stage,
   `scripts/ci-local.sh`), a Dependabot alert, or a distro CVE — **bump
   immediately**, ahead of any cadence. A security fix outranks a

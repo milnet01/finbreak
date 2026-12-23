@@ -334,7 +334,7 @@ def test_INV4_release_scripts_publish_new_artifacts():
 # --------------------------------------------------------------------------- #
 def test_INV5_linux_sbom_generated_in_build():
     src = _LINUX_FREEZE.read_text()
-    assert "pip-audit==2.10.0" in src, "linux freeze must install the pinned pip-audit"
+    assert "pip-audit==2.10.1" in src, "linux freeze must install the pinned pip-audit"
     assert "pip-audit -r" in src and "--no-deps" in src, (
         "must audit the frozen closure as-is"
     )
@@ -358,7 +358,7 @@ def test_INV5_windows_sbom_generated_across_two_files():
 
     # File 2: the workflow audits it into a CycloneDX SBOM (bash for `|| true`).
     wf = _WIN_WORKFLOW.read_text()
-    assert "pip-audit==2.10.0" in wf, (
+    assert "pip-audit==2.10.1" in wf, (
         "windows SBOM step must install the pinned pip-audit"
     )
     assert "pip-audit -r" in wf and "--no-deps" in wf, (

@@ -325,11 +325,11 @@ EXPECTED=("$APPIMAGE" "$APPIMAGE.sig" "$EXE" "$EXE.sig" SHA256SUMS SHA256SUMS.si
     "finbreak-$VERSION-linux.cdx.json" "finbreak-$VERSION-windows.cdx.json")
 MISSING=()
 for want in "${EXPECTED[@]}"; do
-    printf '%s\n' "${PUBLISHED[@]}" | grep -qxF -- "$want" || MISSING+=("$want")
+    grep -qxF -- "$want" <<<"$ASSET_NAMES" || MISSING+=("$want")
 done
 UNEXPECTED=()
 for name in "${PUBLISHED[@]}"; do
-    printf '%s\n' "${EXPECTED[@]}" | grep -qxF -- "$name" || UNEXPECTED+=("$name")
+    grep -qxF -- "$name" <<<"$(printf '%s\n' "${EXPECTED[@]}")" || UNEXPECTED+=("$name")
 done
 if [ ${#MISSING[@]} -ne 0 ] || [ ${#UNEXPECTED[@]} -ne 0 ]; then
     {
@@ -346,7 +346,7 @@ for name in "${PUBLISHED[@]}"; do
     case "$name" in
     *.sig)
         subject="${name%.sig}"
-        if ! printf '%s\n' "${PUBLISHED[@]}" | grep -Fxq -- "$subject"; then
+        if ! grep -Fxq -- "$subject" <<<"$ASSET_NAMES"; then
             echo "release-windows: PUBLISH INCOMPLETE — $name is published but $subject, the artifact it signs, is not" >&2
             exit 1
         fi
@@ -366,11 +366,11 @@ fi
 # built, correctly signed artifact under any other name is invisible to every
 # installed copy's updater — the trap .claude/bump.json warns about in prose
 # with "no automated guard". This is that guard.
-if ! printf '%s\n' "${PUBLISHED[@]}" | grep -q -- '-x86_64.AppImage$'; then
+if ! grep -q -- '-x86_64.AppImage$' <<<"$ASSET_NAMES"; then
     echo "release-windows: PUBLISH INCOMPLETE — no asset matches the updater's AppImage suffix -x86_64.AppImage" >&2
     exit 1
 fi
-if ! printf '%s\n' "${PUBLISHED[@]}" | grep -q -- '-x86_64.exe$'; then
+if ! grep -q -- '-x86_64.exe$' <<<"$ASSET_NAMES"; then
     echo "release-windows: PUBLISH INCOMPLETE — no asset matches the updater's Windows suffix -x86_64.exe" >&2
     exit 1
 fi

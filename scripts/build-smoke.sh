@@ -19,8 +19,9 @@ DIST="$ROOT/dist"
 CACHE="$DIST/.build-cache"
 # python:3.12-slim-bookworm, pinned by digest to match ci.yml (FIBR-0345;
 # harness INV-6). podman refuses tag+digest together, so the tag lives here.
-BUILD_IMAGE="docker.io/library/python@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e"
-TEST_IMAGE="docker.io/library/debian:13-slim"
+BUILD_IMAGE="docker.io/library/python@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
+# debian:13-slim, pinned the same way (FIBR-0560).
+TEST_IMAGE="docker.io/library/debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
 CLEANROOM_IMAGE="localhost/finbreak-cleanroom:13"
 SENTINEL="FINBREAK_SELFTEST_OK"
 CONTAINER_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -160,7 +161,7 @@ run_clean_room() {
         echo "build-smoke: [$label] exited non-zero (see output above)" >&2
         return 1
     fi
-    if ! printf '%s\n' "$out" | grep -Fxq "$SENTINEL"; then
+    if ! grep -Fxq "$SENTINEL" <<<"$out"; then
         printf '%s\n' "$out"
         echo "build-smoke: [$label] did not print an exact $SENTINEL line" >&2
         return 1

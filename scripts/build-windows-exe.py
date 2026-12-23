@@ -36,7 +36,7 @@ _ENTRY = _SRC / "finbreak" / "__main__.py"
 _ICO = _REPO_ROOT / "assets" / "icon" / "finbreak.ico"
 
 _QT_BINDINGS = ("PySide2", "PySide6", "PyQt5", "PyQt6")
-PYINSTALLER_PIN = "pyinstaller==6.21.0"
+PYINSTALLER_PIN = "pyinstaller==6.22.3"
 
 
 def _runtime_deps() -> list[str]:
