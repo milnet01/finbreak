@@ -228,8 +228,7 @@ signaling per
 
 - **Damaged backups, odd security settings and interrupted steps give the right answer** (FIBR-0499)
   Checking or restoring a damaged backup, or one cut short while it was
-  read, now says the file is not a valid backup instead of stopping with an
-  error. The check screen clears its last verdict when you pick another file
+  read, now gives a message instead of stopping with an error. The check screen clears its last verdict when you pick another file
   or type another password. A vault with no recovery code now says so on the
   recovery route instead of counting a wrong attempt. Security settings
   Argon2id cannot run are reported as damaged. And the safety copy of an
@@ -240,7 +239,29 @@ signaling per
   It opened in English before. Taiwan and Hong Kong use Traditional
   Chinese, which finbreak does not have yet, so they still open in English.
 
+- **Quitting, locking and Reset layout behave in rare cases** (FIBR-0498, FIBR-0491)
+  Quitting while finbreak was checking your password could crash it. Locking
+  while you were choosing a new password could make the recovery code offer
+  appear at a later unlock. On KDE, Reset layout could stop part-way if a
+  temporary file could not be created.
+
+- **A full disk during an update download is named as such** (FIBR-0500)
+  finbreak said the connection had dropped. The download time limit now counts
+  the time spent connecting, and on Windows a full disk can no longer leave
+  the update window stuck.
+
 ### Security
+
+- **Secrets are harder to see or leave behind** (FIBR-0497)
+  The recovery code box on the unlock screen hides what you type. PDF reports
+  and CSV error messages show only the last four digits of long numbers, such
+  as account numbers. The password check when you change your recovery code or
+  password hint now slows down guessing, as unlocking does. A value copied just
+  as finbreak locks is still cleared from the clipboard.
+
+- **Keys and previews are cleared more thoroughly** (FIBR-0496)
+  finbreak no longer makes a copy of your key that it cannot wipe. Locking
+  now forgets the statement you were previewing.
 
 - **Update notes are shown as text only** (FIBR-0493). An image link in a
   release's notes used to make finbreak read that file when it offered the
