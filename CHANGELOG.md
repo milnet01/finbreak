@@ -60,6 +60,10 @@ signaling per
 
 ### Fixed
 
+- **Windows: starting finbreak twice at once opens one window** (FIBR-0590)
+  Two copies started at the same moment could both open your vault.
+- **The main screen opens with a screen reader running** (FIBR-0591)
+  On Windows, an accessibility tool could stop it appearing after sign-in.
 - **One absurdly large amount no longer stops a CSV import** (FIBR-0589)
   finbreak lists that row as an error and imports the rest.
 - **Clearer messages when a vault or backup is damaged** (FIBR-0587, FIBR-0588)

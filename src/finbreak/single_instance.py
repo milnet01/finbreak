@@ -33,6 +33,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from PySide6.QtCore import QLockFile
 from PySide6.QtNetwork import QAbstractSocket, QLocalServer, QLocalSocket
 
 try:
@@ -199,6 +200,44 @@ def another_instance_is_running(name: str) -> bool:
     return True
 
 
+class _WindowsServer(QLocalServer):
+    """A server that also holds the lock saying who owns the name; closing it
+    lets both go."""
+
+    def __init__(self, lock: QLockFile) -> None:
+        super().__init__()
+        self._lock = lock
+
+    def close(self) -> None:
+        super().close()
+        self._lock.unlock()
+
+
+def _listen_on_windows(name: str) -> QLocalServer | None:
+    """Windows' :func:`listen`. Several servers may listen on one named pipe, so
+    a second ``listen()`` succeeds beside a live owner; a lock file, held for as
+    long as the server is, decides instead (FIBR-0590). Qt drops a lock whose
+    process has gone, so a crash leaves nothing to clear."""
+    lock = QLockFile(_claim_path(name))
+    lock.setStaleLockTime(0)  # an owner may run for days; only its death frees it
+    if not lock.tryLock(0):
+        if lock.error() != QLockFile.LockError.LockFailedError:
+            log.debug("single-instance: no lock for %r; running unguarded", name)
+            return None
+        # The owner takes the lock a moment before it listens. Wait until it
+        # answers, or app.py's re-probe finds nobody and runs beside it.
+        deadline = time.monotonic() + _CLAIM_WAIT_S
+        while time.monotonic() < deadline and not another_instance_is_running(name):
+            time.sleep(_CLAIM_POLL_S)
+        return None
+    server = _WindowsServer(lock)
+    if server.listen(name):
+        return server
+    server.close()
+    log.debug("single-instance: could not listen on %r; running unguarded", name)
+    return None
+
+
 def listen(name: str) -> QLocalServer | None:
     """Become the single instance on *name*, or ``None`` if that isn't possible.
 
@@ -224,6 +263,8 @@ def listen(name: str) -> QLocalServer | None:
     The whole recovery therefore runs under an exclusive claim, and a launch
     that cannot take it stands down (INV-3b) — see :func:`_claim`.
     """
+    if os.name == "nt":
+        return _listen_on_windows(name)
     server = QLocalServer()
     if server.listen(name):
         return server

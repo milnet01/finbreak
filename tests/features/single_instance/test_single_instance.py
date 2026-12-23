@@ -8,7 +8,6 @@ a developer's own running finbreak can never collide.
 
 from __future__ import annotations
 
-import fcntl
 import os
 import socket
 from pathlib import Path
@@ -20,6 +19,7 @@ import pytest
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
+from conftest import posix_only
 from finbreak import single_instance
 from finbreak.services.auth import AuthService
 
@@ -133,6 +133,7 @@ def test_INV3a_a_live_owner_is_never_evicted(qapp, name):
     owner.close()
 
 
+@posix_only
 def test_INV3b_two_launches_recovering_one_stale_socket_do_not_both_win(
     qapp, name, monkeypatch
 ):
@@ -216,8 +217,11 @@ def test_INV4_socket_name_is_scoped_to_the_user(monkeypatch, tmp_path):
     fall back to the uid-suffixed bare name, because refusing to start would be
     worse than a guard a hostile local user can block.
     """
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    assert single_instance.socket_name() == str(tmp_path / "finbreak.sock")
+    # Not tmp_path, which can be longer than a socket path may be.
+    runtime, real_isdir = "/run/user/1000", os.path.isdir
+    monkeypatch.setattr(os.path, "isdir", lambda p: p == runtime or real_isdir(p))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
+    assert single_instance.socket_name() == os.path.join(runtime, "finbreak.sock")
 
     # An overlong runtime dir must fall back to the short name rather than
     # return a path AF_UNIX cannot bind: past ~107 bytes every listen() fails and
@@ -238,7 +242,7 @@ def test_INV4_socket_name_is_scoped_to_the_user(monkeypatch, tmp_path):
     if hasattr(os, "getuid"):
         assert resolved == f"finbreak-{os.getuid()}"
     else:
-        assert resolved == "finbreak"
+        assert resolved.startswith("finbreak-"), "Windows adds the user's name"
 
 
 # --------------------------------------------------------------------------- #
@@ -331,6 +335,7 @@ def test_row27_a_launch_that_loses_the_claim_waits_for_the_new_owner(
     The winner is simulated on a thread that holds the claim, binds the socket a
     moment later, and only then lets go -- the order a real winner follows. The
     probe right after listen() returns is app.py's re-probe."""
+    fcntl = pytest.importorskip("fcntl")  # Windows has no flock
     import threading
     import time
 
@@ -396,6 +401,7 @@ def test_FIBR0402_a_claim_file_owned_by_someone_else_is_not_used(tmp_path, monke
     """Another local account can pre-create the claim file and hold its lock
     for ever, so a launch would wait on a stranger. A claim file this user
     does not own is ignored, and the claim fails open."""
+    fcntl = pytest.importorskip("fcntl")  # Windows has no flock
     name = str(tmp_path / "finbreak-test")
     fd = os.open(single_instance._claim_path(name), os.O_CREAT | os.O_RDWR, 0o600)
     fcntl.flock(fd, fcntl.LOCK_EX)
@@ -469,6 +475,7 @@ def test_FIBR0579_the_guard_is_held_while_recovery_runs(
     assert code == 0
     assert seen == [True], "a second launch must stand down before it recovers"
     assert window.raise_.called, "and its knock still raises the window"
+    window.set_single_instance_guard.call_args.args[0].close()
 
 
 def test_FIBR0579_a_launch_that_loses_the_race_builds_no_window(
