@@ -2180,6 +2180,10 @@ Si vous le refusez, ce fichier contiendra un code qui n&apos;ouvrira pas votre c
         <translation>Saisissez votre mot de passe principal pour changer votre code de récupération.</translation>
     </message>
     <message>
+        <source>Please wait</source>
+        <translation>Veuillez patienter</translation>
+    </message>
+    <message>
         <source>Wrong password</source>
         <translation>Mot de passe incorrect</translation>
     </message>
@@ -3271,6 +3275,14 @@ Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la pro
     <message>
         <source>Enter your master password to unlock.</source>
         <translation>Saisissez votre mot de passe principal pour déverrouiller.</translation>
+    </message>
+    <message>
+        <source>Hide the recovery code</source>
+        <translation>Masquer le code de récupération</translation>
+    </message>
+    <message>
+        <source>Show the recovery code</source>
+        <translation>Afficher le code de récupération</translation>
     </message>
     <message>
         <source>That recovery code has a typo in it. Check it against the copy you saved and try again.</source>

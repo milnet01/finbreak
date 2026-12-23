@@ -572,6 +572,18 @@ every credential, account and transaction here is synthetic
   `test_recovery_unlock.py::test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named`.
   Source: FIBR-0019 § 6 (FIBR-0571).
 
+- **INV-31** — The recovery-code field is masked until the user asks to see it,
+  and again on submit; a vault with no code offers no button. A shown code fits
+  its field, and cannot be selected or copied.
+  *Test:* `test_recovery_unlock.py`, the `test_FIBR0505_` tests on the field.
+  Source: FIBR-0019 § 4.6, security-model T13 (FIBR-0505).
+- **INV-32** — A disk error on the recovery route is shown and not charged to
+  the throttle; a password check the backoff refused is not titled "Wrong
+  password".
+  *Test:* `test_recovery_unlock.py::test_FIBR0505_a_disk_error_on_the_recovery_route_is_shown`,
+  `test_settings_flows.py::test_FIBR0505_a_refused_check_is_not_titled_wrong_password`.
+  Source: FIBR-0505.
+
 ## Rationale
 
 `AuthService.reset_vault` — "start over" — is the live answer to *I forgot my

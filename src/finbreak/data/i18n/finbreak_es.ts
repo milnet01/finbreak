@@ -2180,6 +2180,10 @@ Si lo rechazas, ese archivo contendrá un código que no abrirá tu bóveda. Si 
         <translation>Introduce tu contraseña maestra para cambiar tu código de recuperación.</translation>
     </message>
     <message>
+        <source>Please wait</source>
+        <translation>Espera un momento</translation>
+    </message>
+    <message>
         <source>Wrong password</source>
         <translation>Contraseña incorrecta</translation>
     </message>
@@ -3271,6 +3275,14 @@ No se borra nada si dices que No — puedes hacerlo la próxima vez.</translatio
     <message>
         <source>Enter your master password to unlock.</source>
         <translation>Introduce tu contraseña maestra para desbloquear.</translation>
+    </message>
+    <message>
+        <source>Hide the recovery code</source>
+        <translation>Ocultar el código de recuperación</translation>
+    </message>
+    <message>
+        <source>Show the recovery code</source>
+        <translation>Mostrar el código de recuperación</translation>
     </message>
     <message>
         <source>That recovery code has a typo in it. Check it against the copy you saved and try again.</source>

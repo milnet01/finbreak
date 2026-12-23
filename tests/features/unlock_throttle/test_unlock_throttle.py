@@ -17,7 +17,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QObject, Signal
 
+from conftest import _PW
 from finbreak.services.auth import AuthService
 from finbreak.services.unlock_throttle import (
     BASE_DELAY_SECONDS,
@@ -327,3 +329,99 @@ def test_FIBR0551_a_failed_check_is_stamped_when_the_check_ends() -> None:
     assert refused == CheckResult(passed=False, refused_for=1), (
         "the right password was accepted straight after a slow wrong one"
     )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0505 — the countdown belongs to the wait, and to both unlock routes
+# --------------------------------------------------------------------------- #
+class _NeverEndingWorker(QObject):
+    """Stands in for a derivation still running when the countdown ticks."""
+
+    done = Signal(object)
+    failed = Signal(object)
+    finished = Signal()
+
+    def __init__(self, _secret, _params, parent=None):
+        super().__init__(parent)
+
+    def start(self) -> None:
+        pass
+
+
+def _dialog_with_a_recovery_code(qtbot, service: AuthService):
+    from finbreak.ui.unlock import UnlockDialog
+
+    code = service.first_run(bytearray(_PW), "ZAR")
+    service.add_recovery_key(code)
+    service.lock()
+    dialog = UnlockDialog(service)
+    qtbot.addWidget(dialog)
+    return dialog, code
+
+
+def _submit_controls(dialog) -> list[bool]:
+    return [
+        widget.isEnabled()
+        for widget in (
+            dialog._password,
+            dialog._unlock_button,
+            dialog._recovery_code,
+            dialog._recovery_button,
+        )
+    ]
+
+
+def test_FIBR0505_the_countdown_holds_both_routes_then_clears_its_label(
+    qtbot, service: AuthService
+) -> None:
+    dialog, _code = _dialog_with_a_recovery_code(qtbot, service)
+
+    dialog._start_countdown(2.0)
+    assert _submit_controls(dialog) == [False] * 4
+    assert dialog._cancel.isEnabled() and dialog._restore_button.isEnabled()
+
+    dialog._tick_countdown()
+    assert "1s" in dialog._error.text()
+    dialog._tick_countdown()
+    assert _submit_controls(dialog) == [True] * 4
+    assert dialog._error.text() == "", "a stale 'Try again in 1s' was left up"
+
+
+@pytest.mark.parametrize("route", ["password", "recovery"])
+def test_FIBR0505_an_attempt_ends_the_countdown(
+    qtbot, service: AuthService, monkeypatch, route: str
+) -> None:
+    """The label rounds the wait up, so an attempt can pass the gate with the
+    timer still running. Its last tick then enabled the submit controls under
+    the running derivation."""
+    from finbreak.ui import unlock
+
+    dialog, code = _dialog_with_a_recovery_code(qtbot, service)
+    monkeypatch.setattr(unlock, "DeriveWorker", _NeverEndingWorker)
+    dialog._start_countdown(1.0)
+    if route == "password":
+        dialog._password.setText(_PW.decode())
+        dialog._on_unlock()
+    else:
+        dialog._recovery_code.setText(code)
+        dialog._on_recovery_unlock()
+    assert dialog._worker is not None, "precondition: the attempt was let through"
+
+    assert not dialog._countdown.isActive()
+    assert _submit_controls(dialog) == [False] * 4
+    dialog._worker = None  # nothing real to wait for at teardown
+
+
+def test_FIBR0505_a_refusal_during_the_countdown_is_not_overwritten(
+    qtbot, service: AuthService
+) -> None:
+    """A mistyped code is answered at once. The next tick replaced the answer
+    with the countdown's words."""
+    dialog, code = _dialog_with_a_recovery_code(qtbot, service)
+    dialog._start_countdown(2.0)
+    dialog._recovery_code.setText(code[:-1])
+    dialog._on_recovery_unlock()
+
+    assert "typo" in dialog._error.text()
+    assert not dialog._countdown.isActive()
+    assert _submit_controls(dialog) == [True] * 4

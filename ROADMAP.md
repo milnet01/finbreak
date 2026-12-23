@@ -1920,7 +1920,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0505] **Unlock, first-run and settings screens: countdown and error paths.**
+- 🚧 [FIBR-0505] **Unlock, first-run and settings screens: countdown and error paths.**
   Review type: Codebase
   - src/finbreak/ui/unlock.py:639 — the countdown keeps ticking
     during a recovery derivation and re-enables controls — stop it.

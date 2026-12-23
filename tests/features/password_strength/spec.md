@@ -12,3 +12,6 @@ Covers the control `docs/security-model.md` T2 claims and nothing implemented.
   change against T2 and would lock out vaults created under the old rule.
 - **INV-4** — a strong password gets no advice; a permanent nag reads as an
   unmet requirement.
+- **INV-5** — every dialog that chooses a master password shows the advice as
+  it is typed: first run, the reset after a recovery unlock, and a restore
+  (FIBR-0505).

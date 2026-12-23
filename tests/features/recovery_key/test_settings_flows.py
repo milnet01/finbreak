@@ -73,6 +73,27 @@ def _shell_with_settings_open(
     return window, settings
 
 
+def test_FIBR0505_a_refused_check_is_not_titled_wrong_password(
+    monkeypatch: pytest.MonkeyPatch, service: AuthService
+) -> None:
+    """While the backoff refuses it, the password was never looked at."""
+    freeze_now(monkeypatch, recovery_module)
+    monkeypatch.setattr(
+        recovery_module.QInputDialog,
+        "getText",
+        staticmethod(lambda *a, **k: ("the wrong password", True)),
+    )
+    titles: list[str] = []
+    monkeypatch.setattr(
+        recovery_module.QMessageBox,
+        "warning",
+        staticmethod(lambda _p, title, *a, **k: titles.append(title)),
+    )
+    recovery_module._confirm_master_password(service, None)
+    recovery_module._confirm_master_password(service, None)
+    assert titles == ["Wrong password", "Please wait"]
+
+
 def _assert_settings_gone(settings: SettingsDialog, action: str) -> None:
     _pump_deferred_delete()
     assert not shiboken6.isValid(settings), (

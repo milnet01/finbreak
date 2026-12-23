@@ -2180,6 +2180,10 @@ If you decline it, that file holds a code that will not open your vault. If the 
         <translation>अपना रिकवरी कोड बदलने के लिए अपना मास्टर पासवर्ड डालें।</translation>
     </message>
     <message>
+        <source>Please wait</source>
+        <translation>कृपया प्रतीक्षा करें</translation>
+    </message>
+    <message>
         <source>Wrong password</source>
         <translation>ग़लत पासवर्ड</translation>
     </message>
@@ -3271,6 +3275,14 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>Enter your master password to unlock.</source>
         <translation>अनलॉक करने के लिए अपना मास्टर पासवर्ड डालें।</translation>
+    </message>
+    <message>
+        <source>Hide the recovery code</source>
+        <translation>रिकवरी कोड छिपाएँ</translation>
+    </message>
+    <message>
+        <source>Show the recovery code</source>
+        <translation>रिकवरी कोड दिखाएँ</translation>
     </message>
     <message>
         <source>That recovery code has a typo in it. Check it against the copy you saved and try again.</source>

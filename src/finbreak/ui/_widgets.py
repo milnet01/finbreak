@@ -1,5 +1,7 @@
 """Shared Qt widget helpers (FIBR-0068).
 
+``PasswordStrengthLabel`` is the master-password advice (FIBR-0505).
+
 ``select_combo_data`` is the guarded combo-preselect idiom used by the account /
 category / type pickers and dialogs: find the item whose ``userData`` equals a
 value and select it, but leave the current selection untouched when nothing
@@ -13,11 +15,12 @@ from __future__ import annotations
 
 from typing import cast
 
-from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtCore import QCoreApplication, Qt, Slot
 from PySide6.QtGui import QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit
 
 from finbreak.models import Account, Category, CategoryKind
+from finbreak.services.password_strength import assess
 
 # One fixed translate context — ``"CategoryTypeLabels"`` — is shared by the
 # section headers, the ``Name (Type)`` row tag, AND the category manager
@@ -27,6 +30,25 @@ from finbreak.models import Account, Category, CategoryKind
 # (coding.md § 5.2), so passing a name would yield an empty catalog entry —
 # which is the R3 shape. A `_LABEL_CONTEXT` constant did sit here, referenced
 # by nothing but prose (FIBR-0313 L7).
+
+
+class PasswordStrengthLabel(QLabel):
+    """Advice on the master password being typed into ``field``. ADVISORY only
+    (security-model T2): it never blocks a password. Every dialog that chooses a
+    master password shows one."""
+
+    def __init__(self, field: QLineEdit, object_name: str):
+        super().__init__()
+        self.setObjectName(object_name)
+        self.setWordWrap(True)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        field.textChanged.connect(self._show_advice)
+
+    @Slot(str)
+    def _show_advice(self, text: str) -> None:
+        result = assess(text)
+        self.setText(result.advice)
+        self.setProperty("strength", result.strength.value)
 
 
 def select_combo_data(combo: QComboBox, value: object) -> None:

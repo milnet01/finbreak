@@ -57,3 +57,47 @@ def test_it_is_advisory_only_and_never_blocks(paths):
     # is still the whole rule, which is what "advisory" means.
     assert assess("x").strength is Strength.WEAK
     service.validate_first_run(bytearray(b"x"), bytearray(b"x"), "ZAR")
+
+
+# --------------------------------------------------------------------------- #
+# INV-5 — every dialog that chooses a master password shows it (FIBR-0505)
+# --------------------------------------------------------------------------- #
+def _first_run(service):
+    from finbreak.ui.first_run import FirstRunDialog
+
+    dialog = FirstRunDialog(service)
+    return dialog, dialog._password, "first_run_password_strength"
+
+
+def _recovery_reset(service):
+    from finbreak.ui.recovery_key import NewMasterPasswordDialog
+
+    dialog = NewMasterPasswordDialog(service)
+    return dialog, dialog._password, "new_master_password_strength"
+
+
+def _restore(_service):
+    from finbreak.ui.backup_restore import BackupRestoreDialog
+
+    dialog = BackupRestoreDialog()
+    return dialog, dialog._new_master, "backup_restore_new_master_strength"
+
+
+@pytest.mark.parametrize("build", [_first_run, _recovery_reset, _restore])
+def test_INV5_advice_follows_the_typed_password(qtbot, paths, build):
+    from PySide6.QtWidgets import QLabel
+
+    from finbreak.services.auth import AuthService
+
+    dialog, field, name = build(AuthService(*paths))
+    qtbot.addWidget(dialog)
+    label = dialog.findChild(QLabel, name)
+    assert label is not None, name
+    assert label.text() == ""
+
+    qtbot.keyClicks(field, "short")
+    assert label.text() == assess("short").advice != ""
+    assert label.property("strength") == "weak"
+
+    field.setText("correct horse battery staple")
+    assert label.text() == ""

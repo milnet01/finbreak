@@ -3,8 +3,8 @@
 A modal ``QDialog`` opened by the **File → Settings…** action. Its priority
 control is the **auto-lock timeout**: a combo of the offered choices
 (``ALLOWED_AUTO_LOCK_MINUTES``), preselected to the current value. On **Save** it
-calls ``AuthService.set_auto_lock_minutes`` (which persists the value in the vault
-``settings`` table and re-arms the running idle timer) and emits ``saved`` — the
+calls ``AuthService.save_settings`` (which persists every value in the vault
+``settings`` table at once and re-arms the running idle timer) and emits ``saved`` — the
 shell owns the close, mirroring ``ManualEntryDialog``. The base currency is shown
 **read-only** (its value is passed in by the shell; the dialog holds no vault
 reference). Shown non-blocking (``setModal(True)`` + ``show()``) and tracked by the
@@ -372,20 +372,16 @@ class SettingsDialog(QDialog):
             self._timezone.setFocus()
             return
         try:
-            self._service.set_auto_lock_minutes(self._combo.currentData())
-            self._service.set_clipboard_clear_seconds(
-                self._clipboard_combo.currentData()
-            )
-            self._service.set_datetime_prefs(
-                read_datetime_prefs(
+            self._service.save_settings(
+                auto_lock_minutes=self._combo.currentData(),
+                clipboard_clear_seconds=self._clipboard_combo.currentData(),
+                datetime_prefs=read_datetime_prefs(
                     self._timezone, self._date_format, self._time_format
-                )
-            )
-            self._service.set_amount_prefs(
-                AmountPrefs(
+                ),
+                amount_prefs=AmountPrefs(
                     self._amount_negative.currentData(),
                     self._amount_colour.isChecked(),
-                )
+                ),
             )
         except VaultLockedError:
             # An idle auto-lock can fire while this non-modal dialog is open; a
@@ -394,9 +390,10 @@ class SettingsDialog(QDialog):
             # crashing the slot. (indie-review UI-dialogs H1; FIBR-0083 D3)
             return
         except DatabaseError:
-            # A write SQLCipher refused — a full disk, an I/O error. It escaped
-            # this slot. Say so in translated words and stay open to retry; the
-            # raw text is English, so it goes to the log (FIBR-0395).
+            # A write SQLCipher refused — a full disk, an I/O error. Nothing was
+            # saved: save_settings is one transaction. Say so in translated words
+            # and stay open to retry; the raw text is English, so it goes to the
+            # log (FIBR-0395).
             log.warning("saving settings failed", exc_info=True)
             QMessageBox.warning(
                 self,

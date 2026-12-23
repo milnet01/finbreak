@@ -18,7 +18,7 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSize, Qt, Signal
 from PySide6.QtGui import (
     QCloseEvent,
     QGuiApplication,
@@ -45,10 +45,10 @@ from finbreak.crypto import fsync_dir, replace_owner_only
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS, AuthService
-from finbreak.services.password_strength import assess
-from finbreak.services.recovery_code import generate_code
+from finbreak.services.recovery_code import CODE_SYMBOLS, format_code, generate_code
 from finbreak.ui._clipboard import ClipboardAutoClear
 from finbreak.ui._unlock_throttle import UnlockThrottle, refused_message
+from finbreak.ui._widgets import PasswordStrengthLabel
 
 # ``QObject.tr`` needs an instance and several helpers here are module-level
 # functions, so their strings go through ``QCoreApplication.translate`` with an
@@ -336,6 +336,47 @@ def _write_code_file(target: Path, code: str) -> None:
     fsync_dir(target.parent)
 
 
+class RecoveryCodeField(QLineEdit):
+    """Where a recovery code is typed. Masked, since the code opens the vault on
+    its own (FIBR-0497), until ``set_shown(True)``.
+
+    While shown, no selection can form: on X11 one is copied to PRIMARY, which
+    nothing clears, and Ctrl+C would copy it around the auto-clear guard
+    (security-model T13). A masked QLineEdit does neither.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.selectionChanged.connect(self._drop_selection)
+        self.set_shown(False)
+
+    def set_shown(self, shown: bool) -> None:
+        mode = QLineEdit.EchoMode
+        self.setEchoMode(mode.Normal if shown else mode.Password)
+        # setEchoMode(Normal) drops these; a shown code is no less secret to an
+        # on-screen keyboard that learns words.
+        self.setInputMethodHints(
+            self.inputMethodHints()
+            | Qt.InputMethodHint.ImhSensitiveData
+            | Qt.InputMethodHint.ImhNoPredictiveText
+        )
+        self._drop_selection()  # one made while masked
+
+    def sizeHint(self) -> QSize:
+        """Wide enough to show a whole code, which is shown to be checked."""
+        hint = super().sizeHint()
+        sample = format_code("N" * CODE_SYMBOLS)  # N: a wide symbol
+        text = self.fontMetrics().horizontalAdvance(sample)
+        return QSize(max(hint.width(), text + hint.height()), hint.height())
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def _drop_selection(self) -> None:
+        if self.echoMode() == QLineEdit.EchoMode.Normal and self.hasSelectedText():
+            self.deselect()
+
+
 class NewMasterPasswordDialog(QDialog):
     """§ 4.6 step 4 / D6 — set a new master password after a recovery unlock.
 
@@ -365,14 +406,7 @@ class NewMasterPasswordDialog(QDialog):
         # As in unlock.py: a placeholder is not an accessible name, and these two
         # are laid out directly rather than through a QFormLayout (FIBR-0328).
         self._password.setAccessibleName(self.tr("New master password"))
-        # ADVISORY only (security-model T2): it never blocks a password. The
-        # same nudge as first-run, on the other path where a master password is
-        # chosen -- a forced reset after a recovery-code unlock.
-        self._strength = QLabel()
-        self._strength.setObjectName("new_master_password_strength")
-        self._strength.setWordWrap(True)
-        self._strength.setTextFormat(Qt.TextFormat.PlainText)
-        self._password.textChanged.connect(self._update_strength)
+        strength = PasswordStrengthLabel(self._password, "new_master_password_strength")
         self._confirm = QLineEdit()
         self._confirm.setObjectName("new_master_password_confirm")
         self._confirm.setEchoMode(QLineEdit.EchoMode.Password)
@@ -385,7 +419,7 @@ class NewMasterPasswordDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(explanation)
         layout.addWidget(self._password)
-        layout.addWidget(self._strength)
+        layout.addWidget(strength)
         layout.addWidget(self._confirm)
         layout.addWidget(self._submit)
         layout.addWidget(self._error)
@@ -442,12 +476,6 @@ class NewMasterPasswordDialog(QDialog):
         # which is already a no-op above — this is belt and braces, and it is
         # the same posture UnlockDialog takes while a derivation is in flight.
         event.ignore()
-
-    def _update_strength(self, text: str) -> None:
-        """Show the advisory band. Never disables anything (security-model T2)."""
-        result = assess(text)
-        self._strength.setText(result.advice)
-        self._strength.setProperty("strength", result.strength.value)
 
     def _on_submit(self) -> None:
         password = self._password.text()
@@ -633,13 +661,15 @@ def _confirm_master_password(service: AuthService, parent: QWidget | None) -> bo
         return False
     finally:
         buffer[:] = bytes(len(buffer))
-    QMessageBox.warning(
-        parent,
-        QCoreApplication.translate("RecoveryKey", "Wrong password"),
-        refused_message(result.refused_for)
-        if result.refused_for
-        else QCoreApplication.translate("RecoveryKey", "That password is not correct."),
-    )
+    if result.refused_for:  # the password was never looked at
+        title = QCoreApplication.translate("RecoveryKey", "Please wait")
+        message = refused_message(result.refused_for)
+    else:
+        title = QCoreApplication.translate("RecoveryKey", "Wrong password")
+        message = QCoreApplication.translate(
+            "RecoveryKey", "That password is not correct."
+        )
+    QMessageBox.warning(parent, title, message)
     return False
 
 

@@ -32,6 +32,8 @@ from _recovery_helpers import (
     require_seam,
     unwrap_slot,
 )
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QApplication, QLineEdit, QToolButton
 
 from finbreak.crypto import derive_key
 from finbreak.errors import KeyUnwrapError
@@ -1030,3 +1032,119 @@ def test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named(
 
     assert "short of memory" in dialog._error.text(), dialog._error.text()
     assert UnlockThrottle().load().fail_count == 0
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0505 — the recovery route's own error arm, and the show button
+# --------------------------------------------------------------------------- #
+def test_FIBR0505_a_disk_error_on_the_recovery_route_is_shown(
+    qtbot: Any, service: AuthService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialog = _dialog(qtbot, service)
+
+    def disk_full(_raw: bytearray) -> bool:
+        raise OSError(28, "RAW No space left on device")
+
+    monkeypatch.setattr(service, "complete_recovery_unlock", disk_full)
+    failed: list[int] = []
+    dialog.unlock_failed.connect(lambda: failed.append(1))
+
+    dialog._on_recovery_derived(bytearray(32))  # must not raise
+
+    assert failed == [1]
+    assert "disk" in dialog._error.text() and "RAW" not in dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 0
+
+
+def _dialog_with_a_code(qtbot: Any, service: AuthService) -> tuple[Any, Any, str]:
+    code = create_vault(service)
+    keep_recovery_key(service, code)
+    service.lock()
+    dialog = _dialog(qtbot, service)
+    toggle = dialog.findChild(QToolButton, "unlock_show_recovery_code")
+    assert toggle is not None
+    return dialog, toggle, code
+
+
+def test_FIBR0505_the_recovery_code_can_be_shown_and_hidden(
+    qtbot: Any, service: AuthService
+) -> None:
+    """User decision 2026-12-03: hidden by default, shown on request."""
+    dialog, toggle, code = _dialog_with_a_code(qtbot, service)
+    field = dialog._recovery_code
+    field.setText(code)
+    assert field.echoMode() == QLineEdit.EchoMode.Password
+    hidden_name = toggle.accessibleName()
+
+    toggle.click()
+    assert field.displayText() == code
+    assert toggle.accessibleName() and toggle.accessibleName() != hidden_name
+
+    toggle.click()
+    assert field.echoMode() == QLineEdit.EchoMode.Password
+    assert toggle.accessibleName() == hidden_name
+
+
+def test_FIBR0505_a_shown_code_fits_its_field(qtbot: Any, service: AuthService) -> None:
+    """It is shown to be checked, and a clipped one cannot be."""
+    dialog, toggle, code = _dialog_with_a_code(qtbot, service)
+    dialog.show()
+    field = dialog._recovery_code
+    field.setText(code)
+    toggle.click()
+    margins = field.textMargins()
+    room = field.contentsRect().width() - margins.left() - margins.right()
+    assert field.fontMetrics().horizontalAdvance(code) < room
+
+
+def test_FIBR0505_a_shown_code_cannot_be_selected_or_copied(
+    qtbot: Any, service: AuthService
+) -> None:
+    """Showing it must not reopen what FIBR-0497 closed: a selection goes to X11
+    PRIMARY and Ctrl+C to the clipboard, both around the auto-clear guard."""
+    clipboard = QApplication.clipboard()
+    clipboard.setText("before")
+    dialog, toggle, code = _dialog_with_a_code(qtbot, service)
+    field = dialog._recovery_code
+    dialog.show()
+    field.setText(code)
+    field.selectAll()  # made while hidden, still there when the code appears
+    toggle.click()
+    assert not field.hasSelectedText()
+
+    line = QPoint(4, field.height() // 2)
+    for select in (
+        field.selectAll,
+        lambda: qtbot.keyClick(field, "a", Qt.KeyboardModifier.ControlModifier),
+        lambda: qtbot.keyClick(
+            field, Qt.Key.Key_Home, Qt.KeyboardModifier.ShiftModifier
+        ),
+        lambda: qtbot.mouseDClick(field, Qt.MouseButton.LeftButton, pos=line),
+    ):
+        select()
+        assert not field.hasSelectedText()
+        qtbot.keyClick(field, "c", Qt.KeyboardModifier.ControlModifier)
+        assert clipboard.text() == "before"
+    assert field.text() == code, "and the code is still there to correct"
+    qtbot.mouseClick(field, Qt.MouseButton.LeftButton, pos=line)  # releases Ctrl
+
+
+def test_FIBR0505_submitting_hides_the_code_again(
+    qtbot: Any, service: AuthService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialog, toggle, code = _dialog_with_a_code(qtbot, service)
+    toggle.click()
+    dialog._recovery_code.setText(code)
+    dialog._on_recovery_unlock()
+    assert dialog._recovery_code.echoMode() == QLineEdit.EchoMode.Password
+    assert not toggle.isChecked()
+    qtbot.waitUntil(lambda: dialog._worker is None, timeout=10_000)
+
+
+def test_FIBR0505_no_show_button_without_a_recovery_code(
+    qtbot: Any, service: AuthService
+) -> None:
+    create_vault(service)
+    service.lock()
+    dialog = _dialog(qtbot, service)
+    assert dialog.findChild(QToolButton, "unlock_show_recovery_code").isHidden()

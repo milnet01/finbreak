@@ -175,6 +175,39 @@ class AmountPrefs:
     colour: bool
 
 
+# The stored form of each group of settings. The setters and ``save_settings``
+# share them, so one Save cannot store a value differently from the other.
+def _auto_lock_values(minutes: int) -> dict[str, str]:
+    if minutes not in ALLOWED_AUTO_LOCK_MINUTES:
+        raise ValueError(
+            f"auto-lock timeout must be one of {ALLOWED_AUTO_LOCK_MINUTES}"
+        )
+    return {"auto_lock_minutes": str(minutes)}
+
+
+def _clipboard_clear_values(seconds: int) -> dict[str, str]:
+    if seconds not in ALLOWED_CLIPBOARD_CLEAR_SECONDS:
+        raise ValueError(
+            f"clipboard clear timeout must be one of {ALLOWED_CLIPBOARD_CLEAR_SECONDS}"
+        )
+    return {"clipboard_clear_seconds": str(seconds)}
+
+
+def _datetime_values(prefs: DateTimePrefs) -> dict[str, str]:
+    return {
+        "timezone": prefs.timezone,
+        "date_format": prefs.date_format,
+        "time_format": prefs.time_format,
+    }
+
+
+def _amount_values(prefs: AmountPrefs) -> dict[str, str]:
+    return {
+        "amount_negative_style": prefs.negative_style,
+        "amount_colour": "true" if prefs.colour else "false",
+    }
+
+
 def _wipe(buffer: bytearray | None) -> None:
     """Overwrite a secret buffer in place (best-effort; str/bytes can't be wiped)."""
     if buffer:
@@ -916,13 +949,29 @@ class AuthService:
         """Validate, persist, then re-arm the running timer (INV-2). Rejects a value
         outside ``ALLOWED_AUTO_LOCK_MINUTES`` before any write; a locked vault raises
         ``VaultLockedError`` from ``Vault.connection`` (INV-7 defence in depth)."""
-        if minutes not in ALLOWED_AUTO_LOCK_MINUTES:
-            raise ValueError(
-                f"auto-lock timeout must be one of {ALLOWED_AUTO_LOCK_MINUTES}"
-            )
-        SettingsRepository(self._vault.connection).set(
-            "auto_lock_minutes", str(minutes)
-        )
+        values = _auto_lock_values(minutes)
+        SettingsRepository(self._vault.connection).set_many(values)
+        self._arm_timer()
+
+    def save_settings(
+        self,
+        *,
+        auto_lock_minutes: int,
+        clipboard_clear_seconds: int,
+        datetime_prefs: DateTimePrefs,
+        amount_prefs: AmountPrefs,
+    ) -> None:
+        """Everything the Settings dialog's Save writes to the vault, in one
+        transaction, then re-arm the timer. Saved one by one, a failure part-way
+        kept some and was reported as nothing saved (FIBR-0505). Refuses and
+        raises as the setters do."""
+        values = {
+            **_auto_lock_values(auto_lock_minutes),
+            **_clipboard_clear_values(clipboard_clear_seconds),
+            **_datetime_values(datetime_prefs),
+            **_amount_values(amount_prefs),
+        }
+        SettingsRepository(self._vault.connection).set_many(values)
         self._arm_timer()
 
     # --- clipboard auto-clear config (FIBR-0032) --------------------------- #
@@ -950,14 +999,8 @@ class AuthService:
         vault raises ``VaultLockedError`` from ``Vault.connection``, guarded
         dialog-side like auto-lock. Unlike ``set_auto_lock_minutes`` there is no live
         timer to re-arm — the timeout is read fresh per copy (D3)."""
-        if seconds not in ALLOWED_CLIPBOARD_CLEAR_SECONDS:
-            raise ValueError(
-                f"clipboard clear timeout must be one of "
-                f"{ALLOWED_CLIPBOARD_CLEAR_SECONDS}"
-            )
-        SettingsRepository(self._vault.connection).set(
-            "clipboard_clear_seconds", str(seconds)
-        )
+        values = _clipboard_clear_values(seconds)
+        SettingsRepository(self._vault.connection).set_many(values)
 
     # --- datetime display prefs config (FIBR-0083) ------------------------- #
     def datetime_prefs(self) -> DateTimePrefs:
@@ -976,10 +1019,7 @@ class AuthService:
         """Persist the three display prefs (mirrors ``set_auto_lock_minutes``). A
         locked vault raises ``VaultLockedError`` from ``Vault.connection`` — the
         write is guarded dialog-side, like auto-lock (INV-5 defence in depth)."""
-        repo = SettingsRepository(self._vault.connection)
-        repo.set("timezone", prefs.timezone)
-        repo.set("date_format", prefs.date_format)
-        repo.set("time_format", prefs.time_format)
+        SettingsRepository(self._vault.connection).set_many(_datetime_values(prefs))
 
     # --- amount display prefs config (FIBR-0105) --------------------------- #
     def amount_prefs(self) -> AmountPrefs:
@@ -1004,9 +1044,7 @@ class AuthService:
         bool ``colour`` is stored as the ``"true"`` / ``"false"`` token. A locked
         vault raises ``VaultLockedError`` from ``Vault.connection`` — guarded
         dialog-side, like auto-lock (INV-2 defence in depth)."""
-        repo = SettingsRepository(self._vault.connection)
-        repo.set("amount_negative_style", prefs.negative_style)
-        repo.set("amount_colour", "true" if prefs.colour else "false")
+        SettingsRepository(self._vault.connection).set_many(_amount_values(prefs))
 
     # --- dashboard period prefs config (FIBR-0012) ------------------------- #
     def report_prefs(self) -> ReportPrefs:
@@ -1043,10 +1081,13 @@ class AuthService:
         for a mode that carries neither (the three relative modes), so the
         round-trip is total (INV-2). A locked vault raises ``VaultLockedError`` from
         ``Vault.connection`` — guarded dialog-side, like auto-lock."""
-        repo = SettingsRepository(self._vault.connection)
-        repo.set("report_period_mode", prefs.mode)
-        repo.set("report_period_year", "" if prefs.year is None else str(prefs.year))
-        repo.set("report_period_month", "" if prefs.month is None else str(prefs.month))
+        SettingsRepository(self._vault.connection).set_many(
+            {
+                "report_period_mode": prefs.mode,
+                "report_period_year": "" if prefs.year is None else str(prefs.year),
+                "report_period_month": "" if prefs.month is None else str(prefs.month),
+            }
+        )
 
     def _stop_timer(self) -> None:
         if self._timer is not None:

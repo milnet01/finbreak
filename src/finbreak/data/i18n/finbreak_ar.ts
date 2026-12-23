@@ -2208,6 +2208,10 @@ If you decline it, that file holds a code that will not open your vault. If the 
         <translation>أدخل كلمة المرور الرئيسية لتغيير رمز الاسترداد.</translation>
     </message>
     <message>
+        <source>Please wait</source>
+        <translation>يُرجى الانتظار</translation>
+    </message>
+    <message>
         <source>Wrong password</source>
         <translation>كلمة مرور خاطئة</translation>
     </message>
@@ -3331,6 +3335,14 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <message>
         <source>Enter your master password to unlock.</source>
         <translation>أدخل كلمة المرور الرئيسية لفتح القفل.</translation>
+    </message>
+    <message>
+        <source>Hide the recovery code</source>
+        <translation>إخفاء رمز الاسترداد</translation>
+    </message>
+    <message>
+        <source>Show the recovery code</source>
+        <translation>إظهار رمز الاسترداد</translation>
     </message>
     <message>
         <source>That recovery code has a typo in it. Check it against the copy you saved and try again.</source>

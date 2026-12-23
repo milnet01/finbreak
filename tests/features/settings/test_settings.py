@@ -352,7 +352,7 @@ def test_on_save_swallows_vault_locked_silently(qtbot, service, monkeypatch):
     def locked(*a, **k):
         raise VaultLockedError("the vault is locked")
 
-    monkeypatch.setattr(dialog._service, "set_auto_lock_minutes", locked)
+    monkeypatch.setattr(dialog._service, "save_settings", locked)
     dialog._on_save()  # must not raise
     assert saved == [], "saved is not emitted on a locked vault"
 
@@ -487,15 +487,53 @@ def test_FIBR0395_a_storage_error_on_save_is_shown_not_raised(
         staticmethod(lambda _parent, _title, text, *a, **k: warned.append(text)),
     )
 
-    def _io_error(prefs):
+    def _io_error(**_settings):
         raise OperationalError("RAW disk I/O error")
 
-    monkeypatch.setattr(dialog._service, "set_datetime_prefs", _io_error)
+    monkeypatch.setattr(dialog._service, "save_settings", _io_error)
     dialog._on_save()  # must not raise
 
     assert saved == [], "saved is not emitted when the write failed"
     assert len(warned) == 1 and "could not be saved" in warned[0]
     assert "RAW" not in warned[0]
+
+
+def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
+    qtbot, service, monkeypatch
+):
+    """Save wrote four settings one after another, so a failure in the last
+    kept the first three while the message said nothing was saved."""
+    from PySide6.QtWidgets import QMessageBox
+
+    service.set_auto_lock_minutes(5)
+    dialog = SettingsDialog(service, "ZAR")
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: None))
+    before = (
+        service.auto_lock_minutes(),
+        service.clipboard_clear_seconds(),
+        service.datetime_prefs(),
+        service.amount_prefs(),
+    )
+    service.vault.connection.execute(
+        "CREATE TEMP TRIGGER refuse BEFORE INSERT ON main.settings "
+        "WHEN NEW.key = 'amount_colour' "
+        "BEGIN SELECT RAISE(ABORT, 'no room'); END"
+    )
+    _combo(dialog).setCurrentIndex(_combo(dialog).findData(30))
+    dialog._clipboard_combo.setCurrentIndex(dialog._clipboard_combo.findData(60))
+    dialog._time_format.setCurrentIndex(1)
+
+    dialog._on_save()
+    service.vault.connection.commit()  # as the next write anywhere would
+
+    assert before == (
+        service.auto_lock_minutes(),
+        service.clipboard_clear_seconds(),
+        service.datetime_prefs(),
+        service.amount_prefs(),
+    )
+    assert service._timer.interval() == 5 * 60 * 1000, "the lock timer kept its time"
 
 
 def test_amount_controls_persist_on_save(qtbot, service):

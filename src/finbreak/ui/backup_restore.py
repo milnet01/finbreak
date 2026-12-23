@@ -27,6 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from finbreak.ui._widgets import PasswordStrengthLabel
+
 
 class BackupRestoreDialog(QDialog):
     restore_requested = Signal()
@@ -54,6 +56,9 @@ class BackupRestoreDialog(QDialog):
         self._new_master = QLineEdit()
         self._new_master.setEchoMode(QLineEdit.EchoMode.Password)
         self._new_master.setObjectName("backup_restore_new_master")
+        strength = PasswordStrengthLabel(
+            self._new_master, "backup_restore_new_master_strength"
+        )
         self._confirm_master = QLineEdit()
         self._confirm_master.setEchoMode(QLineEdit.EchoMode.Password)
         self._confirm_master.setObjectName("backup_restore_confirm_master")
@@ -63,6 +68,7 @@ class BackupRestoreDialog(QDialog):
         form.addRow(self.tr("Backup file"), source_row)
         form.addRow(self.tr("Backup password"), self._backup_password)
         form.addRow(self.tr("New master password"), self._new_master)
+        form.addRow("", strength)
         form.addRow(self.tr("Confirm new master password"), self._confirm_master)
 
         buttons = QDialogButtonBox(

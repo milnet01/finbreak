@@ -25,10 +25,12 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -46,6 +48,8 @@ from finbreak.services.recovery_code import decode, normalise, verify_check_symb
 from finbreak.ui._password_hint import read_hint
 from finbreak.ui._unlock_throttle import UnlockThrottle
 from finbreak.ui._worker import DeriveWorker, settle
+from finbreak.ui.icons import icon
+from finbreak.ui.recovery_key import RecoveryCodeField
 
 log = logging.getLogger(__name__)
 
@@ -232,12 +236,7 @@ class UnlockDialog(QDialog):
         # owner declined or removed the key must not be offered a route it does
         # not have (§ 6). Both routes share one throttle and one failure path —
         # a recovery route outside FIBR-0095's backoff would be a way around it.
-        self._recovery_code = QLineEdit()
-        # The code opens the vault on its own, so it is masked like the password:
-        # Normal echo showed it in full, sent a selection to X11 PRIMARY and let
-        # Ctrl+C copy it around the auto-clear guard (FIBR-0497). The check
-        # symbol still catches a mistyped code.
-        self._recovery_code.setEchoMode(QLineEdit.EchoMode.Password)
+        self._recovery_code = RecoveryCodeField()
         self._recovery_code.setPlaceholderText(self.tr("Recovery code"))
         self._recovery_code.setAccessibleName(self.tr("Recovery code"))
         self._recovery_button = QPushButton(
@@ -245,7 +244,15 @@ class UnlockDialog(QDialog):
         )
         self._recovery_button.setObjectName("unlock_recovery")
         self._recovery_button.setFlat(True)
+        # Hidden by default, shown on request to check what was typed (user
+        # decision 2026-12-03, FIBR-0505).
+        self._show_code = QToolButton()
+        self._show_code.setObjectName("unlock_show_recovery_code")
+        self._show_code.setCheckable(True)
+        self._show_code.toggled.connect(self._on_show_code)
+        self._on_show_code(False)
         offer_recovery = self._service.has_recovery_key()
+        self._show_code.setVisible(offer_recovery)
         self._recovery_code.setVisible(offer_recovery)
         self._recovery_button.setVisible(offer_recovery)
 
@@ -285,7 +292,10 @@ class UnlockDialog(QDialog):
             self._hint_button.clicked.connect(self._reveal_hint)
         # Before restore: recovering with a code you kept costs nothing, where
         # restoring loses everything since the backup was taken.
-        layout.addWidget(self._recovery_code)
+        code_row = QHBoxLayout()
+        code_row.addWidget(self._recovery_code)
+        code_row.addWidget(self._show_code)
+        layout.addLayout(code_row)
         layout.addWidget(self._recovery_button)
         layout.addWidget(self._restore_button)
         # After (below) restore — it is the more drastic escape hatch (§ 3.1).
@@ -306,6 +316,18 @@ class UnlockDialog(QDialog):
             self._hint_label.show()
         if self._hint_button is not None:
             self._hint_button.hide()
+
+    @Slot(bool)
+    def _on_show_code(self, shown: bool) -> None:
+        self._recovery_code.set_shown(shown)
+        self._show_code.setIcon(icon("hide" if shown else "show"))
+        label = (
+            self.tr("Hide the recovery code")
+            if shown
+            else self.tr("Show the recovery code")
+        )
+        self._show_code.setToolTip(label)
+        self._show_code.setAccessibleName(label)
 
     def is_deriving(self) -> bool:
         """True while a derivation runs, when no dismissal may delete the
@@ -335,7 +357,7 @@ class UnlockDialog(QDialog):
         if remaining > 0:
             self._start_countdown(remaining)
             return
-        self._error.clear()
+        self._end_countdown()
         try:
             params = self._service.load_params()
         except KdfPolicyError:
@@ -394,6 +416,7 @@ class UnlockDialog(QDialog):
         if remaining > 0:
             self._start_countdown(remaining)
             return
+        self._end_countdown()
 
         # A bad check symbol proves a TYPO, not a guess, so it is reported at
         # once and is NOT counted as an unlock attempt (§ 4.6). It is a usability
@@ -408,7 +431,6 @@ class UnlockDialog(QDialog):
                 )
             )
             return
-        self._error.clear()
         try:
             params = self._service.recovery_params()
         except KdfPolicyError:
@@ -428,6 +450,7 @@ class UnlockDialog(QDialog):
         # derive a different key and be refused.
         secret = bytearray(decode(normalised))
         self._recovery_code.clear()
+        self._show_code.setChecked(False)
         self._set_busy(True)
 
         worker = DeriveWorker(secret, params, self)  # parented — Qt owns it
@@ -468,7 +491,14 @@ class UnlockDialog(QDialog):
             self.unlock_failed.emit()
             return
         except VaultStateError:
+            # No rollback arm: § 13.3's ladder, which raises that offer, runs
+            # from the master slot alone (see `_offer_rollback`).
             self._error.setText(_pairing_broken())
+            self.unlock_failed.emit()
+            return
+        except OSError:
+            log.exception("the recovery unlock could not write")
+            self._error.setText(_migration_write_failed())
             self.unlock_failed.emit()
             return
         except MemoryError:
@@ -671,12 +701,15 @@ class UnlockDialog(QDialog):
         self.unlock_failed.emit()
 
     def _set_submit_enabled(self, enabled: bool) -> None:
-        # The countdown affordance toggles ONLY the submit controls — Cancel and
-        # Restore stay usable so the owner can always leave the dialog. (Those two
+        # The countdown affordance toggles ONLY the submit controls, of BOTH
+        # routes: they share the backoff (INV-10). Cancel and Restore stay usable
+        # so the owner can always leave the dialog. (Those two
         # are disabled *only* while a worker derives, via _set_busy — FIBR-0004
         # INV-2f; the cosmetic backoff countdown must not re-disable them.)
         self._unlock_button.setEnabled(enabled)
         self._password.setEnabled(enabled)
+        self._recovery_button.setEnabled(enabled)
+        self._recovery_code.setEnabled(enabled)
 
     def _start_countdown(self, remaining: float) -> None:
         """Show "Try again in N s", disable submit, and tick the label down to 0
@@ -689,10 +722,17 @@ class UnlockDialog(QDialog):
     def _tick_countdown(self) -> None:
         self._remaining_seconds -= 1
         if self._remaining_seconds <= 0:
-            self._countdown.stop()
-            self._set_submit_enabled(True)  # re-enable submit; next submit re-checks
+            self._end_countdown()  # re-enable submit; the next submit re-checks
             return
         self._update_countdown_label()
+
+    def _end_countdown(self) -> None:
+        """At zero, and when an attempt passes the gate first: the label rounds
+        the wait up, so the timer can still be running then, and its last tick
+        would enable the submit controls under the derivation (FIBR-0505)."""
+        self._countdown.stop()
+        self._set_submit_enabled(True)
+        self._error.clear()
 
     def _update_countdown_label(self) -> None:
         self._error.setText(

@@ -31,7 +31,15 @@ signaling per
   currency to forecast. A currency can be changed only while its account is
   still empty, and a statement moves only to an account in its own currency.
 
+- **You can check your recovery code as you type it** (FIBR-0505)
+  The unlock screen hides the code by default. The new eye button shows it, and
+  it cannot be copied while it is shown.
+
 ### Changed
+
+- **Restoring a backup advises you on the new master password** (FIBR-0505)
+  It shows the same advice as when you create a vault. It never refuses a
+  password.
 
 - **finbreak asks before a restore deletes an older vault** (FIBR-0576)
   Each restore keeps a safety copy of the vault it replaces, and the next
@@ -50,6 +58,15 @@ signaling per
   When changing your recovery code or password hint, the time finbreak spent
   checking a wrong password counted towards the wait that follows it. On a slow
   computer there was no wait at all.
+
+- **Settings are saved together or not at all** (FIBR-0505)
+  If the disk failed half-way through a save, finbreak kept some of the changes
+  and said none were saved.
+
+- **The wait after a wrong password behaves on the unlock screen** (FIBR-0505)
+  It now holds the recovery code button too, its message goes away when the wait
+  ends, and it no longer unlocks the buttons while finbreak is still checking.
+  A check refused during the wait is no longer titled "Wrong password".
 
 - **Your old vault survives a restore that goes wrong more than once** (FIBR-0575)
   If a restore broke off and finbreak then also failed to put your old vault

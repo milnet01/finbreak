@@ -531,6 +531,11 @@ it reads, plus the forced password reset afterwards (D6):
    § 4.5 step 8 shows. Without this step the offer exists only as § 4.7's
    *Replace* in Settings, which § 15.3 records is not where users look.
 
+**The code field is masked, with a button that shows it** (user decision
+2026-12-03, FIBR-0505). It is hidden by default and again on submit. While the
+code is shown no text in the field can be selected, so it cannot be copied
+around the auto-clear guard (security-model T13).
+
 **Both routes are throttled by the same mechanism.** FIBR-0095's
 `src/finbreak/ui/_unlock_throttle.py::UnlockThrottle` currently backs off
 failed master-password attempts; a recovery route that did not share the

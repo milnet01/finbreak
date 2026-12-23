@@ -19,7 +19,7 @@ along.
 | INV-6 | The `Settings…` action is vault-dependent chrome: in `_menu_file.actions()`; the File menu is enabled unlocked, disabled on lock. |
 | INV-7 | An idle auto-lock while Settings is open tears the tracked dialog down (`_dialog is None`); `set_auto_lock_minutes` on a locked vault raises `VaultLockedError`. |
 | INV-8 | The dialog preselects the current timeout (`currentData()`), offers only `ALLOWED_AUTO_LOCK_MINUTES`, and shows the base currency in a read-only `QLabel` (no editable field). An out-of-set stored value still preselects the default. |
-| INV-9 | Save applies via the service + the shell tears down + reports "Settings saved"; Cancel changes nothing. The shell path reads + passes the real vault currency. |
+| INV-9 | Save applies via the service in one transaction — a write refused part-way leaves every setting and the running timer as they were (FIBR-0505) + the shell tears down + reports "Settings saved"; Cancel changes nothing. The shell path reads + passes the real vault currency. |
 | D6 | `DEFAULT_AUTO_LOCK_MINUTES ∈ ALLOWED_AUTO_LOCK_MINUTES`. |
 
 INV-10 (i18n) is covered by the existing `test_INV10_no_fixed_geometry_in_new_ui`
