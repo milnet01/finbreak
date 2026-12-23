@@ -205,8 +205,7 @@ class AccountService:
         # transactions, so the transaction-count guard above passes but the
         # statement_periods FK (no ON DELETE CASCADE, foreign_keys = ON) would
         # otherwise raise a raw IntegrityError that escapes the FinbreakError
-        # taxonomy and crashes the delete slot. (indie-review data H-1; this also
-        # gives StatementPeriodRepository.list_for_account its first src caller)
+        # taxonomy and crashes the delete slot.
         if self._has_statements(account_id):
             raise AccountInUseError(
                 UserMessage(

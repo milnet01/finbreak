@@ -36,6 +36,7 @@ from finbreak.services.categorization import (
     CategorizationService,
     _leaf_name_to_id,
     _match_inputs,
+    ancestor_chain,
     categorize,
     categorize_with_library,
 )
@@ -698,6 +699,24 @@ def test_INV2_grouped_fails_loud_on_a_parent_cycle(service):
     repo.update(sales, "Sales", salary)  # Sales -> Salary (cycle, below the guard)
     with pytest.raises(ValueError):
         cs.leaf_categories_grouped()
+
+
+@pytest.mark.parametrize(
+    ("parents", "chain"),
+    [
+        ({1: None}, [1]),
+        ({1: None, 2: 1, 3: 2}, [3, 2, 1]),
+        ({3: 9}, [3]),  # a missing parent
+        ({3: 3}, [3]),  # its own parent
+        ({1: 2, 2: 1, 3: 1}, [3, 1, 2]),  # under a cycle
+    ],
+)
+def test_ancestor_chain_ends_at_the_root_or_where_the_tree_is_corrupt(parents, chain):
+    """Three callers read the last entry's ``parent_id`` to tell a root from a
+    corrupt tree, so a broken chain must end early, never loop or raise."""
+    by_id = {i: Category(i, p, str(i), None, "") for i, p in parents.items()}
+    start = by_id[max(by_id)]
+    assert [c.id for c in ancestor_chain(start, by_id)] == chain
 
 
 # --------------------------------------------------------------------------- #

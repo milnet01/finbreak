@@ -188,7 +188,7 @@ class StatementPeriodRepository:
 
     def delete(self, period_id: int) -> None:
         """Remove one coverage-period row. **Commit-free** — invoked inside
-        ``StatementService.delete_statement``'s owned transaction, **after** its
+        ``StatementService.delete_statements``' owned transaction, **after** its
         stamped transactions are removed, so the plain FK never trips (FIBR-0052
         INV-9)."""
         self._conn.execute("DELETE FROM statement_periods WHERE id = ?", (period_id,))

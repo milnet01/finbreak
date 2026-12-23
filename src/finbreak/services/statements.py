@@ -4,10 +4,10 @@ A distinct responsibility from the import pipeline (``ImportService`` is already
 large), given its own testable seam. ``list_statements`` assembles the tab rows
 with an inner ``JOIN`` of ``accounts`` (for the name) + a ``LEFT JOIN`` grouped
 ``COUNT`` of linked ``transactions`` — so a zero-linked statement still appears
-with count 0 (INV-7/INV-7b), and no N+1. ``delete_statement`` runs one service-owned
-``BEGIN … COMMIT``: the ordered **three**-step hand-off delete (FIBR-0148,
-superseding FIBR-0052 INV-9) — hand off rows a remaining statement also covers,
-delete the rows still stamped to this period, then delete the period row —
+with count 0 (INV-7/INV-7b), and no N+1. ``delete_statements`` runs one service-owned
+``BEGIN … COMMIT`` for the whole batch: the ordered **three**-step hand-off delete
+(FIBR-0148, superseding FIBR-0052 INV-9) — hand off rows a remaining statement also
+covers, delete the rows still stamped to the batch, then delete the period rows —
 leaving covered, manual (``NULL``) and other statements' rows untouched, and
 ``ROLLBACK``s to a re-openable vault on any failure. Constructed like the other
 services — takes a ``Vault``.
@@ -150,9 +150,10 @@ class StatementService:
     def reassign_account(self, period_id: int, new_account_id: int) -> ReassignResult:
         """Atomically re-point statement ``period_id`` **and** every transaction
         stamped with it to ``new_account_id``, returning the transactions moved and
-        the transfers unlinked (FIBR-0059 INV-1/INV-4/INV-12). The span guard runs
-        first — a pure read + refuse, **before** ``BEGIN`` (so a refusal opens no
-        transaction) — then one owned ``BEGIN … COMMIT``; any failure
+        the transfers unlinked (FIBR-0059 INV-1/INV-4/INV-12). The currency
+        guard runs first, then the span guard — each a pure read + refuse, **before**
+        ``BEGIN`` (so a refusal opens no transaction) — then one owned
+        ``BEGIN … COMMIT``; any failure
         ``ROLLBACK``s the unlink and both ``UPDATE``s to a re-openable vault.
         Refuses with ``ValueError`` when the target account already has a
         **different** statement for the same span (INV-3), which

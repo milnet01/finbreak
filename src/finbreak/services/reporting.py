@@ -39,6 +39,7 @@ from finbreak.models import (
 )
 from finbreak.repositories.categories import CategoryRepository
 from finbreak.repositories.reporting import ReportingRepository
+from finbreak.services.categorization import ancestor_chain
 from finbreak.services.currency import scope_currency
 from finbreak.services.transactions import (
     read_base_currency,
@@ -155,27 +156,24 @@ def _sorted_nodes(items: list[tuple[DrillNode, str]]) -> tuple[DrillNode, ...]:
     return tuple(node for node, _key in items)
 
 
-def _top_of_chain(category_id: int, by_id: dict[int, Category], roots: set[int]) -> int:
-    """Climb ``parent_id`` until the parent is a root; that direct-child-of-a-root
-    is the top-of-chain (FIBR-0138 D4a).
+def _top_of_chain(category_id: int, by_id: dict[int, Category]) -> int:
+    """The direct-child-of-a-root that ``category_id`` sits in or under
+    (FIBR-0138 D4a).
 
     Total on corrupt data, so every row stays placed (no drop, INV-1): a root or an
     unknown id is its own top-of-chain, a missing parent stops the climb, and every
     category in or under one cycle gets the same answer, the cycle's lowest id: each
     member contains the rest, so two answers would count their rows twice."""
-    cat = by_id.get(category_id)
-    if cat is None or cat.parent_id is None:
+    category = by_id.get(category_id)
+    if category is None:
         return category_id
-    seen = {cat.id}
-    while cat.parent_id not in roots:
-        parent = by_id.get(cat.parent_id)
-        if parent is None:
-            return cat.id  # orphan — stop, stay total
-        if parent.id in seen:
-            return _lowest_in_cycle(parent, by_id)
-        seen.add(parent.id)
-        cat = parent
-    return cat.id
+    *below, top = ancestor_chain(category, by_id)
+    if top.parent_id is None:
+        return below[-1].id if below else top.id
+    cycle_member = by_id.get(top.parent_id)
+    if cycle_member is None:
+        return top.id  # a missing parent
+    return _lowest_in_cycle(cycle_member, by_id)
 
 
 def _merchant_nodes(
@@ -495,7 +493,7 @@ class ReportingService:
 
         top_items: list[tuple[DrillNode, str]] = []
         for top_id in {
-            _top_of_chain(cid, by_id, roots) for cid in own_rows if cid is not None
+            _top_of_chain(cid, by_id) for cid in own_rows if cid is not None
         }:
             node = category_node(by_id[top_id])
             if node is not None:

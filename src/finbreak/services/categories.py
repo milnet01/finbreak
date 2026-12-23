@@ -25,7 +25,7 @@ from finbreak.models import Category
 from finbreak.repositories.categories import CategoryRepository
 from finbreak.repositories.categorization_rules import CategorizationRuleRepository
 from finbreak.repositories.transactions import TransactionRepository
-from finbreak.services.categorization import recategorize_auto_rows
+from finbreak.services.categorization import ancestor_chain, recategorize_auto_rows
 from finbreak.text import fold_name
 from finbreak.vault import Vault
 
@@ -159,29 +159,21 @@ class CategoryService:
         self, category_id: int, parent: Category, repo: CategoryRepository
     ) -> None:
         """Re-parenting a category under itself or one of its own descendants
-        would make the tree cyclic (FIBR-0141; INV-5 keeps it acyclic). Ascend
-        from the prospective parent toward the root — if the subject appears in
-        that chain it is an ancestor of the new parent, so the move loops the
-        tree back on itself. A ``seen`` set keeps the walk total against a
-        pre-existing corrupt cycle that doesn't involve the subject (mirrors the
-        depth-safe ascent in ``categorization.leaf_categories_grouped``)."""
-        node: Category | None = parent
-        seen: set[int] = set()
-        while node is not None:
-            if node.id == category_id:
-                raise ValueError(
-                    UserMessage(
-                        QT_TRANSLATE_NOOP(
-                            "Refusal",
-                            "a category cannot be moved under itself or one of its "
-                            "sub-categories",
-                        )
+        would make the tree cyclic (FIBR-0141; INV-5 keeps it acyclic). If the
+        subject is in the prospective parent's ancestor chain, the move loops the
+        tree back on itself. A corrupt cycle that doesn't involve the subject is
+        not this move's fault, so it is not refused."""
+        by_id = {c.id: c for c in repo.list_all()}
+        if any(node.id == category_id for node in ancestor_chain(parent, by_id)):
+            raise ValueError(
+                UserMessage(
+                    QT_TRANSLATE_NOOP(
+                        "Refusal",
+                        "a category cannot be moved under itself or one of its "
+                        "sub-categories",
                     )
                 )
-            if node.id in seen:
-                break  # unrelated pre-existing cycle — stay total, don't loop
-            seen.add(node.id)
-            node = repo.get(node.parent_id) if node.parent_id is not None else None
+            )
 
     def _validate(
         self,

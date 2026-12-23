@@ -12,9 +12,11 @@ top level, a malformed entry) is swallowed here into an empty-or-shorter list.
 ``load_library``'s ``try/except`` covers only the *file read* (a missing/unreadable or
 non-UTF-8 file), so the two failure layers are cleanly split and testable.
 
-Callers reach ``load_library`` / ``match_library`` **through this module**
+The engine reaches ``load_library`` **through this module**
 (``category_library.load_library()``, not a ``from … import`` binding) so a test can
-monkeypatch them; the ``_LIBRARY_PATH`` module constant is the file-layer test seam.
+monkeypatch it; the ``_LIBRARY_PATH`` module constant is the file-layer test seam.
+Patching ``match_library`` changes nothing the app runs: the engine calls
+``match_library_folded``.
 """
 
 from __future__ import annotations

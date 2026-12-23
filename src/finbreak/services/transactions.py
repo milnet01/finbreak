@@ -44,8 +44,8 @@ def read_minor_unit_exponent(conn: dbapi2.Connection) -> int:
 
 
 def read_base_currency(conn: dbapi2.Connection) -> str:
-    """The base currency's display symbol, from ``settings`` — the one read
-    ``TransactionService`` and ``ReportingService`` share. Same
+    """The base currency's **code** ("ZAR"), not a display symbol, from
+    ``settings`` — the one read every service shares. Same
     ``SettingsRepository`` seam as ``read_minor_unit_exponent`` (FIBR-0080);
     base_currency is a v1 invariant, so ``cast`` asserts its presence."""
     return cast(str, SettingsRepository(conn).get("base_currency"))

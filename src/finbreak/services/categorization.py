@@ -17,7 +17,7 @@ the read set.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal, cast
 
 from sqlcipher3 import dbapi2
@@ -97,6 +97,23 @@ def library_enabled(conn: dbapi2.Connection) -> bool:
     return SettingsRepository(conn).get(LIBRARY_ENABLED_KEY) != "false"
 
 
+def ancestor_chain(category: Category, by_id: Mapping[int, Category]) -> list[Category]:
+    """``category`` and its ancestors, nearest first, ending at its Type root.
+
+    On corrupt data the chain ends early instead: before a missing parent, or before
+    a category it already holds, so a cycle cannot hang the caller. Its last entry
+    then still has a ``parent_id``, and each caller decides what that means."""
+    chain = [category]
+    seen = {category.id}
+    while (parent_id := chain[-1].parent_id) is not None and parent_id not in seen:
+        parent = by_id.get(parent_id)
+        if parent is None:
+            break
+        chain.append(parent)
+        seen.add(parent_id)
+    return chain
+
+
 def _leaf_name_to_id(conn: dbapi2.Connection) -> dict[str, int]:
     """A ``{leaf category name: id}`` map over the assignable (non-root, ``parent_id
     is not None``) categories, keyed by the **exact stored name, case-sensitive** —
@@ -123,17 +140,10 @@ def _leaf_name_to_id(conn: dbapi2.Connection) -> dict[str, int]:
     by_id = {c.id: c for c in categories}
 
     def root_kind(category: Category) -> str | None:
-        """The ``kind`` of the ancestor root, or ``None`` if the chain is broken.
-        Cycle-guarded — ``leaf_categories_grouped`` carries the same guard, and a
-        corrupt tree must not hang the import."""
-        node, seen = category, {category.id}
-        while node.parent_id is not None:
-            parent = by_id.get(node.parent_id)
-            if parent is None or parent.id in seen:
-                return None
-            seen.add(parent.id)
-            node = parent
-        return node.kind
+        """The ``kind`` of the ancestor root, or ``None`` if the chain is broken:
+        a corrupt tree must not stop the import."""
+        root = ancestor_chain(category, by_id)[-1]
+        return root.kind if root.parent_id is None else None
 
     leaves = [c for c in categories if c.parent_id is not None]
     name_to_id: dict[str, int] = {}
@@ -258,23 +268,17 @@ class CategorizationService:
         for category in all_categories:
             if category.parent_id is None:
                 continue  # a Type root is not itself assignable
-            root = category
-            seen: set[int] = set()
-            while root.parent_id is not None:
-                seen.add(root.id)
-                parent = by_id.get(root.parent_id)
-                if parent is None:
-                    break  # a missing parent: no Type to file it under
-                root = parent
-                if root.id in seen:
-                    # A well-formed tree ascends to a root in a few hops; a cycle
-                    # (only reachable by a direct reparent, not via the UI) would
-                    # otherwise loop forever. Fail loud on corrupt data.
-                    raise ValueError(
-                        "category parent chain contains a cycle; cannot resolve Type"
-                    )
+            root = ancestor_chain(category, by_id)[-1]
+            if root.parent_id in by_id:
+                # The chain stopped below a parent that exists: a cycle, only
+                # reachable by a direct reparent, not via the UI. Fail loud.
+                raise ValueError(
+                    "category parent chain contains a cycle; cannot resolve Type"
+                )
             if root.parent_id is not None:
-                continue  # left out, as sub_category_parent_names does
+                # A missing parent: no Type to file it under. Left out, as
+                # sub_category_parent_names does.
+                continue
             # The only two roots (FIBR-0006 INV-5) both carry a kind — so
             # root.kind is a real token here (D3). cast narrows str|None -> str
             # without a runtime guard, matching the codebase's known-non-None
