@@ -65,8 +65,10 @@ unavoidable it is glossed on first use.
     count before using it (INV-10). Nothing in it is a boundary: the hint
     and the throttle are friction.
   - **The single-instance claim file** is opened with `O_NOFOLLOW` and
-    owner-checked, and a failed check fails open
-    (`single_instance._claim`).
+    owner-checked on Linux, and a failed check fails open
+    (`single_instance._claim`). On Windows it is a Qt lock file in the user's
+    own temp folder, and finbreak starts without it where it cannot be taken
+    (`single_instance._listen_on_windows`).
 - **Everything off the machine is untrusted — and unreachable
   except for one opt-in, off-by-default flow.** The **shipped
   application** makes **exactly one** kind of outbound access — an
