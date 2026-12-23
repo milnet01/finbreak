@@ -15,7 +15,6 @@ open dialogs down, FIBR-0051 INV-4b) — never ``exec()``. Every service call is
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal, Slot
-from PySide6.QtGui import Qt as QtGuiNamespace
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -34,6 +33,7 @@ from finbreak.services.alerts import AlertService
 from finbreak.services.auth import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.transactions import to_display_decimal
 from finbreak.ui._amount import _format_amount
+from finbreak.ui._widgets import as_typed
 
 
 class AlertsDialog(QDialog):
@@ -134,7 +134,7 @@ class AlertsDialog(QDialog):
             dismiss.setAccessibleName(label)
             # A tooltip has no PlainText mode — Qt always guesses — so hand it the
             # text already converted to escaped HTML. The accessible name stays raw.
-            dismiss.setToolTip(QtGuiNamespace.convertFromPlainText(label))
+            dismiss.setToolTip(as_typed(label, Qt.WhiteSpaceMode.WhiteSpacePre))
             dismiss.setProperty("alert_key", alert.key)
             dismiss.clicked.connect(self._on_dismiss)
             row_layout.addWidget(dismiss)

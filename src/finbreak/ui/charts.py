@@ -104,7 +104,9 @@ def _donut_wedges(
     return wedges
 
 
-def _themed_chart(series: QPieSeries | QBarSeries, theme: ChartTheme) -> QChart:
+def _themed_chart(
+    series: QPieSeries | QBarSeries | QLineSeries, theme: ChartTheme
+) -> QChart:
     """A chart carrying ``series`` with the theme's background + text applied.
     ``background=None`` ⇒ transparent (setBackgroundVisible(False)), matching the
     on-screen dashboard; a colour ⇒ a solid background for the PDF raster."""
@@ -215,11 +217,8 @@ def build_forecast_chart(
 
     Draws a single themed ``QLineSeries`` over the step-line ``points`` (each a
     ``(date, balance_minor)`` vertex; ``points`` already carries the terminal
-    ``(horizon, end)`` vertex, so no separate horizon argument is needed). Uses its
-    **own** themed-line path — ``_themed_chart`` only accepts a pie / bar series
-    (its union rejects a line series) — mirroring that helper's background + text
-    treatment: a transparent background on-screen (``background=None``), a solid one
-    for a raster. The x-axis is a date axis; a single series needs no legend."""
+    ``(horizon, end)`` vertex, so no separate horizon argument is needed). The
+    x-axis is a date axis; a single series needs no legend."""
     series = QLineSeries()
     for point in points:
         qdate = QDate(point.on.year, point.on.month, point.on.day)
@@ -240,15 +239,8 @@ def build_forecast_chart(
     pen.setWidth(2)
     series.setPen(pen)
 
-    chart = QChart()
-    chart.addSeries(series)
-    if theme.background is None:
-        chart.setBackgroundVisible(False)
-    else:
-        chart.setBackgroundVisible(True)
-        chart.setBackgroundBrush(theme.background)
+    chart = _themed_chart(series, theme)
     chart.legend().setVisible(False)  # a single line needs no legend
-    chart.setTitleBrush(theme.text)
 
     axis_x = QDateTimeAxis()
     axis_x.setFormat(_day_month_format(QLocale()))

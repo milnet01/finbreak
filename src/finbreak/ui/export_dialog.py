@@ -9,11 +9,12 @@ and is read from the ``accepted`` slot — the dialog is shown non-blocking,
 never ``exec()``-ed (FIBR-0065 INV-1).
 
 Gating (INV-14): **Export…** is enabled iff ≥ 1 section ∧ ≥ 1 account ∧ the
-password field is empty **or** (≥ ``MIN_EXPORT_PASSWORD_LEN`` chars ∧ equals
-Confirm). The password is used **verbatim** (never ``.strip()``-ed), so an
-all-whitespace password of sufficient length is permitted; a **blank** field wins
-— Confirm is ignored and the export is unencrypted (INV-1). The disabled button
-carries the one-line reason as its tooltip.
+accounts share one currency (FIBR-0087 INV-16) ∧ the password field is empty
+**or** (≥ ``MIN_EXPORT_PASSWORD_LEN`` chars ∧ equals Confirm). The
+password is used **verbatim** (never ``.strip()``-ed), so an all-whitespace
+password of sufficient length is permitted; a **blank** field wins — Confirm
+is ignored and the export is unencrypted (INV-1). The disabled button carries
+the one-line reason as its tooltip.
 """
 
 from __future__ import annotations

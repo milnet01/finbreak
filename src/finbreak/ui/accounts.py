@@ -14,7 +14,6 @@ via ``selected_index`` and the fill tags each row with its insertion index.
 from __future__ import annotations
 
 from PySide6.QtCore import QStringListModel, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import Qt as QtGuiNamespace
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -60,16 +59,8 @@ from finbreak.ui._table_state import (
     selected_index,
     tag_row,
 )
-from finbreak.ui._widgets import select_combo_data
+from finbreak.ui._widgets import as_typed, select_combo_data
 from finbreak.ui.user_text import user_text
-
-
-def _as_typed(text: str) -> str:
-    """*text* escaped for a static ``QMessageBox``, which guesses rich text and
-    has no PlainText switch: an account name can come from a statement header
-    (FIBR-0493). Normal white space, so the line still wraps."""
-    return QtGuiNamespace.convertFromPlainText(text, Qt.WhiteSpaceMode.WhiteSpaceNormal)
-
 
 # Bank is appended as logical 5 and shown second (FIBR-0283 § 4.4): a saved
 # layout keys each column by its logical index, so inserting it at 1 would hand
@@ -326,23 +317,13 @@ class AccountsWidget(QWidget):
     def _apply_selection_gating(self) -> None:
         """Enable the selection-dependent buttons for the current selection.
 
+        **Never touch the form here.** This runs on every ``_refresh()`` and every
+        reveal, so a write to the form would wipe in-progress typing.
+
         Update and Delete need a selected account; Forget additionally needs that
-        account to have a saved statement password (FIBR-0128 D3).
-
-        Update and Delete used to be gated on nothing at all, so after a refill —
-        which clears the selection, since the table repopulates inside
-        ``fill_guard`` — they stayed clickable and their handlers hit
-        ``if account is None: return`` and did nothing. Silently: no change, no
-        error, and the form still full of the account's details, because this
-        helper deliberately never touches the form so a ``_refresh()`` cannot wipe
-        in-progress typing. The only cue was an unhighlighted row. The other four
-        tabs all re-run their gating slot at the end of a refill; Accounts was the
-        outlier (FIBR-0204).
-
-        Gating ONLY. Called from ``_on_selection_changed`` and ``_refresh``;
-        FIBR-0198's reveal handler is the third site, and it is the one that makes
-        a separate helper necessary rather than tidy, because it fires with a
-        selection LIVE.
+        account to have a saved statement password (FIBR-0128 D3). A refill clears
+        the selection, so without this the buttons stay clickable and do nothing
+        (FIBR-0204).
         """
         account = self._selected_account()
         self._update_button.setEnabled(account is not None)
@@ -517,10 +498,11 @@ class AccountsWidget(QWidget):
             QMessageBox.question(
                 self,
                 self.tr("Forget statement password"),
-                _as_typed(
+                as_typed(
                     self.tr("Forget the saved statement password for “{name}”?").format(
                         name=account.name
-                    )
+                    ),
+                    Qt.WhiteSpaceMode.WhiteSpaceNormal,
                 ),
             )
             != QMessageBox.StandardButton.Yes
@@ -556,8 +538,9 @@ class AccountsWidget(QWidget):
             QMessageBox.question(
                 self,
                 self.tr("Delete account"),
-                _as_typed(
-                    self.tr("Delete the account “{name}”?").format(name=account.name)
+                as_typed(
+                    self.tr("Delete the account “{name}”?").format(name=account.name),
+                    Qt.WhiteSpaceMode.WhiteSpaceNormal,
                 ),
             )
             != QMessageBox.StandardButton.Yes
@@ -617,7 +600,7 @@ class AccountsWidget(QWidget):
         # someone reorders them. Reachable because FIBR-0198's auto-hide timeout
         # can land between the vault locking and the widget being deleted
         # (_clear_live uses a DEFERRED deleteLater), so this swallows it
-        # silently, as the four vault-reading _on_* handlers already do.
+        # silently, as every vault-reading _on_* handler does.
         try:
             # Presence only — the id-set query never pulls the stored password
             # into the UI (FIBR-0128 INV-1); a marked row shows a
@@ -652,7 +635,7 @@ class AccountsWidget(QWidget):
             for row, account in enumerate(self._rows):
                 # Each row's "off by" in its own account's currency (INV-13).
                 currency = account_currency(account, base)
-                recon_text = self._reconciliation_suffix(
+                recon_text = self._reconciliation_text(
                     statuses[account.id], exponent, currency
                 )
                 key_text = (
@@ -711,7 +694,7 @@ class AccountsWidget(QWidget):
             return _RANK_RECONCILED
         return _RANK_QUIET  # NOT_ENOUGH_DATA / NOT_SUPPORTED
 
-    def _reconciliation_suffix(
+    def _reconciliation_text(
         self, recon: AccountReconciliation, exponent: int, symbol: str
     ) -> str:
         """The per-row reconciliation marker (FIBR-0177 D6): ``✓`` for a reconciled
@@ -721,11 +704,7 @@ class AccountsWidget(QWidget):
         for NOT_ENOUGH_DATA / NOT_SUPPORTED (quiet, like an account with no saved
         password).
 
-        Keeps its name though the output is now part of a Status **cell** rather
-        than a line suffix — renaming it would touch FIBR-0177's citations for no
-        behavioural gain. The three literals dropped their leading ``"  ·  "``
-        separator when the marker moved into a cell (FIBR-0113 § 4.2).
-        """
+        Half of the Status cell; ``_status_text`` joins it to the other."""
         if recon.status is ReconciliationStatus.RECONCILED:
             return self.tr("✓ balances reconcile")
         if recon.status is ReconciliationStatus.OFF:

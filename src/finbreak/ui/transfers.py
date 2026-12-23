@@ -171,9 +171,9 @@ class TransfersWidget(QWidget):
     ) -> None:
         with fill_guard(table):
             table.setRowCount(len(rows))
-            for row, item in enumerate(rows):
+            for row, pair in enumerate(rows):
                 from_to = self.tr("{source} → {target}").format(
-                    source=item.from_account, target=item.to_account
+                    source=pair.from_account, target=pair.to_account
                 )
                 table.setItem(
                     row,
@@ -183,8 +183,8 @@ class TransfersWidget(QWidget):
                     # DD/MM/YYYY sorts by day-of-month. The stored ISO string
                     # stays as the key, which is what kept it chronological.
                     SortableItem(
-                        format_date(item.debit.occurred_on, self._prefs.date_format),
-                        item.debit.occurred_on,
+                        format_date(pair.debit.occurred_on, self._prefs.date_format),
+                        pair.debit.occurred_on,
                     ),
                 )
                 table.setItem(
@@ -195,13 +195,13 @@ class TransfersWidget(QWidget):
                     # pair renders in its own currency (FIBR-0087 INV-13), with
                     # the glyph + locale grouping (FIBR-0153).
                     SortableItem(
-                        _format_amount(item.display_amount, item.currency),
-                        item.display_amount,
+                        _format_amount(pair.display_amount, pair.currency),
+                        pair.display_amount,
                     ),
                 )
                 table.setItem(row, _COL_FROM_TO, QTableWidgetItem(from_to))
                 table.setItem(
-                    row, _COL_DESCRIPTION, QTableWidgetItem(item.debit.description)
+                    row, _COL_DESCRIPTION, QTableWidgetItem(pair.debit.description)
                 )
                 tag_row(table, row, row)  # col-0 tag = insertion index (sort-safe)
 

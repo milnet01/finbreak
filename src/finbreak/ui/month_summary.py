@@ -136,6 +136,8 @@ class MonthSummaryStrip(QWidget):
             return self.tr("{month_name} {year}").format(
                 month_name=name, year=format_year(int(year))
             )
+        # A template, not the bare name: a translation can put its own wording
+        # round a month with no year too (FIBR-0231 § 4.6).
         return self.tr("{month_name}").format(month_name=name)
 
     def _verdict_text(self, summary: MonthSummary, symbol: str) -> str:

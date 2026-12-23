@@ -250,7 +250,7 @@ class RulesWidget(QWidget):
         if index is None:
             return
         rule = self._rows[index]
-        try:  # same unguarded vault read as _on_add's (FIBR-0211)
+        try:  # guarded like _on_add's vault read (FIBR-0211)
             grouped = self._categorization.leaf_categories_grouped()
             parent_names = self._categorization.sub_category_parent_names()
         except VaultLockedError:

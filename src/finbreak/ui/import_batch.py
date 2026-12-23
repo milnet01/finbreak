@@ -27,7 +27,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, Slot
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtGui import Qt as QtGuiNamespace
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
@@ -49,7 +48,7 @@ from finbreak.services.batch_import import (
 )
 from finbreak.ui._amount import format_count
 from finbreak.ui._table_state import remember_columns
-from finbreak.ui._widgets import account_label
+from finbreak.ui._widgets import account_label, as_typed
 from finbreak.ui.account_create import CreateAccountDialog, store_created_account
 from finbreak.ui.account_picker import AccountPickerDialog
 from finbreak.ui.modal import show_modal
@@ -289,7 +288,7 @@ class BatchReviewWidget(QWidget):
         item = QTableWidgetItem(text)
         # The full path, on every row regardless. A tooltip has no PlainText
         # mode, so a path that looks like markup is escaped (FIBR-0382).
-        item.setToolTip(QtGuiNamespace.convertFromPlainText(tooltip))
+        item.setToolTip(as_typed(tooltip, Qt.WhiteSpaceMode.WhiteSpacePre))
         self._table.setItem(row, column, item)
 
     @staticmethod

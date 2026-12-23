@@ -86,17 +86,16 @@ def fill_guard(table: QTableWidget) -> Iterator[None]:
     Two things happen on entry: sorting is disabled for the body (restored after,
     so the current sort is applied once), and the table is **cleared**.
 
-    The clear is load-bearing, not tidiness. Every caller does a full refill, and
-    four of the five did it *in place* — ``setRowCount(len(rows))`` over the
-    existing rows. Under a non-identity sort that silently retargets the user's
-    action: the selection is held by VISUAL row, the restore re-sorts, and the
-    row the user picked now holds a different item, so ``selected_index`` returns
-    a different tag. Measured: select ``T3-fuel``, refill, and the action target
-    becomes ``T2-RENT``. It needs nothing exotic to reach — ``SettingsDialog`` is
+    The clear is load-bearing, not tidiness. Every caller does a full refill,
+    and one done *in place* — ``setRowCount(len(rows))`` over the existing rows —
+    silently retargets the user's action under a non-identity sort: the selection
+    is held by VISUAL row, the restore re-sorts, and the row the user picked now
+    holds a different item, so ``selected_index`` returns a different tag.
+    Measured: select ``T3-fuel``, refill, and the action target becomes
+    ``T2-RENT``. It needs nothing exotic to reach — ``SettingsDialog`` is
     non-modal, and a Save pushes new prefs into every tab, each of which refills.
     A wrong row-to-action map in a money app is unacceptable, so this belongs in
-    the one seam rather than in five call sites (``AccountsWidget`` was the only
-    one that had it right, and it got there by hand).
+    the one seam rather than in each call site.
 
     After a refill nothing is selected, which is the honest state; a caller that
     wants to restore the user's row calls ``select_by_index``.
@@ -139,10 +138,10 @@ def selected_indexes(table: QTableWidget) -> list[int]:
     order — the two differ after a sort). An untagged row contributes nothing
     (where ``selected_index`` returns None for one). Empty when nothing is selected.
 
-    The plural sibling of ``selected_index``, which is deliberately single-row and
-    is used in five files. The ordering is normative, not incidental: it is the
-    order ``confirm_many`` consumes, so it decides which of two conflicting pairs
-    wins (FIBR-0201 INV-4)."""
+    The plural sibling of ``selected_index``, which is deliberately single-row. The
+    ordering is normative, not incidental: it is the order ``confirm_many``
+    consumes, so it decides which of two conflicting pairs wins (FIBR-0201
+    INV-4)."""
     found: list[int] = []
     for row in {i.row() for i in table.selectedItems()}:
         item = table.item(row, 0)
@@ -160,7 +159,7 @@ def select_by_index(table: QTableWidget, index: int) -> None:
     ``MultiSelection`` (measured 2026-08-02), so without it this helper silently
     becomes "also select this row" on a widened table — turning the shipped
     ``StatementsWidget._select_period`` into a different function (FIBR-0201
-    INV-15). A no-op on the two tables that stay single-select."""
+    INV-15). A no-op on a table that is single-select."""
     for row in range(table.rowCount()):
         item = table.item(row, 0)
         if item is not None and item.data(_ROW_INDEX_ROLE) == index:
@@ -237,7 +236,7 @@ def reset_columns(root: QWidget) -> None:
     emits no ``sectionResized`` / ``sectionMoved``, so nothing re-saves — but it
     *does* emit ``sortIndicatorChanged``, and a table view's own re-sort rides on
     that signal. Block it and the header shows the restored default's sort arrow
-    while the rows keep the user's old order, on all five click-sortable tables
+    while the rows keep the user's old order, on every click-sortable table
     (FIBR-0192; the same arrow-vs-rows split spec.md row 4b already calls a defect).
 
     ``remember_columns``' ``_save`` also listens to that signal, and **it does

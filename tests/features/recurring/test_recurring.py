@@ -627,7 +627,7 @@ def test_INV12_tab_objectname_and_populates(qtbot, vault_service) -> None:
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
     assert w.objectName() == "tab_recurring"
-    assert w._suggested.rowCount() == 1
+    assert w._suggested_table.rowCount() == 1
     assert w._confirmed_table.rowCount() == 0
 
 
@@ -639,9 +639,9 @@ def test_INV12_confirm_moves_suggested_to_confirmed(qtbot, vault_service) -> Non
     )
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
-    w._suggested.selectRow(0)
+    w._suggested_table.selectRow(0)
     w._confirm_button.click()
-    assert w._suggested.rowCount() == 0
+    assert w._suggested_table.rowCount() == 0
     assert w._confirmed_table.rowCount() == 1
 
 
@@ -653,9 +653,9 @@ def test_INV12_dismiss_removes_from_suggested(qtbot, vault_service) -> None:
     )
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
-    w._suggested.selectRow(0)
+    w._suggested_table.selectRow(0)
     w._dismiss_button.click()
-    assert w._suggested.rowCount() == 0
+    assert w._suggested_table.rowCount() == 0
     assert w._confirmed_table.rowCount() == 0
 
 
@@ -667,11 +667,11 @@ def test_INV12_unconfirm_returns_to_suggested(qtbot, vault_service) -> None:
     )
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
-    w._suggested.selectRow(0)
+    w._suggested_table.selectRow(0)
     w._confirm_button.click()
     w._confirmed_table.selectRow(0)
     w._unconfirm_button.click()
-    assert w._suggested.rowCount() == 1
+    assert w._suggested_table.rowCount() == 1
     assert w._confirmed_table.rowCount() == 0
 
 
@@ -680,7 +680,7 @@ def test_INV12_empty_state_message(qtbot, vault_service) -> None:
 
     w = RecurringWidget(vault_service)  # no transactions seeded
     qtbot.addWidget(w)
-    assert w._suggested.rowCount() == 0
+    assert w._suggested_table.rowCount() == 0
     # The empty-state wording itself: any non-empty text, an error included,
     # would pass a check for "something is shown".
     assert "no recurring items detected" in w._status.text().lower(), (
@@ -710,11 +710,11 @@ def test_INV12_slots_catch_vault_locked(
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
     if needs_confirmed:
-        w._suggested.selectRow(0)
+        w._suggested_table.selectRow(0)
         w._confirm_button.click()
         w._confirmed_table.selectRow(0)
     else:
-        w._suggested.selectRow(0)
+        w._suggested_table.selectRow(0)
 
     hits: list[object] = []
 
@@ -792,11 +792,11 @@ def test_INV12_confirm_respects_sort_order(qtbot, vault_service) -> None:
     _seed_recent_monthly(vault_service, acct, -9900, "Spotify")  # R99/mo
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
-    assert w._suggested.rowCount() == 2
+    assert w._suggested_table.rowCount() == 2
     # Ascending by Amount → the R99 item rises to visual row 0 (detector order put
     # the R199 item first).
-    w._suggested.sortItems(3, Qt.SortOrder.AscendingOrder)  # 3 == _COL_AMOUNT
-    w._suggested.selectRow(0)
+    w._suggested_table.sortItems(3, Qt.SortOrder.AscendingOrder)  # 3 == _COL_AMOUNT
+    w._suggested_table.selectRow(0)
     w._confirm_button.click()
     assert [it.merchant_key for it in w._confirmed_items] == ["spotify"]
 
@@ -809,8 +809,8 @@ def test_INV12_renders_direction_and_cadence_labels(qtbot, vault_service) -> Non
     _seed_recent_monthly(vault_service, _default_account(vault_service), -19900, "N")
     w = RecurringWidget(vault_service)
     qtbot.addWidget(w)
-    direction_cell = w._suggested.item(0, 1)  # _COL_DIRECTION
-    cadence_cell = w._suggested.item(0, 2)  # _COL_CADENCE
+    direction_cell = w._suggested_table.item(0, 1)  # _COL_DIRECTION
+    cadence_cell = w._suggested_table.item(0, 2)  # _COL_CADENCE
     assert direction_cell is not None and cadence_cell is not None
     assert direction_cell.text() == "Out"
     assert cadence_cell.text() == "Monthly"
@@ -856,7 +856,7 @@ def test_FIBR0328_next_due_reads_in_the_user_format_and_still_sorts(
         vault_service, DateTimePrefs("system", "dd/MM/yyyy", "system")
     )
     qtbot.addWidget(widget)
-    table = widget._suggested
+    table = widget._suggested_table
     widget._fill(
         table,
         [_item("Januaryish", date(2026, 1, 5)), _item("Februaryish", date(2026, 2, 3))],
@@ -922,8 +922,8 @@ def test_FIBR0087_INV13_tab_lists_each_currency_in_its_own_symbol(
     w = RecurringWidget(svc)
     qtbot.addWidget(w)
     amounts = sorted(
-        cell_text(w._suggested, row, _COL_AMOUNT)
-        for row in range(w._suggested.rowCount())
+        cell_text(w._suggested_table, row, _COL_AMOUNT)
+        for row in range(w._suggested_table.rowCount())
     )
     assert len(amounts) == 2
     usd_cell = next(a for a in amounts if "15.99" in a)

@@ -203,10 +203,10 @@ class ForecastWidget(QWidget):
         mid-teardown ``VaultLockedError`` like the sibling tabs."""
         try:
             today = app_today()
-            symbol = self._fill_currencies()
-            self._scope_ids = accounts_in(self._service.vault.connection, symbol)
+            currency = self._fill_currencies()
+            self._scope_ids = accounts_in(self._service.vault.connection, currency)
             fc = self._forecast_service.forecast(
-                today, self._horizon_date(today), symbol
+                today, self._horizon_date(today), currency
             )
             exponent = read_minor_unit_exponent(self._service.vault.connection)
             # Both text builders read the vault AGAIN — _headline_text through
@@ -214,10 +214,10 @@ class ForecastWidget(QWidget):
             # belong inside the guard, not after it (FIBR-0211). Built here,
             # rendered below: the guard covers every vault read, the setText calls
             # touch only widgets.
-            headline = self._headline_text(fc, exponent, symbol)
-            provenance = self._provenance_text(fc, exponent, symbol)
+            headline = self._headline_text(fc, exponent, currency)
+            provenance = self._provenance_text(fc, exponent, currency)
             has_confirmed = bool(fc.events) or self._forecast_service.has_confirmed(
-                today, symbol
+                today, currency
             )
         except VaultLockedError:
             return  # auto-lock fired; the workspace is being torn down
@@ -228,7 +228,7 @@ class ForecastWidget(QWidget):
             self._chart_view,
             build_forecast_chart(fc.points, self._chart_theme(), exponent),
         )
-        self._fill_events(fc, exponent, symbol)
+        self._fill_events(fc, exponent, currency)
         if not has_confirmed:
             self._status.setText(
                 self.tr(
@@ -247,17 +247,17 @@ class ForecastWidget(QWidget):
             self._status.setText("")
 
     # -- text builders --------------------------------------------------------
-    def _headline_text(self, fc: Forecast, exponent: int, symbol: str) -> str:
+    def _headline_text(self, fc: Forecast, exponent: int, currency: str) -> str:
         horizon = format_date(fc.horizon.isoformat(), self._prefs.date_format)
         end_display = to_display_decimal(fc.end_minor, exponent)
         if fc.mode is ForecastMode.ANCHORED:
-            amount = _format_amount(end_display, symbol)
+            amount = _format_amount(end_display, currency)
             coverage = self._coverage_suffix(fc)
             return self.tr(
                 "Projected balance{coverage}: ~{amount} by {horizon}"
             ).format(coverage=coverage, amount=amount, horizon=horizon)
         # NET_FLOW — an explicit projected change (double-empty reads "R0").
-        amount = self._signed_change(fc.end_minor, end_display, symbol)
+        amount = self._signed_change(fc.end_minor, end_display, currency)
         return self.tr("Projected net change: {amount} by {horizon}").format(
             amount=amount, horizon=horizon
         )
@@ -293,14 +293,15 @@ class ForecastWidget(QWidget):
         them, rather than glued with " " + (FIBR-0397)."""
         return self.tr("{text} {more}").format(text=text, more=more)
 
-    def _signed_change(self, minor: int, display: Decimal, symbol: str) -> str:
+    def _signed_change(self, minor: int, display: Decimal, currency: str) -> str:
         """A sign-explicit net-change string: ``+R X`` / ``-R X`` / ``R0`` (D9)."""
         if minor > 0:
             # A template, so a locale can place the sign elsewhere (FIBR-0397).
-            return self.tr("+{amount}").format(amount=_format_amount(display, symbol))
-        return _format_amount(display, symbol)  # negative carries its own "-"; 0 -> R0
+            return self.tr("+{amount}").format(amount=_format_amount(display, currency))
+        # A negative carries its own "-"; 0 -> R0.
+        return _format_amount(display, currency)
 
-    def _provenance_text(self, fc: Forecast, exponent: int, symbol: str) -> str:
+    def _provenance_text(self, fc: Forecast, exponent: int, currency: str) -> str:
         # The reason split is built BEFORE the mode branch, because NET_FLOW is
         # exactly the mode a debt-only vault lands in: `_anchor` contributes no
         # cash source, so a credit card holding a real statement balance would
@@ -313,7 +314,9 @@ class ForecastWidget(QWidget):
                 "change only."
             )
         else:
-            start = _format_amount(to_display_decimal(fc.start_minor, exponent), symbol)
+            start = _format_amount(
+                to_display_decimal(fc.start_minor, exponent), currency
+            )
             clauses = [self._source_clause(src) for src in fc.anchor_sources]
             text = self.tr(
                 "Starting balance {start} as of today — from {sources}."
@@ -364,19 +367,18 @@ class ForecastWidget(QWidget):
         return no_balance, not_cash
 
     # -- events table ---------------------------------------------------------
-    def _fill_events(self, fc: Forecast, exponent: int, symbol: str) -> None:
+    def _fill_events(self, fc: Forecast, exponent: int, currency: str) -> None:
         table = self._events_table
         table.setRowCount(len(fc.events))
         for row, event in enumerate(fc.events):
             amount = _format_amount(
-                to_display_decimal(event.amount_minor, exponent), symbol
+                to_display_decimal(event.amount_minor, exponent), currency
             )
             balance = _format_amount(
-                to_display_decimal(event.running_after_minor, exponent), symbol
+                to_display_decimal(event.running_after_minor, exponent), currency
             )
             # Plain item, not SortableItem: this table deliberately has no
-            # enable_sorting (see `_build_events_table`), so there is no sort key
-            # to keep.
+            # enable_sorting (see `_make_table`), so there is no sort key to keep.
             table.setItem(
                 row,
                 _COL_DATE,

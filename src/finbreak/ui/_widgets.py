@@ -18,6 +18,7 @@ from typing import cast
 
 from PySide6.QtCore import QCoreApplication, Qt, Slot
 from PySide6.QtGui import QStandardItem, QStandardItemModel
+from PySide6.QtGui import Qt as QtGuiNamespace
 from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit
 
 from finbreak.models import Account, Category, CategoryKind
@@ -51,6 +52,14 @@ class PasswordStrengthLabel(QLabel):
         result = assess(text)
         self.setText(user_text(result.advice) if result.advice else "")
         self.setProperty("strength", result.strength.value)
+
+
+def as_typed(text: str, white_space: Qt.WhiteSpaceMode) -> str:
+    """``text`` escaped for a tooltip or a static ``QMessageBox``, which guess rich
+    text and have no PlainText switch: it can hold an account name or a file name
+    (FIBR-0493). ``WhiteSpaceNormal`` lets a long line wrap; ``WhiteSpacePre``
+    keeps it on one line, every space kept."""
+    return QtGuiNamespace.convertFromPlainText(text, white_space)
 
 
 def select_combo_data(combo: QComboBox, value: object) -> None:

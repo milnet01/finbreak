@@ -67,12 +67,13 @@ class RecurringWidget(QWidget):
         self._recurring = RecurringService(service.vault)
         # Display-only formatting input, as StatementsWidget takes it (FIBR-0083).
         self._prefs = prefs or SYSTEM_DATETIME_PREFS
-        self._suggested_items: list[RecurringItem] = []  # parallel to _suggested rows
-        self._confirmed_items: list[RecurringItem] = []  # parallel to _confirmed rows
+        # Each list is parallel to its table's rows.
+        self._suggested_items: list[RecurringItem] = []
+        self._confirmed_items: list[RecurringItem] = []
 
         self.setWindowTitle(self.tr("Recurring"))
 
-        self._suggested = self._make_table("recurring_suggested")
+        self._suggested_table = self._make_table("recurring_suggested")
         self._confirmed_table = self._make_table("recurring_confirmed")
 
         self._confirm_button = QPushButton(self.tr("Confirm"))
@@ -94,7 +95,7 @@ class RecurringWidget(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(self.tr("Suggested recurring items")))
-        layout.addWidget(self._suggested)
+        layout.addWidget(self._suggested_table)
         layout.addLayout(suggested_actions)
         layout.addWidget(QLabel(self.tr("Confirmed recurring items")))
         layout.addWidget(self._confirmed_table)
@@ -104,7 +105,7 @@ class RecurringWidget(QWidget):
         self._confirm_button.clicked.connect(self._on_confirm)
         self._dismiss_button.clicked.connect(self._on_dismiss)
         self._unconfirm_button.clicked.connect(self._on_unconfirm)
-        self._suggested.itemSelectionChanged.connect(self._on_selection_changed)
+        self._suggested_table.itemSelectionChanged.connect(self._on_selection_changed)
         self._confirmed_table.itemSelectionChanged.connect(self._on_selection_changed)
 
         self.refresh()
@@ -161,7 +162,7 @@ class RecurringWidget(QWidget):
             return  # an auto-lock got in first; unlock rebuilds the screen
         self._suggested_items = suggested
         self._confirmed_items = confirmed
-        self._fill(self._suggested, suggested)
+        self._fill(self._suggested_table, suggested)
         self._fill(self._confirmed_table, confirmed)
         if not suggested and not confirmed:
             self._status.setText(
@@ -234,7 +235,7 @@ class RecurringWidget(QWidget):
 
     @Slot()
     def _on_selection_changed(self) -> None:
-        has_suggested = self._selected_row(self._suggested) is not None
+        has_suggested = self._selected_row(self._suggested_table) is not None
         self._confirm_button.setEnabled(has_suggested)
         self._dismiss_button.setEnabled(has_suggested)
         self._unconfirm_button.setEnabled(
@@ -243,7 +244,7 @@ class RecurringWidget(QWidget):
 
     @Slot()
     def _on_confirm(self) -> None:
-        index = self._selected_row(self._suggested)
+        index = self._selected_row(self._suggested_table)
         if index is None:
             return
         item = self._suggested_items[index]
@@ -256,7 +257,7 @@ class RecurringWidget(QWidget):
 
     @Slot()
     def _on_dismiss(self) -> None:
-        index = self._selected_row(self._suggested)
+        index = self._selected_row(self._suggested_table)
         if index is None:
             return
         item = self._suggested_items[index]
@@ -282,5 +283,5 @@ class RecurringWidget(QWidget):
 
     def _selected_row(self, table: QTableWidget) -> int | None:
         # The tagged parallel-list index of the selection — correct after a re-sort
-        # (the visual row order can differ from _suggested/_confirmed order).
+        # (the visual row order can differ from the item lists' order).
         return selected_index(table)
