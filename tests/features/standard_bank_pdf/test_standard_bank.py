@@ -1626,47 +1626,64 @@ def test_FIBR0405_every_refusal_points_at_the_csv_or_ofx_export(call):
 
 
 @pytest.mark.parametrize(
-    ("fixture", "where", "line"),
+    ("fixture", "where", "make", "size"),
     [
-        ("family_a_current.pdf", "table", "1.00 01 02 " * 2_200),
-        ("family_c_creditcard.pdf", "table", "1 Jan 26 " * 6_600),
-        ("family_c_creditcard.pdf", "next page", "1 Jan 26 x " + "1" * 24_000 + "x"),
+        ("family_a_current.pdf", "table", lambda n: "1.00 01 02 " * n, 2_200),
+        ("family_c_creditcard.pdf", "table", lambda n: "1 Jan 26 " * n, 6_600),
+        (
+            "family_c_creditcard.pdf",
+            "next page",
+            lambda n: "1 Jan 26 x " + "1" * n + "x",
+            24_000,
+        ),
     ],
     ids=["A-row-tails", "C-many-dates", "C-headerless-page"],
 )
 def test_FIBR0476_one_very_long_line_does_not_stall_the_import(
-    monkeypatch, fixture, where, line
+    monkeypatch, fixture, where, make, size
 ):
     """A crafted PDF can put one line of tens of thousands of characters on a
     page: pdfplumber returns one ``Tj`` of tiny glyphs as a single line. Family
     A's row pattern and Family C's amount-ending check retried from every
     character, so their time grew with the square of the line's length and one
     such line held the import for many seconds (FIBR-0476). Accepting or
-    refusing the statement are both fine answers; only the time is under test."""
-    lines = _text(fixture).splitlines()
-    family = detect_standard_bank("\n".join(lines))
+    refusing the statement are both fine answers; only the time is under test,
+    as growth: a line four times longer must not cost sixteen times as much."""
+    text = _text(fixture).splitlines()
+    family = detect_standard_bank("\n".join(text))
     assert family is not None, "precondition: the statement is detected"
-    pages = [lines]
-    if where == "table":
-        lines.insert(_table_region(lines, family).stop, line)
-        assert line in lines[_table_region(lines, family)], (
-            "precondition: the line sits inside the transaction table"
-        )
-    else:
-        # A credit-card continuation page with no column header: the reader
-        # scans every line of it for the first real row (FIBR-0112).
-        pages.append([line])
-        assert _table_region([line], family) == slice(0, 0), (
-            "precondition: the page has no column header and no row"
-        )
 
-    started = time.monotonic()
-    try:
-        _parse_text(monkeypatch, *pages)
-    except ValueError:
-        pass
-    elapsed = time.monotonic() - started
-    assert elapsed < 2.0, f"one long line held the import for {elapsed:.1f}s"
+    def cost(line: str) -> float:
+        lines = list(text)
+        pages = [lines]
+        if where == "table":
+            lines.insert(_table_region(lines, family).stop, line)
+            assert line in lines[_table_region(lines, family)], (
+                "precondition: the line sits inside the transaction table"
+            )
+        else:
+            # A credit-card continuation page with no column header: the reader
+            # scans every line of it for the first real row (FIBR-0112).
+            pages.append([line])
+            assert _table_region([line], family) == slice(0, 0), (
+                "precondition: the page has no column header and no row"
+            )
+        best = float("inf")
+        for _ in range(3):
+            # CPU time, so other workers' load is not counted.
+            started = time.process_time()
+            try:
+                _parse_text(monkeypatch, *pages)
+            except ValueError:
+                pass
+            best = min(best, time.process_time() - started)
+        return best
+
+    short, long = cost(make(size // 4)), cost(make(size))
+    assert long < 8 * max(short, 0.005), (
+        f"a line 4x longer took {long / max(short, 0.005):.0f}x as long "
+        f"({short:.3f}s -> {long:.3f}s)"
+    )
 
 
 def test_FIBR0501_family_d_reads_a_leading_minus_balance(monkeypatch):

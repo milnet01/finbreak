@@ -15,6 +15,7 @@ statements, no network (testing.md § 6).
 
 from __future__ import annotations
 
+import ast
 import sys
 import warnings
 
@@ -955,21 +956,25 @@ def test_added_strings_tr_wrapped_and_data_fixed_tokens(qtbot, service, tmp_path
         / "ui"
         / "import_wizard.py"
     ).read_text(encoding="utf-8")
-    # Each new user-facing phrase must be present AND reached through self.tr(
-    # (the tr( may be on the line above for a wrapped literal, so allow a window).
+    # Parsed, not searched as text: a comment quoting a phrase must not count.
+    translated = [
+        str(node.args[0].value)
+        for node in ast.walk(ast.parse(src))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "tr"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "self"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+    ]
     for phrase in (
         "Custom…",
         "No dates found in this column.",
         "the day and month might be",
         "None of the rows could be imported.",
     ):
-        # SOME occurrence must be reached through self.tr( (a comment may also
-        # mention the phrase, so scan every occurrence, not just the first).
-        starts = [i for i in range(len(src)) if src.startswith(phrase, i)]
-        assert starts, phrase
-        assert any("self.tr(" in src[max(0, i - 70) : i] for i in starts), (
-            f"{phrase} not tr-wrapped"
-        )
+        assert any(phrase in text for text in translated), f"{phrase} not tr-wrapped"
 
     acct = _acct(service)
     widget = _wizard(qtbot, service, acct)  # keep a ref so the C++ combo survives

@@ -1254,12 +1254,11 @@ def test_FIBR0321_cancelling_restores_the_provisional_accounts_own_password(
     )
 
 
-def test_FIBR0321_picking_another_file_restores_before_dropping_the_record(
+def test_FIBR0321_a_password_is_not_carried_to_the_next_file_picked(
     qtbot, service, tmp_path, monkeypatch
 ):
-    """The path that dropped the restore data outright: `_select_file` set
-    `_stored_pw = None` for the new file, so the write against the previous
-    provisional account could never be undone by anything."""
+    """Remember was ticked for a locked statement the user then left for
+    another file: importing that one must not save the first file's password."""
     accounts = AccountService(service.vault)
     current = accounts.add_account("Current acct", "current").id
     accounts.set_pdf_password(current, "the accounts own password")
@@ -1271,16 +1270,16 @@ def test_FIBR0321_picking_another_file_restores_before_dropping_the_record(
 
     widget = _wizard(qtbot, service, current)
     widget._select_file(str(locked))
-    assert accounts.get_pdf_password(current) == "the accounts own password", (
-        "nothing is saved before commit (FIBR-0465)"
-    )
+    wait_for_pdf_read(qtbot, widget)
+    assert widget._remember_pw == "secret", "precondition: held for a commit"
 
     widget._select_file(str(plain))  # the user changes their mind about the file
+    wait_for_pdf_read(qtbot, widget)
+    assert widget._import_button.isEnabled(), "precondition: ready to import"
+    widget._import_button.click()
 
     assert accounts.get_pdf_password(current) == "the accounts own password", (
-        "picking a different file dropped the record that knew how to undo the "
-        "write, stranding this statement's password on the account.\n"
-        f"  actual:   {accounts.get_pdf_password(current)!r}"
+        "importing the second file saved the first file's password on the account"
     )
 
 
@@ -1400,6 +1399,8 @@ def test_FIBR0465_starting_a_batch_drops_the_held_password(
 
     widget = _wizard(qtbot, service, current)
     widget._select_file(str(locked))
+    wait_for_pdf_read(qtbot, widget)
+    assert widget._error.text(), "precondition: the read ended in a refusal"
     assert widget._remember_pw == "secret", "precondition: held after the decrypt"
     assert widget._stack.currentIndex() == 0, "precondition: refused, on the pick step"
 
@@ -1737,7 +1738,7 @@ def test_FIBR0494_odd_ascii_hex_before_flate_is_measured():
 
     digits = zlib.compress(b" " * (80 * 1024 * 1024), 9).hex().encode()[:-1] + b">"
     bomb = _pdf_with_contents([(digits, ["/ASCIIHexDecode", "/FlateDecode"])])
-    with pytest.raises(ValueError, match="CSV or OFX"):
+    with pytest.raises(ValueError, match="far more data"):
         PdfImporter.decrypt_to_plaintext(bomb)
 
 
@@ -1863,7 +1864,7 @@ def test_FIBR0494_a_pdf_showing_more_text_than_a_statement_is_refused(case):
     elif case == "whole-document":
         pages = _MAX_PDF_GLYPHS // _MAX_PAGE_GLYPHS + 1
         pdf = _text_pdf([_shows(_MAX_PAGE_GLYPHS)] * pages)
-    with pytest.raises(ValueError, match="CSV or OFX"):
+    with pytest.raises(ValueError, match="far more text"):
         PdfImporter.decrypt_to_plaintext(pdf)
 
 
@@ -1902,6 +1903,7 @@ def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
 
     closed: set[int] = set()
     still_open: list[int] = []
+    pages_read: set[int] = set()
     real_close = pdfplumber.page.Page.close
     method = "extract_tables" if route == "generic" else "extract_text"
     real_read = getattr(pdfplumber.page.Page, method)
@@ -1912,6 +1914,7 @@ def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
 
     def read(self, *args, **kwargs):
         still_open.extend(n for n in range(1, self.page_number) if n not in closed)
+        pages_read.add(self.page_number)
         return real_read(self, *args, **kwargs)
 
     monkeypatch.setattr(pdfplumber.page.Page, "close", close)
@@ -1925,7 +1928,7 @@ def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
             PdfImporter().candidate_tables(pdf)
         else:
             StandardBankImporter().parse(pdf, 2)
-    assert closed, "precondition: the pages were read"
+    assert pages_read == {1, 2, 3}, f"precondition: every page read: {pages_read}"
     assert still_open == [], (
         f"pages {still_open} were still cached when a later one was read"
     )

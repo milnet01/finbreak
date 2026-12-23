@@ -453,7 +453,9 @@ def test_INV5a_no_transaction_data_leaks_to_plaintext_ini(qtbot, service, window
 
     blob = window_ini.read_bytes()
     assert b"ZZTOPSECRETMEMO" not in blob, "no transaction description in the INI"
+    # Both spellings: the stored minor units and the amount as displayed.
     assert b"4242" not in blob, "no transaction amount in the INI"
+    assert b"42.42" not in blob, "no transaction amount in the INI"
 
 
 def test_INV5a_geometry_and_tab_roundtrip_outside_vault(
@@ -464,11 +466,12 @@ def test_INV5a_geometry_and_tab_roundtrip_outside_vault(
     window.move(60, 70)
     _tabs(window).setCurrentIndex(2)  # Accounts tab
     before_bytes = window.saveGeometry().data()
+    vault_path, _ = paths
+    vault_before = vault_path.read_bytes()
     window.closeEvent(QCloseEvent())  # persists geometry + state + last tab (D7)
 
     assert window_ini.exists(), "geometry is persisted to the injected INI"
-    vault_path, _ = paths
-    assert window_ini != vault_path, "the INI is outside the vault file"
+    assert vault_path.read_bytes() == vault_before, "saving it left the vault alone"
 
     # The INI stored exactly the window's saveGeometry blob (persistence proven).
     settings = QSettings(str(window_ini), QSettings.Format.IniFormat)
@@ -595,7 +598,11 @@ def test_FIBR0491_reset_layout_finishes_when_the_kwin_temp_file_fails(
         "window_size"
     ), "precondition: a saved layout exists to be cleared"
 
+    calls: list[int] = []
+    before = window.pos()
+
     def _no_temp_file(*_a, **_k):
+        calls.append(1)
         raise OSError(errno.ENOSPC, "No space left on device")
 
     monkeypatch.setattr(main_window.tempfile, "NamedTemporaryFile", _no_temp_file)
@@ -603,6 +610,8 @@ def test_FIBR0491_reset_layout_finishes_when_the_kwin_temp_file_fails(
 
     settings = QSettings(str(window_ini), QSettings.Format.IniFormat)
     assert not settings.contains("window_size"), "the reset cleared the saved layout"
+    assert len(calls) == 1, "precondition: the temp file was asked for, and failed"
+    assert window.pos() == before, "the window stays where it is"
 
 
 def test_FIBR0060_center_disabled_on_non_kde_wayland(qtbot, service, monkeypatch):

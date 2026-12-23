@@ -1497,6 +1497,8 @@ def test_FIBR0494_an_unnamed_answer_still_maps_the_same_layout(batch, tmp_path):
     )
     _drain_rescans(batch, files)
     assert next_question(files) is None, "a same-layout file was asked about again"
+    # Not asked is not enough: failed or skipped files are not asked about either.
+    assert [f.outcome for f in files] == ["needs_account"] * 3
 
 
 def test_FIBR0494_the_batch_stops_once_its_held_text_reaches_the_cap(

@@ -542,10 +542,12 @@ def test_a_second_import_all_cannot_arm_a_second_run(
         widget._batch_review._choose_account(row)
 
     indices: list[int] = []
+    enabled_in_run: list[bool] = []
     real_step = BatchImportService.run_step
 
     def logging_step(self, batch_files, index):
         indices.append(index)
+        enabled_in_run.append(widget._batch_review._import_button.isEnabled())
         if index == 0:
             # QUEUE the second press rather than calling it inline. Called from
             # inside `run_step`, the rewind to index 0 is immediately overwritten
@@ -573,7 +575,7 @@ def test_a_second_import_all_cannot_arm_a_second_run(
         f"run_step saw indices {indices} — a second chain was armed, so the "
         "index was rewound and files were stepped by two passes at once"
     )
-    assert not widget._batch_review._import_button.isEnabled(), (
+    assert enabled_in_run == [False] * 3, (
         "Import all must be off while the run is in flight"
     )
     assert all(f.outcome == "committed" for f in widget._batch_files), (
