@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from finbreak.collation import name_sort_key
 from finbreak.datetime_format import today as app_today
 from finbreak.models import Account
 from finbreak.services.currency import account_currency
@@ -46,6 +47,7 @@ from finbreak.services.reporting import (
     MODE_YEAR_TO_DATE,
     ReportPrefs,
 )
+from finbreak.ui._amount import format_count
 
 # The minimum length enforced when a password IS set (blank stays allowed, INV-14).
 MIN_EXPORT_PASSWORD_LEN = 8
@@ -139,7 +141,8 @@ class ExportDialog(QDialog):
         self._all_accounts_check.toggled.connect(self._on_all_accounts_toggled)
         col.addWidget(self._all_accounts_check)
         self._account_checks: dict[int, QCheckBox] = {}
-        for account in sorted(self._accounts, key=lambda a: a.name):
+        sort_key = name_sort_key()
+        for account in sorted(self._accounts, key=lambda a: sort_key(a.name)):
             # Doubled, or Qt reads "&" as a shortcut marker and hides it.
             chk = QCheckBox(account.name.replace("&", "&&"))
             chk.toggled.connect(self._update_export_enabled)
@@ -190,7 +193,7 @@ class ExportDialog(QDialog):
             self.tr(
                 "Leave blank for no password. A set password must be at least "
                 "{n} characters and cannot be recovered."
-            ).format(n=MIN_EXPORT_PASSWORD_LEN)
+            ).format(n=format_count(MIN_EXPORT_PASSWORD_LEN))
         )
         self._helper.setWordWrap(True)
         outer.addLayout(form)
@@ -242,7 +245,7 @@ class ExportDialog(QDialog):
         if pw:
             if len(pw) < MIN_EXPORT_PASSWORD_LEN:
                 return self.tr("Password must be at least {n} characters.").format(
-                    n=MIN_EXPORT_PASSWORD_LEN
+                    n=format_count(MIN_EXPORT_PASSWORD_LEN)
                 )
             if pw != self._confirm.text():
                 return self.tr("The passwords don't match.")

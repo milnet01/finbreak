@@ -1090,7 +1090,7 @@ class MainWindow(QMainWindow):
             self._forecast_tab.refresh()
 
     def _refresh_count(self, count: int) -> None:
-        self._count.setText(self.tr("%n transaction(s)", "", count))
+        self._count.setText(self.tr("%Ln transaction(s)", "", count))
         self._count.setVisible(True)
 
     def _on_first_run_rejected(self) -> None:
@@ -2427,7 +2427,7 @@ class MainWindow(QMainWindow):
         self._status(
             self.tr("Statement deleted")
             if deleted == 1
-            else self.tr("%n statements deleted", "", deleted)
+            else self.tr("%Ln statements deleted", "", deleted)
         )
 
     def _on_statement_reassigned(self, unlinked: int) -> None:
@@ -2438,7 +2438,7 @@ class MainWindow(QMainWindow):
         if unlinked:
             self._status(
                 self.tr(
-                    "Statement account changed — %n transfer(s) unlinked: both "
+                    "Statement account changed — %Ln transfer(s) unlinked: both "
                     "sides are now in one account",
                     "",
                     unlinked,

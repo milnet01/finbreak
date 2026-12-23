@@ -854,10 +854,10 @@ def test_delete_blast_radius_swallows_vault_locked_silently(
 
 def test_add_category_unknown_parent_raises(service):
     """add_category under a non-existent parent id raises the _require_parent
-    'no category with id' ValueError (FIBR-0064) — distinct from the None-parent
-    'must have a parent Type' branch already covered."""
+    'that category no longer exists' ValueError (FIBR-0064) — distinct from the
+    None-parent 'must have a parent Type' branch already covered."""
     svc = CategoryService(service.vault)
-    with pytest.raises(ValueError, match="no category with id"):
+    with pytest.raises(ValueError, match="that category no longer exists"):
         svc.add_category(999999, "Orphan")
 
 

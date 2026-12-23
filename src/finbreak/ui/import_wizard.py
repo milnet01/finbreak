@@ -91,7 +91,7 @@ from finbreak.services.transactions import (
     read_minor_unit_exponent,
     to_display_decimal,
 )
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import _format_amount, format_count
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui._widgets import account_label
 from finbreak.ui._worker import JobWorker, start_job
@@ -635,7 +635,11 @@ class ImportWizardWidget(QWidget):
                 "file, most recently on {imported}, into {account}, for {start} – "
                 "{end}. Import from it again? Transactions already in finbreak "
                 "are skipped either way."
-            ).format(count=prior.statement_count, total=len(statements), **fields)
+            ).format(
+                count=format_count(prior.statement_count),
+                total=format_count(len(statements)),
+                **fields,
+            )
         else:
             text = self.tr(
                 "You already imported this file on {imported}, into {account}, for "
@@ -1165,12 +1169,13 @@ class ImportWizardWidget(QWidget):
         with QSignalBlocker(combo):  # populate without firing _on_pdf_table_changed
             combo.clear()
             for index, candidate in enumerate(candidates):
-                combo.addItem(
-                    self.tr("Table {n} ({rows} rows)").format(
-                        n=index + 1, rows=len(candidate) - 1
-                    ),
-                    index,
+                rows = len(candidate) - 1
+                label = (
+                    self.tr("Table {n} (1 row)")
+                    if rows == 1
+                    else self.tr("Table {n} (%Ln rows)", "", rows)
                 )
+                combo.addItem(label.format(n=format_count(index + 1)), index)
             combo.setCurrentIndex(default)
         combo.setVisible(len(candidates) > 1)  # shown only for >1 (D7)
         matched = self._apply_pdf_table(default)
@@ -1605,11 +1610,15 @@ class ImportWizardWidget(QWidget):
         ``_show_preview`` and the preview-step account re-target
         (``_on_confirm_account_changed``, FIBR-0057), where the drafts, error
         rows and period are unchanged and only the counts move."""
+        # Three plurals and a template: Qt binds one count per string.
+        errors = len(preview.errors)
         self._summary_label.setText(
-            self.tr("{new} new · {dup} duplicate · {err} error").format(
-                new=preview.new_count,
-                dup=preview.duplicate_count,
-                err=len(preview.errors),
+            self.tr("{new} · {dup} · {err}").format(
+                new=self.tr("%Ln new", "", preview.new_count),
+                dup=self.tr("%Ln duplicate", "", preview.duplicate_count),
+                err=self.tr("1 error")
+                if errors == 1
+                else self.tr("%Ln errors", "", errors),
             )
         )
         # Import stays enabled when there are drafts OR a coverage period to
@@ -1677,7 +1686,7 @@ class ImportWizardWidget(QWidget):
                     draft.row_number,
                     False,
                     [
-                        str(draft.row_number),
+                        format_count(draft.row_number),
                         draft.occurred_on,
                         # Through the shared formatter, like every other money
                         # surface: this preview is read by a person checking a
@@ -1707,7 +1716,7 @@ class ImportWizardWidget(QWidget):
                     err.row_number,
                     True,
                     [
-                        str(err.row_number),
+                        format_count(err.row_number),
                         "",
                         "",
                         user_text(err.reason),

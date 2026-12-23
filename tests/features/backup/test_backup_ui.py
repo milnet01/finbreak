@@ -1608,7 +1608,7 @@ def test_FIBR0404_one_transaction_is_not_transactions(qtbot, translate_one):
     for a %n string."""
     from finbreak.ui.backup_verify import BackupVerifyDialog
 
-    translate_one("BackupVerifyDialog", "%n transaction(s).", "%n transaction.")
+    translate_one("BackupVerifyDialog", "%Ln transaction(s).", "%Ln transaction.")
     dialog = BackupVerifyDialog()
     qtbot.addWidget(dialog)
     dialog.show_result(

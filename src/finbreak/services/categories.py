@@ -141,7 +141,11 @@ class CategoryService:
             )
         parent = repo.get(parent_id)
         if parent is None:
-            raise ValueError(f"no category with id {parent_id}")
+            raise ValueError(
+                UserMessage(
+                    QT_TRANSLATE_NOOP("Refusal", "that category no longer exists")
+                )
+            )
         return parent
 
     def _reject_cycle(

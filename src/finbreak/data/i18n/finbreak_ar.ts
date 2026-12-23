@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">العملة</translation>
+        <translation>العملة</translation>
     </message>
     <message>
         <source>Account name</source>
@@ -135,7 +135,7 @@
     </message>
     <message>
         <source>The currency cannot change once the account holds transactions or statements.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن تغيير العملة بعد أن يحتوي الحساب على معاملات أو كشوف.</translation>
     </message>
     <message>
         <source>Forget the saved statement password for “{name}”?</source>
@@ -165,9 +165,16 @@
         <source>⚠ off by {money}</source>
         <translation>⚠ فرق بمقدار {money}</translation>
     </message>
-    <message>
-        <source>⚠ {n} periods don&apos;t reconcile</source>
-        <translation>⚠ فترات لا تتطابق أرصدتها: {n}</translation>
+    <message numerus="yes">
+        <source>⚠ %Ln periods don&apos;t reconcile</source>
+        <translation>
+            <numerusform>⚠ %Ln فترة لا تتطابق أرصدتها</numerusform>
+            <numerusform>⚠ %Ln فترة واحدة لا تتطابق أرصدتها</numerusform>
+            <numerusform>⚠ %Ln فترتان لا تتطابق أرصدتهما</numerusform>
+            <numerusform>⚠ %Ln فترات لا تتطابق أرصدتها</numerusform>
+            <numerusform>⚠ %Ln فترة لا تتطابق أرصدتها</numerusform>
+            <numerusform>⚠ %Ln فترة لا تتطابق أرصدتها</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -347,14 +354,14 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>النسخة الاحتياطية قابلة للقراءة — إصدار المخطط v{version}.</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s).</source>
+        <source>%Ln transaction(s).</source>
         <translation>
-            <numerusform>%n معاملة.</numerusform>
-            <numerusform>%n معاملة واحدة.</numerusform>
-            <numerusform>%n معاملتان.</numerusform>
-            <numerusform>%n معاملات.</numerusform>
-            <numerusform>%n معاملة.</numerusform>
-            <numerusform>%n معاملة.</numerusform>
+            <numerusform>%Ln معاملة.</numerusform>
+            <numerusform>%Ln معاملة واحدة.</numerusform>
+            <numerusform>%Ln معاملتان.</numerusform>
+            <numerusform>%Ln معاملات.</numerusform>
+            <numerusform>%Ln معاملة.</numerusform>
+            <numerusform>%Ln معاملة.</numerusform>
         </translation>
     </message>
     <message>
@@ -451,9 +458,16 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <source>{outcome}, 1 row couldn&apos;t be read</source>
         <translation>{outcome}، تعذّرت قراءة صف واحد</translation>
     </message>
-    <message>
-        <source>{outcome}, {n} rows couldn&apos;t be read</source>
-        <translation>{outcome}، صفوف تعذّرت قراءتها: {n}</translation>
+    <message numerus="yes">
+        <source>{outcome}, %Ln rows couldn&apos;t be read</source>
+        <translation>
+            <numerusform>{outcome}، تعذّرت قراءة %Ln صف</numerusform>
+            <numerusform>{outcome}، تعذّرت قراءة %Ln صف واحد</numerusform>
+            <numerusform>{outcome}، تعذّرت قراءة %Ln صفين</numerusform>
+            <numerusform>{outcome}، تعذّرت قراءة %Ln صفوف</numerusform>
+            <numerusform>{outcome}، تعذّرت قراءة %Ln صفًا</numerusform>
+            <numerusform>{outcome}، تعذّرت قراءة %Ln صف</numerusform>
+        </translation>
     </message>
     <message>
         <source>{new} added, {dup} duplicates — its closing balance differs from the one recorded for this period, which was kept</source>
@@ -535,25 +549,25 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>{transactions} {rules}</translation>
     </message>
     <message numerus="yes">
-        <source>Deleting this category will make %n transaction(s) automatic again.</source>
+        <source>Deleting this category will make %Ln transaction(s) automatic again.</source>
         <translation>
-            <numerusform>سيعيد حذف هذه الفئة %n معاملة إلى التصنيف التلقائي.</numerusform>
-            <numerusform>سيعيد حذف هذه الفئة %n معاملة واحدة إلى التصنيف التلقائي.</numerusform>
-            <numerusform>سيعيد حذف هذه الفئة %n معاملتين إلى التصنيف التلقائي.</numerusform>
-            <numerusform>سيعيد حذف هذه الفئة %n معاملات إلى التصنيف التلقائي.</numerusform>
-            <numerusform>سيعيد حذف هذه الفئة %n معاملة إلى التصنيف التلقائي.</numerusform>
-            <numerusform>سيعيد حذف هذه الفئة %n معاملة إلى التصنيف التلقائي.</numerusform>
+            <numerusform>سيعيد حذف هذه الفئة %Ln معاملة إلى التصنيف التلقائي.</numerusform>
+            <numerusform>سيعيد حذف هذه الفئة %Ln معاملة واحدة إلى التصنيف التلقائي.</numerusform>
+            <numerusform>سيعيد حذف هذه الفئة %Ln معاملتين إلى التصنيف التلقائي.</numerusform>
+            <numerusform>سيعيد حذف هذه الفئة %Ln معاملات إلى التصنيف التلقائي.</numerusform>
+            <numerusform>سيعيد حذف هذه الفئة %Ln معاملة إلى التصنيف التلقائي.</numerusform>
+            <numerusform>سيعيد حذف هذه الفئة %Ln معاملة إلى التصنيف التلقائي.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>It will also remove %n rule(s) that file into it. Continue?</source>
+        <source>It will also remove %Ln rule(s) that file into it. Continue?</source>
         <translation>
-            <numerusform>وسيزيل أيضًا %n قاعدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
-            <numerusform>وسيزيل أيضًا %n قاعدة واحدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
-            <numerusform>وسيزيل أيضًا %n قاعدتين تصنّفان المعاملات فيها. هل تريد المتابعة؟</numerusform>
-            <numerusform>وسيزيل أيضًا %n قواعد تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
-            <numerusform>وسيزيل أيضًا %n قاعدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
-            <numerusform>وسيزيل أيضًا %n قاعدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
+            <numerusform>وسيزيل أيضًا %Ln قاعدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
+            <numerusform>وسيزيل أيضًا %Ln قاعدة واحدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
+            <numerusform>وسيزيل أيضًا %Ln قاعدتين تصنّفان المعاملات فيها. هل تريد المتابعة؟</numerusform>
+            <numerusform>وسيزيل أيضًا %Ln قواعد تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
+            <numerusform>وسيزيل أيضًا %Ln قاعدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
+            <numerusform>وسيزيل أيضًا %Ln قاعدة تصنّف المعاملات فيها. هل تريد المتابعة؟</numerusform>
         </translation>
     </message>
     <message>
@@ -619,7 +633,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">العملة</translation>
+        <translation>العملة</translation>
     </message>
     <message>
         <source>Account type</source>
@@ -774,7 +788,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Choose accounts that share one currency.</source>
-        <translation type="unfinished"></translation>
+        <translation>اختر حسابات تشترك في عملة واحدة.</translation>
     </message>
     <message>
         <source>Password must be at least {n} characters.</source>
@@ -896,11 +910,11 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Currency:</source>
-        <translation type="unfinished"></translation>
+        <translation>العملة:</translation>
     </message>
     <message>
         <source>Forecast currency</source>
-        <translation type="unfinished"></translation>
+        <translation>عملة التوقعات</translation>
     </message>
     <message>
         <source>Project to:</source>
@@ -979,14 +993,14 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>كشف {name} بتاريخ {as_of}</translation>
     </message>
     <message numerus="yes">
-        <source>+ %n later transaction(s)</source>
+        <source>+ %Ln later transaction(s)</source>
         <translation>
-            <numerusform>+ %n معاملة لاحقة</numerusform>
-            <numerusform>+ %n معاملة لاحقة واحدة</numerusform>
-            <numerusform>+ %n معاملتان لاحقتان</numerusform>
-            <numerusform>+ %n معاملات لاحقة</numerusform>
-            <numerusform>+ %n معاملة لاحقة</numerusform>
-            <numerusform>+ %n معاملة لاحقة</numerusform>
+            <numerusform>+ %Ln معاملة لاحقة</numerusform>
+            <numerusform>+ %Ln معاملة لاحقة واحدة</numerusform>
+            <numerusform>+ %Ln معاملتان لاحقتان</numerusform>
+            <numerusform>+ %Ln معاملات لاحقة</numerusform>
+            <numerusform>+ %Ln معاملة لاحقة</numerusform>
+            <numerusform>+ %Ln معاملة لاحقة</numerusform>
         </translation>
     </message>
 </context>
@@ -1078,7 +1092,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>All {currency} accounts</source>
-        <translation type="unfinished"></translation>
+        <translation>كل الحسابات بعملة {currency}</translation>
     </message>
     <message>
         <source>All accounts</source>
@@ -1324,8 +1338,60 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>تعذّرت قراءة ملف PDF هذا — جرّب ملف CSV أو OFX الذي يصدّره بنكك.</translation>
     </message>
     <message>
-        <source>Table {n} ({rows} rows)</source>
-        <translation>الجدول {n} (عدد الصفوف: {rows})</translation>
+        <source>Table {n} (1 row)</source>
+        <translation>الجدول {n} (صف واحد)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Table {n} (%Ln rows)</source>
+        <translation>
+            <numerusform>الجدول {n} (%Ln صف)</numerusform>
+            <numerusform>الجدول {n} (%Ln صف واحد)</numerusform>
+            <numerusform>الجدول {n} (%Ln صفان)</numerusform>
+            <numerusform>الجدول {n} (%Ln صفوف)</numerusform>
+            <numerusform>الجدول {n} (%Ln صفًا)</numerusform>
+            <numerusform>الجدول {n} (%Ln صف)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>{new} · {dup} · {err}</source>
+        <translation>{new} · {dup} · {err}</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln new</source>
+        <translation>
+            <numerusform>%Ln جديدة</numerusform>
+            <numerusform>%Ln جديدة</numerusform>
+            <numerusform>%Ln جديدتان</numerusform>
+            <numerusform>%Ln جديدة</numerusform>
+            <numerusform>%Ln جديدة</numerusform>
+            <numerusform>%Ln جديدة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln duplicate</source>
+        <translation>
+            <numerusform>%Ln مكررة</numerusform>
+            <numerusform>%Ln مكررة</numerusform>
+            <numerusform>%Ln مكررتان</numerusform>
+            <numerusform>%Ln مكررة</numerusform>
+            <numerusform>%Ln مكررة</numerusform>
+            <numerusform>%Ln مكررة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 error</source>
+        <translation>خطأ واحد</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln errors</source>
+        <translation>
+            <numerusform>%Ln خطأ</numerusform>
+            <numerusform>%Ln خطأ واحد</numerusform>
+            <numerusform>%Ln خطآن</numerusform>
+            <numerusform>%Ln أخطاء</numerusform>
+            <numerusform>%Ln خطأً</numerusform>
+            <numerusform>%Ln خطأ</numerusform>
+        </translation>
     </message>
     <message>
         <source>No dates found in this column.</source>
@@ -1354,10 +1420,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     <message>
         <source>None of the rows could be imported. Each row below says what went wrong with it.</source>
         <translation>تعذّر استيراد أي صف. يوضح كل صف أدناه سبب فشله.</translation>
-    </message>
-    <message>
-        <source>{new} new · {dup} duplicate · {err} error</source>
-        <translation>جديدة: {new} · مكررة: {dup} · أخطاء: {err}</translation>
     </message>
     <message>
         <source>Duplicate</source>
@@ -1543,14 +1605,14 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>الخزنة مقفلة</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s)</source>
+        <source>%Ln transaction(s)</source>
         <translation>
-            <numerusform>%n معاملة</numerusform>
-            <numerusform>%n معاملة واحدة</numerusform>
-            <numerusform>%n معاملتان</numerusform>
-            <numerusform>%n معاملات</numerusform>
-            <numerusform>%n معاملة</numerusform>
-            <numerusform>%n معاملة</numerusform>
+            <numerusform>%Ln معاملة</numerusform>
+            <numerusform>%Ln معاملة واحدة</numerusform>
+            <numerusform>%Ln معاملتان</numerusform>
+            <numerusform>%Ln معاملات</numerusform>
+            <numerusform>%Ln معاملة</numerusform>
+            <numerusform>%Ln معاملة</numerusform>
         </translation>
     </message>
     <message>
@@ -1770,25 +1832,25 @@ Restore anyway, and delete the older safety copy?</source>
         <translation>تم حذف الكشف</translation>
     </message>
     <message numerus="yes">
-        <source>%n statements deleted</source>
+        <source>%Ln statements deleted</source>
         <translation>
-            <numerusform>حُذف %n كشف</numerusform>
-            <numerusform>حُذف %n كشف واحد</numerusform>
-            <numerusform>حُذف %n كشفان</numerusform>
-            <numerusform>حُذفت %n كشوف</numerusform>
-            <numerusform>حُذف %n كشفًا</numerusform>
-            <numerusform>حُذف %n كشف</numerusform>
+            <numerusform>حُذف %Ln كشف</numerusform>
+            <numerusform>حُذف %Ln كشف واحد</numerusform>
+            <numerusform>حُذف %Ln كشفان</numerusform>
+            <numerusform>حُذفت %Ln كشوف</numerusform>
+            <numerusform>حُذف %Ln كشفًا</numerusform>
+            <numerusform>حُذف %Ln كشف</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Statement account changed — %n transfer(s) unlinked: both sides are now in one account</source>
+        <source>Statement account changed — %Ln transfer(s) unlinked: both sides are now in one account</source>
         <translation>
-            <numerusform>تغيّر حساب الكشف — أُلغي ربط %n تحويل: أصبح الطرفان الآن في حساب واحد</numerusform>
-            <numerusform>تغيّر حساب الكشف — أُلغي ربط %n تحويل واحد: أصبح الطرفان الآن في حساب واحد</numerusform>
-            <numerusform>تغيّر حساب الكشف — أُلغي ربط %n تحويلين: أصبح الطرفان الآن في حساب واحد</numerusform>
-            <numerusform>تغيّر حساب الكشف — أُلغي ربط %n تحويلات: أصبح الطرفان الآن في حساب واحد</numerusform>
-            <numerusform>تغيّر حساب الكشف — أُلغي ربط %n تحويلًا: أصبح الطرفان الآن في حساب واحد</numerusform>
-            <numerusform>تغيّر حساب الكشف — أُلغي ربط %n تحويل: أصبح الطرفان الآن في حساب واحد</numerusform>
+            <numerusform>تغيّر حساب الكشف — أُلغي ربط %Ln تحويل: أصبح الطرفان الآن في حساب واحد</numerusform>
+            <numerusform>تغيّر حساب الكشف — أُلغي ربط %Ln تحويل واحد: أصبح الطرفان الآن في حساب واحد</numerusform>
+            <numerusform>تغيّر حساب الكشف — أُلغي ربط %Ln تحويلين: أصبح الطرفان الآن في حساب واحد</numerusform>
+            <numerusform>تغيّر حساب الكشف — أُلغي ربط %Ln تحويلات: أصبح الطرفان الآن في حساب واحد</numerusform>
+            <numerusform>تغيّر حساب الكشف — أُلغي ربط %Ln تحويلًا: أصبح الطرفان الآن في حساب واحد</numerusform>
+            <numerusform>تغيّر حساب الكشف — أُلغي ربط %Ln تحويل: أصبح الطرفان الآن في حساب واحد</numerusform>
         </translation>
     </message>
     <message>
@@ -2056,6 +2118,10 @@ A private, offline personal-finance vault.</source>
     <message>
         <source>{n} accounts</source>
         <translation>الحسابات ({n})</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>، </translation>
     </message>
     <message>
         <source>Year to date ({start} – {end})</source>
@@ -2529,11 +2595,11 @@ After this, your master password is the only thing that can open your vault. If 
     </message>
     <message>
         <source>an account&apos;s currency cannot change once it holds transactions or statements</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن تغيير عملة الحساب بعد أن يحتوي على معاملات أو كشوف</translation>
     </message>
     <message>
         <source>unsupported currency</source>
-        <translation type="unfinished"></translation>
+        <translation>عملة غير مدعومة</translation>
     </message>
     <message>
         <source>this account still has transactions — move or remove them first</source>
@@ -2598,6 +2664,10 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>a category must have a parent Type</source>
         <translation>يجب أن يكون للفئة نوع أب</translation>
+    </message>
+    <message>
+        <source>that category no longer exists</source>
+        <translation>لم تعد تلك الفئة موجودة</translation>
     </message>
     <message>
         <source>a category cannot be moved under itself or one of its sub-categories</source>
@@ -2717,11 +2787,15 @@ After this, your master password is the only thing that can open your vault. If 
     </message>
     <message>
         <source>choose accounts that share one currency</source>
-        <translation type="unfinished"></translation>
+        <translation>اختر حسابات تشترك في عملة واحدة</translation>
     </message>
     <message>
         <source>a statement cannot move to an account in another currency</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن نقل كشف إلى حساب بعملة أخرى</translation>
+    </message>
+    <message>
+        <source>that account already has a statement for this period — delete or move it first</source>
+        <translation>لدى ذلك الحساب كشف لهذه الفترة مسبقًا — احذفه أو انقله أولًا</translation>
     </message>
     <message>
         <source>One repeated character is easy to guess, however long.</source>
@@ -2734,6 +2808,14 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
         <translation>كلمات المرور القصيرة سريعة التخمين. بضع كلمات غير مترابطة أقوى من كلمة قصيرة معقدة، وأسهل تذكّرًا.</translation>
+    </message>
+    <message>
+        <source>a transaction can belong to at most one confirmed transfer</source>
+        <translation>لا يمكن أن تنتمي المعاملة إلا إلى تحويل مؤكد واحد</translation>
+    </message>
+    <message>
+        <source>this transfer pair has already been decided</source>
+        <translation>سبق البتّ في هذا التحويل</translation>
     </message>
 </context>
 <context>
@@ -2798,14 +2880,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>أنشئ فئة أولًا، ثم أضف قاعدة.</translation>
     </message>
     <message numerus="yes">
-        <source>Re-filed %n transaction(s).</source>
+        <source>Re-filed %Ln transaction(s).</source>
         <translation>
-            <numerusform>أُعيد تصنيف %n معاملة.</numerusform>
-            <numerusform>أُعيد تصنيف %n معاملة واحدة.</numerusform>
-            <numerusform>أُعيد تصنيف %n معاملتين.</numerusform>
-            <numerusform>أُعيد تصنيف %n معاملات.</numerusform>
-            <numerusform>أُعيد تصنيف %n معاملة.</numerusform>
-            <numerusform>أُعيد تصنيف %n معاملة.</numerusform>
+            <numerusform>أُعيد تصنيف %Ln معاملة.</numerusform>
+            <numerusform>أُعيد تصنيف %Ln معاملة واحدة.</numerusform>
+            <numerusform>أُعيد تصنيف %Ln معاملتين.</numerusform>
+            <numerusform>أُعيد تصنيف %Ln معاملات.</numerusform>
+            <numerusform>أُعيد تصنيف %Ln معاملة.</numerusform>
+            <numerusform>أُعيد تصنيف %Ln معاملة.</numerusform>
         </translation>
     </message>
 </context>
@@ -3077,25 +3159,25 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>لدى ذلك الحساب كشف لهذه الفترة مسبقًا. احذفه أو انقله أولًا.</translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement? %n of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
+        <source>Delete this statement? %Ln of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
         <translation>
-            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %n معاملة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %n معاملة واحدة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %n معاملتان من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %n معاملات من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %n معاملة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %n معاملة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %Ln معاملة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %Ln معاملة واحدة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %Ln معاملتان من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %Ln معاملات من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %Ln معاملة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف؟ ستُزال %Ln معاملة من معاملاته نهائيًا — أما البقية فمشتركة مع كشف متداخل معه وستبقى. لا يمكن التراجع عن ذلك.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement and its %n transaction(s)? This cannot be undone.</source>
+        <source>Delete this statement and its %Ln transaction(s)? This cannot be undone.</source>
         <translation>
-            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%n معاملة)؟ لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف ومعاملته (%n معاملة واحدة)؟ لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف ومعاملتيه (%n معاملتان)؟ لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%n معاملات)؟ لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%n معاملة)؟ لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%n معاملة)؟ لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%Ln معاملة)؟ لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف ومعاملته (%Ln معاملة واحدة)؟ لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف ومعاملتيه (%Ln معاملتان)؟ لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%Ln معاملات)؟ لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%Ln معاملة)؟ لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف هذا الكشف ومعاملاته (%Ln معاملة)؟ لا يمكن التراجع عن ذلك.</numerusform>
         </translation>
     </message>
     <message>
@@ -3103,25 +3185,25 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>هل تريد حذف {k} من الكشوف؟ لا ترتبط بها أي معاملات.</translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements? %n of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
+        <source>Delete {k} statements? %Ln of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
         <translation>
-            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %n معاملة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %n معاملة واحدة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %n معاملتان من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %n معاملات من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %n معاملة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %n معاملة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %Ln معاملة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %Ln معاملة واحدة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %Ln معاملتان من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %Ln معاملات من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %Ln معاملة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف؟ ستُزال %Ln معاملة من معاملاتها نهائيًا — أما البقية فمشتركة مع كشف سيبقى، وستبقى معه. لا يمكن التراجع عن ذلك.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements and every one of their %n transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
+        <source>Delete {k} statements and every one of their %Ln transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
         <translation>
-            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%n معاملة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%n معاملة واحدة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%n معاملتان)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%n معاملات)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%n معاملة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
-            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%n معاملة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%Ln معاملة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%Ln معاملة واحدة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%Ln معاملتان)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%Ln معاملات)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%Ln معاملة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
+            <numerusform>هل تريد حذف {k} من الكشوف وكل معاملاتها (%Ln معاملة)؟ لا شيء منها مشترك مع كشف سيبقى، لذا ستُزال كلها نهائيًا. لا يمكن التراجع عن ذلك.</numerusform>
         </translation>
     </message>
     <message>
@@ -3259,14 +3341,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{source} ← {target}</translation>
     </message>
     <message numerus="yes">
-        <source>Confirmed %n transfer(s).</source>
+        <source>Confirmed %Ln transfer(s).</source>
         <translation>
-            <numerusform>تم تأكيد %n تحويل.</numerusform>
-            <numerusform>تم تأكيد %n تحويل واحد.</numerusform>
-            <numerusform>تم تأكيد %n تحويلين.</numerusform>
-            <numerusform>تم تأكيد %n تحويلات.</numerusform>
-            <numerusform>تم تأكيد %n تحويلًا.</numerusform>
-            <numerusform>تم تأكيد %n تحويل.</numerusform>
+            <numerusform>تم تأكيد %Ln تحويل.</numerusform>
+            <numerusform>تم تأكيد %Ln تحويل واحد.</numerusform>
+            <numerusform>تم تأكيد %Ln تحويلين.</numerusform>
+            <numerusform>تم تأكيد %Ln تحويلات.</numerusform>
+            <numerusform>تم تأكيد %Ln تحويلًا.</numerusform>
+            <numerusform>تم تأكيد %Ln تحويل.</numerusform>
         </translation>
     </message>
     <message>
@@ -3274,14 +3356,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{confirmed} {skipped}</translation>
     </message>
     <message numerus="yes">
-        <source>%n suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
+        <source>%Ln suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
         <translation>
-            <numerusform>تم تخطي %n اقتراح — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
-            <numerusform>تم تخطي %n اقتراح واحد — فهو يشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
-            <numerusform>تم تخطي %n اقتراحين — فهما يشتركان في معاملة مع تحويل أكّدته للتو.</numerusform>
-            <numerusform>تم تخطي %n اقتراحات — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
-            <numerusform>تم تخطي %n اقتراحًا — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
-            <numerusform>تم تخطي %n اقتراح — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
+            <numerusform>تم تخطي %Ln اقتراح — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
+            <numerusform>تم تخطي %Ln اقتراح واحد — فهو يشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
+            <numerusform>تم تخطي %Ln اقتراحين — فهما يشتركان في معاملة مع تحويل أكّدته للتو.</numerusform>
+            <numerusform>تم تخطي %Ln اقتراحات — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
+            <numerusform>تم تخطي %Ln اقتراحًا — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
+            <numerusform>تم تخطي %Ln اقتراح — فهي تشترك في معاملة مع تحويل أكّدته للتو.</numerusform>
         </translation>
     </message>
     <message>
@@ -3289,14 +3371,14 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>تم الرفض.</translation>
     </message>
     <message numerus="yes">
-        <source>Rejected %n transfer(s).</source>
+        <source>Rejected %Ln transfer(s).</source>
         <translation>
-            <numerusform>تم رفض %n تحويل.</numerusform>
-            <numerusform>تم رفض %n تحويل واحد.</numerusform>
-            <numerusform>تم رفض %n تحويلين.</numerusform>
-            <numerusform>تم رفض %n تحويلات.</numerusform>
-            <numerusform>تم رفض %n تحويلًا.</numerusform>
-            <numerusform>تم رفض %n تحويل.</numerusform>
+            <numerusform>تم رفض %Ln تحويل.</numerusform>
+            <numerusform>تم رفض %Ln تحويل واحد.</numerusform>
+            <numerusform>تم رفض %Ln تحويلين.</numerusform>
+            <numerusform>تم رفض %Ln تحويلات.</numerusform>
+            <numerusform>تم رفض %Ln تحويلًا.</numerusform>
+            <numerusform>تم رفض %Ln تحويل.</numerusform>
         </translation>
     </message>
     <message>
@@ -3435,7 +3517,7 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <name>UnlockThrottle</name>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
-        <translation type="unfinished"></translation>
+        <translation>محاولات خاطئة كثيرة. حاول مجددًا بعد {seconds} ث.</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>

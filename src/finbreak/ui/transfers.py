@@ -246,15 +246,15 @@ class TransfersWidget(QWidget):
         A user who deliberately selected five rows and got three is owed the
         reason; under ``Confirm all`` the same drop is invisible by design, which
         is why it never needed saying before (§4.8)."""
-        text = self.tr("Confirmed %n transfer(s).", "", confirmed)
+        text = self.tr("Confirmed %Ln transfer(s).", "", confirmed)
         skipped = asked - confirmed
         if skipped > 0:
             # Composed by one template, not glued with " " +, so a translation
-            # can order the two sentences (FIBR-0396). Each keeps its own %n.
+            # can order the two sentences (FIBR-0396). Each keeps its own %Ln.
             text = self.tr("{confirmed} {skipped}").format(
                 confirmed=text,
                 skipped=self.tr(
-                    "%n suggestion(s) were skipped — they share a transaction "
+                    "%Ln suggestion(s) were skipped — they share a transaction "
                     "with a transfer you just confirmed.",
                     "",
                     skipped,
@@ -276,7 +276,7 @@ class TransfersWidget(QWidget):
         self._status.setText(
             self.tr("Rejected.")
             if count == 1
-            else self.tr("Rejected %n transfer(s).", "", count)
+            else self.tr("Rejected %Ln transfer(s).", "", count)
         )
         self._refresh()
 
@@ -286,7 +286,7 @@ class TransfersWidget(QWidget):
             count = self._detection.confirm_all()
         except VaultLockedError:
             return
-        self._status.setText(self.tr("Confirmed %n transfer(s).", "", count))
+        self._status.setText(self.tr("Confirmed %Ln transfer(s).", "", count))
         self._refresh()
 
     @Slot()

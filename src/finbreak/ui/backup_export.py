@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from finbreak.services.backup import MIN_BACKUP_PASSWORD_LEN
+from finbreak.ui._amount import format_count
 
 
 class BackupExportDialog(QDialog):
@@ -96,7 +97,7 @@ class BackupExportDialog(QDialog):
         if pw and len(pw) < MIN_BACKUP_PASSWORD_LEN:
             self._error.setText(
                 self.tr("Use at least {n} characters.").format(
-                    n=MIN_BACKUP_PASSWORD_LEN
+                    n=format_count(MIN_BACKUP_PASSWORD_LEN)
                 )
             )
         elif confirm and pw != confirm:

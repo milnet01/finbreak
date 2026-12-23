@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">货币</translation>
+        <translation>货币</translation>
     </message>
     <message>
         <source>Account name</source>
@@ -135,7 +135,7 @@
     </message>
     <message>
         <source>The currency cannot change once the account holds transactions or statements.</source>
-        <translation type="unfinished"></translation>
+        <translation>账户中有交易或对账单后，便无法更改货币。</translation>
     </message>
     <message>
         <source>Forget the saved statement password for “{name}”?</source>
@@ -165,9 +165,11 @@
         <source>⚠ off by {money}</source>
         <translation>⚠ 相差{money}</translation>
     </message>
-    <message>
-        <source>⚠ {n} periods don&apos;t reconcile</source>
-        <translation>⚠ 有{n}个期间未能核对一致</translation>
+    <message numerus="yes">
+        <source>⚠ %Ln periods don&apos;t reconcile</source>
+        <translation>
+            <numerusform>⚠ 有%Ln个期间未能核对一致</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -347,9 +349,9 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>备份可读取——架构版本 v{version}。</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s).</source>
+        <source>%Ln transaction(s).</source>
         <translation>
-            <numerusform>%n笔交易。</numerusform>
+            <numerusform>%Ln笔交易。</numerusform>
         </translation>
     </message>
     <message>
@@ -446,9 +448,11 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <source>{outcome}, 1 row couldn&apos;t be read</source>
         <translation>{outcome}，有 1 行无法读取</translation>
     </message>
-    <message>
-        <source>{outcome}, {n} rows couldn&apos;t be read</source>
-        <translation>{outcome}，有{n}行无法读取</translation>
+    <message numerus="yes">
+        <source>{outcome}, %Ln rows couldn&apos;t be read</source>
+        <translation>
+            <numerusform>{outcome}，有%Ln行无法读取</numerusform>
+        </translation>
     </message>
     <message>
         <source>{new} added, {dup} duplicates — its closing balance differs from the one recorded for this period, which was kept</source>
@@ -530,15 +534,15 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>{transactions}{rules}</translation>
     </message>
     <message numerus="yes">
-        <source>Deleting this category will make %n transaction(s) automatic again.</source>
+        <source>Deleting this category will make %Ln transaction(s) automatic again.</source>
         <translation>
-            <numerusform>删除此类别后，%n笔交易将恢复为自动分类。</numerusform>
+            <numerusform>删除此类别后，%Ln笔交易将恢复为自动分类。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>It will also remove %n rule(s) that file into it. Continue?</source>
+        <source>It will also remove %Ln rule(s) that file into it. Continue?</source>
         <translation>
-            <numerusform>同时还将删除%n条归入此类别的规则。是否继续？</numerusform>
+            <numerusform>同时还将删除%Ln条归入此类别的规则。是否继续？</numerusform>
         </translation>
     </message>
     <message>
@@ -604,7 +608,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">货币</translation>
+        <translation>货币</translation>
     </message>
     <message>
         <source>Account type</source>
@@ -759,7 +763,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Choose accounts that share one currency.</source>
-        <translation type="unfinished"></translation>
+        <translation>请选择使用同一货币的账户。</translation>
     </message>
     <message>
         <source>Password must be at least {n} characters.</source>
@@ -881,11 +885,11 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Currency:</source>
-        <translation type="unfinished"></translation>
+        <translation>货币：</translation>
     </message>
     <message>
         <source>Forecast currency</source>
-        <translation type="unfinished"></translation>
+        <translation>预测货币</translation>
     </message>
     <message>
         <source>Project to:</source>
@@ -964,9 +968,9 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>{name}截至{as_of}的对账单</translation>
     </message>
     <message numerus="yes">
-        <source>+ %n later transaction(s)</source>
+        <source>+ %Ln later transaction(s)</source>
         <translation>
-            <numerusform>+ 另有%n笔后续交易</numerusform>
+            <numerusform>+ 另有%Ln笔后续交易</numerusform>
         </translation>
     </message>
 </context>
@@ -1058,7 +1062,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>All {currency} accounts</source>
-        <translation type="unfinished"></translation>
+        <translation>所有 {currency} 账户</translation>
     </message>
     <message>
         <source>All accounts</source>
@@ -1304,8 +1308,40 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>无法读取此 PDF——请尝试使用银行导出的 CSV 或 OFX 文件。</translation>
     </message>
     <message>
-        <source>Table {n} ({rows} rows)</source>
-        <translation>表格{n}（{rows}行）</translation>
+        <source>Table {n} (1 row)</source>
+        <translation>表格{n}（1行）</translation>
+    </message>
+    <message numerus="yes">
+        <source>Table {n} (%Ln rows)</source>
+        <translation>
+            <numerusform>表格{n}（%Ln行）</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>{new} · {dup} · {err}</source>
+        <translation>{new} · {dup} · {err}</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln new</source>
+        <translation>
+            <numerusform>新增%Ln</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln duplicate</source>
+        <translation>
+            <numerusform>重复%Ln</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 error</source>
+        <translation>错误1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln errors</source>
+        <translation>
+            <numerusform>错误%Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>No dates found in this column.</source>
@@ -1334,10 +1370,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     <message>
         <source>None of the rows could be imported. Each row below says what went wrong with it.</source>
         <translation>所有行都无法导入。下方每一行都说明了出错的原因。</translation>
-    </message>
-    <message>
-        <source>{new} new · {dup} duplicate · {err} error</source>
-        <translation>新增{new} · 重复{dup} · 错误{err}</translation>
     </message>
     <message>
         <source>Duplicate</source>
@@ -1523,9 +1555,9 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>保险库已锁定</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s)</source>
+        <source>%Ln transaction(s)</source>
         <translation>
-            <numerusform>%n笔交易</numerusform>
+            <numerusform>%Ln笔交易</numerusform>
         </translation>
     </message>
     <message>
@@ -1745,15 +1777,15 @@ Restore anyway, and delete the older safety copy?</source>
         <translation>对账单已删除</translation>
     </message>
     <message numerus="yes">
-        <source>%n statements deleted</source>
+        <source>%Ln statements deleted</source>
         <translation>
-            <numerusform>已删除%n份对账单</numerusform>
+            <numerusform>已删除%Ln份对账单</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Statement account changed — %n transfer(s) unlinked: both sides are now in one account</source>
+        <source>Statement account changed — %Ln transfer(s) unlinked: both sides are now in one account</source>
         <translation>
-            <numerusform>对账单所属账户已更改——已取消%n笔转账的关联：转账双方现在位于同一账户中</numerusform>
+            <numerusform>对账单所属账户已更改——已取消%Ln笔转账的关联：转账双方现在位于同一账户中</numerusform>
         </translation>
     </message>
     <message>
@@ -2021,6 +2053,10 @@ A private, offline personal-finance vault.</source>
     <message>
         <source>{n} accounts</source>
         <translation>{n}个账户</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>、</translation>
     </message>
     <message>
         <source>Year to date ({start} – {end})</source>
@@ -2494,11 +2530,11 @@ After this, your master password is the only thing that can open your vault. If 
     </message>
     <message>
         <source>an account&apos;s currency cannot change once it holds transactions or statements</source>
-        <translation type="unfinished"></translation>
+        <translation>账户中有交易或对账单后，便无法更改其货币</translation>
     </message>
     <message>
         <source>unsupported currency</source>
-        <translation type="unfinished"></translation>
+        <translation>不支持该货币</translation>
     </message>
     <message>
         <source>this account still has transactions — move or remove them first</source>
@@ -2563,6 +2599,10 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>a category must have a parent Type</source>
         <translation>类别必须有上级类型</translation>
+    </message>
+    <message>
+        <source>that category no longer exists</source>
+        <translation>该类别已不存在</translation>
     </message>
     <message>
         <source>a category cannot be moved under itself or one of its sub-categories</source>
@@ -2682,11 +2722,15 @@ After this, your master password is the only thing that can open your vault. If 
     </message>
     <message>
         <source>choose accounts that share one currency</source>
-        <translation type="unfinished"></translation>
+        <translation>请选择使用同一货币的账户</translation>
     </message>
     <message>
         <source>a statement cannot move to an account in another currency</source>
-        <translation type="unfinished"></translation>
+        <translation>对账单不能移到使用其他货币的账户</translation>
+    </message>
+    <message>
+        <source>that account already has a statement for this period — delete or move it first</source>
+        <translation>该账户已有此期间的对账单——请先将其删除或移走</translation>
     </message>
     <message>
         <source>One repeated character is easy to guess, however long.</source>
@@ -2699,6 +2743,14 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
         <translation>短密码很快就能被猜到。几个互不相关的词比一个又短又复杂的密码更安全，也更好记。</translation>
+    </message>
+    <message>
+        <source>a transaction can belong to at most one confirmed transfer</source>
+        <translation>一笔交易最多只能属于一笔已确认的转账</translation>
+    </message>
+    <message>
+        <source>this transfer pair has already been decided</source>
+        <translation>这笔转账已处理过</translation>
     </message>
 </context>
 <context>
@@ -2763,9 +2815,9 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>请先创建类别，再添加规则。</translation>
     </message>
     <message numerus="yes">
-        <source>Re-filed %n transaction(s).</source>
+        <source>Re-filed %Ln transaction(s).</source>
         <translation>
-            <numerusform>已重新归类%n笔交易。</numerusform>
+            <numerusform>已重新归类%Ln笔交易。</numerusform>
         </translation>
     </message>
 </context>
@@ -3037,15 +3089,15 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>该账户已有此期间的对账单。请先将其删除或移走。</translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement? %n of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
+        <source>Delete this statement? %Ln of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
         <translation>
-            <numerusform>要删除此对账单吗？其中%n笔交易将被永久删除——其余交易与另一份时间重叠的对账单共用，将会保留。此操作无法撤销。</numerusform>
+            <numerusform>要删除此对账单吗？其中%Ln笔交易将被永久删除——其余交易与另一份时间重叠的对账单共用，将会保留。此操作无法撤销。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement and its %n transaction(s)? This cannot be undone.</source>
+        <source>Delete this statement and its %Ln transaction(s)? This cannot be undone.</source>
         <translation>
-            <numerusform>要删除此对账单及其%n笔交易吗？此操作无法撤销。</numerusform>
+            <numerusform>要删除此对账单及其%Ln笔交易吗？此操作无法撤销。</numerusform>
         </translation>
     </message>
     <message>
@@ -3053,15 +3105,15 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>要删除{k}份对账单吗？它们没有关联任何交易。</translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements? %n of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
+        <source>Delete {k} statements? %Ln of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
         <translation>
-            <numerusform>要删除{k}份对账单吗？其中%n笔交易将被永久删除——其余交易与一份将保留的对账单共用，会随之保留。此操作无法撤销。</numerusform>
+            <numerusform>要删除{k}份对账单吗？其中%Ln笔交易将被永久删除——其余交易与一份将保留的对账单共用，会随之保留。此操作无法撤销。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements and every one of their %n transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
+        <source>Delete {k} statements and every one of their %Ln transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
         <translation>
-            <numerusform>要删除{k}份对账单及其全部%n笔交易吗？这些交易均未与保留的对账单共用，因此将全部被永久删除。此操作无法撤销。</numerusform>
+            <numerusform>要删除{k}份对账单及其全部%Ln笔交易吗？这些交易均未与保留的对账单共用，因此将全部被永久删除。此操作无法撤销。</numerusform>
         </translation>
     </message>
     <message>
@@ -3199,9 +3251,9 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{source} → {target}</translation>
     </message>
     <message numerus="yes">
-        <source>Confirmed %n transfer(s).</source>
+        <source>Confirmed %Ln transfer(s).</source>
         <translation>
-            <numerusform>已确认%n笔转账。</numerusform>
+            <numerusform>已确认%Ln笔转账。</numerusform>
         </translation>
     </message>
     <message>
@@ -3209,9 +3261,9 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{confirmed}{skipped}</translation>
     </message>
     <message numerus="yes">
-        <source>%n suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
+        <source>%Ln suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
         <translation>
-            <numerusform>已跳过%n条建议——它们与您刚确认的转账共用同一笔交易。</numerusform>
+            <numerusform>已跳过%Ln条建议——它们与您刚确认的转账共用同一笔交易。</numerusform>
         </translation>
     </message>
     <message>
@@ -3219,9 +3271,9 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>已拒绝。</translation>
     </message>
     <message numerus="yes">
-        <source>Rejected %n transfer(s).</source>
+        <source>Rejected %Ln transfer(s).</source>
         <translation>
-            <numerusform>已拒绝%n笔转账。</numerusform>
+            <numerusform>已拒绝%Ln笔转账。</numerusform>
         </translation>
     </message>
     <message>
@@ -3360,7 +3412,7 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <name>UnlockThrottle</name>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
-        <translation type="unfinished"></translation>
+        <translation>错误次数过多。请在{seconds}秒后重试。</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>

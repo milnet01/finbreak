@@ -346,7 +346,7 @@ class ForecastWidget(QWidget):
         if src.since_txn_count > 0:
             # Correctly pluralised; omitted entirely when the count is 0 (D10).
             clause = self._then(
-                clause, self.tr("+ %n later transaction(s)", "", src.since_txn_count)
+                clause, self.tr("+ %Ln later transaction(s)", "", src.since_txn_count)
             )
         return clause
 

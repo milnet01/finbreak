@@ -25,7 +25,7 @@ from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QObject, Qt, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, Slot
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtGui import Qt as QtGuiNamespace
 from PySide6.QtWidgets import (
@@ -47,6 +47,7 @@ from finbreak.services.batch_import import (
     BatchFile,
     BatchImportService,
 )
+from finbreak.ui._amount import format_count
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui._widgets import account_label
 from finbreak.ui.account_create import CreateAccountDialog, store_created_account
@@ -107,18 +108,13 @@ def _reason(record: batch.BatchFile) -> str:
     return "" if record.reason is None else user_text(record.reason)
 
 
-def _digits(value: int) -> str:
-    # QLocale, not str(): the locale's own digits (design.md i18n, FIBR-0407).
-    return QLocale().toString(value)
-
-
 def self_index_label(name: str, index: int, total: int) -> str:
     # Module level, so QCoreApplication.translate with an explicit context rather
     # than self.tr. One message rather than an f-string, so "of" is translatable
     # at all and the parts can be reordered (coding.md § 5.2).
     return QCoreApplication.translate(
         "BatchImport", "{name} [{index} of {total}]"
-    ).format(name=name, index=_digits(index + 1), total=_digits(total))
+    ).format(name=name, index=format_count(index + 1), total=format_count(total))
 
 
 class BatchReviewWidget(QWidget):
@@ -298,7 +294,7 @@ class BatchReviewWidget(QWidget):
 
     @staticmethod
     def _number(value: int) -> str:
-        return _digits(value) if value else ""
+        return format_count(value) if value else ""
 
     def _account_name(self, record: BatchFile) -> str:
         # The literal must sit INSIDE tr(): `lupdate` scans source text, so a
@@ -318,10 +314,9 @@ class BatchReviewWidget(QWidget):
         row read *"nothing new in this file"* beside a cell reading 4 — one row
         contradicting itself (FIBR-0254).
 
-        The two counts are separate strings rather than Qt's ``%n`` plural: no
-        translation is loaded yet (FIBR-0017 is unshipped), and an untranslated
-        ``%n`` string renders its source text verbatim, so the user would read
-        *"1 row(s)"*. A translator still gets both forms.
+        One row has its own string because English loads no catalog, so a lone
+        ``%Ln`` string would read *"1 rows"*. The other is a plural, for the
+        languages with more than two forms.
 
         The outcome arrives as a ``{outcome}`` placeholder rather than something
         this clause is appended to, so each form is one whole message a translator
@@ -333,9 +328,9 @@ class BatchReviewWidget(QWidget):
             return line
         if record.error_count == 1:
             return self.tr("{outcome}, 1 row couldn't be read").format(outcome=line)
-        return self.tr("{outcome}, {n} rows couldn't be read").format(
-            outcome=line, n=_digits(record.error_count)
-        )
+        return self.tr(
+            "{outcome}, %Ln rows couldn't be read", "", record.error_count
+        ).format(outcome=line)
 
     def report_line(self, record: BatchFile) -> str:
         """What each outcome tells the user (§ 4.8).
@@ -362,8 +357,8 @@ class BatchReviewWidget(QWidget):
                 line = self.tr("{new} added, {dup} duplicates")
             return self._with_unreadable_rows(
                 line.format(
-                    new=_digits(record.result.inserted_count),
-                    dup=_digits(record.result.duplicate_count),
+                    new=format_count(record.result.inserted_count),
+                    dup=format_count(record.result.duplicate_count),
                 ),
                 record,
             )

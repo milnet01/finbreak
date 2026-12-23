@@ -53,6 +53,12 @@ signaling per
 
 ### Fixed
 
+- **Counts, chart dates and lists follow your language** (FIBR-0489, FIBR-0507)
+  Counts use your language's digits and word forms. The 12-month chart shows
+  month names you can read instead of a cut-off "2025-…". Accounts and
+  categories sort alphabetically, accents included. Messages that were still in
+  English are translated in all five languages.
+
 - **Small fixes to repeating payments and categories** (FIBR-0503)
   A repeating payment is found even if its stored dates mix two formats, and a
   category whose parent is missing no longer stops you choosing the others.

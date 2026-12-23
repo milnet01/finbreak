@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">मुद्रा</translation>
+        <translation>मुद्रा</translation>
     </message>
     <message>
         <source>Account name</source>
@@ -135,7 +135,7 @@
     </message>
     <message>
         <source>The currency cannot change once the account holds transactions or statements.</source>
-        <translation type="unfinished"></translation>
+        <translation>खाते में लेन-देन या स्टेटमेंट होने के बाद मुद्रा नहीं बदली जा सकती।</translation>
     </message>
     <message>
         <source>Forget the saved statement password for “{name}”?</source>
@@ -165,9 +165,12 @@
         <source>⚠ off by {money}</source>
         <translation>⚠ {money} का अंतर</translation>
     </message>
-    <message>
-        <source>⚠ {n} periods don&apos;t reconcile</source>
-        <translation>⚠ {n} अवधियाँ मेल नहीं खातीं</translation>
+    <message numerus="yes">
+        <source>⚠ %Ln periods don&apos;t reconcile</source>
+        <translation>
+            <numerusform>⚠ %Ln अवधि मेल नहीं खाती</numerusform>
+            <numerusform>⚠ %Ln अवधियाँ मेल नहीं खातीं</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -347,10 +350,10 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>बैकअप पढ़ा जा सकता है — स्कीमा v{version}।</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s).</source>
+        <source>%Ln transaction(s).</source>
         <translation>
-            <numerusform>%n लेन-देन।</numerusform>
-            <numerusform>%n लेन-देन।</numerusform>
+            <numerusform>%Ln लेन-देन।</numerusform>
+            <numerusform>%Ln लेन-देन।</numerusform>
         </translation>
     </message>
     <message>
@@ -447,9 +450,12 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <source>{outcome}, 1 row couldn&apos;t be read</source>
         <translation>{outcome}, 1 पंक्ति पढ़ी नहीं जा सकी</translation>
     </message>
-    <message>
-        <source>{outcome}, {n} rows couldn&apos;t be read</source>
-        <translation>{outcome}, {n} पंक्तियाँ पढ़ी नहीं जा सकीं</translation>
+    <message numerus="yes">
+        <source>{outcome}, %Ln rows couldn&apos;t be read</source>
+        <translation>
+            <numerusform>{outcome}, %Ln पंक्ति पढ़ी नहीं जा सकी</numerusform>
+            <numerusform>{outcome}, %Ln पंक्तियाँ पढ़ी नहीं जा सकीं</numerusform>
+        </translation>
     </message>
     <message>
         <source>{new} added, {dup} duplicates — its closing balance differs from the one recorded for this period, which was kept</source>
@@ -531,17 +537,17 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>{transactions} {rules}</translation>
     </message>
     <message numerus="yes">
-        <source>Deleting this category will make %n transaction(s) automatic again.</source>
+        <source>Deleting this category will make %Ln transaction(s) automatic again.</source>
         <translation>
-            <numerusform>इस श्रेणी को हटाने से %n लेन-देन की श्रेणी फिर से अपने आप तय होगी।</numerusform>
-            <numerusform>इस श्रेणी को हटाने से %n लेन-देन की श्रेणी फिर से अपने आप तय होगी।</numerusform>
+            <numerusform>इस श्रेणी को हटाने से %Ln लेन-देन की श्रेणी फिर से अपने आप तय होगी।</numerusform>
+            <numerusform>इस श्रेणी को हटाने से %Ln लेन-देन की श्रेणी फिर से अपने आप तय होगी।</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>It will also remove %n rule(s) that file into it. Continue?</source>
+        <source>It will also remove %Ln rule(s) that file into it. Continue?</source>
         <translation>
-            <numerusform>इससे वह %n नियम भी हट जाएगा जो लेन-देन को इस श्रेणी में डालता है। जारी रखें?</numerusform>
-            <numerusform>इससे वे %n नियम भी हट जाएँगे जो लेन-देन को इस श्रेणी में डालते हैं। जारी रखें?</numerusform>
+            <numerusform>इससे वह %Ln नियम भी हट जाएगा जो लेन-देन को इस श्रेणी में डालता है। जारी रखें?</numerusform>
+            <numerusform>इससे वे %Ln नियम भी हट जाएँगे जो लेन-देन को इस श्रेणी में डालते हैं। जारी रखें?</numerusform>
         </translation>
     </message>
     <message>
@@ -607,7 +613,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">मुद्रा</translation>
+        <translation>मुद्रा</translation>
     </message>
     <message>
         <source>Account type</source>
@@ -762,7 +768,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Choose accounts that share one currency.</source>
-        <translation type="unfinished"></translation>
+        <translation>एक ही मुद्रा वाले खाते चुनें।</translation>
     </message>
     <message>
         <source>Password must be at least {n} characters.</source>
@@ -884,11 +890,11 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>Currency:</source>
-        <translation type="unfinished"></translation>
+        <translation>मुद्रा:</translation>
     </message>
     <message>
         <source>Forecast currency</source>
-        <translation type="unfinished"></translation>
+        <translation>पूर्वानुमान की मुद्रा</translation>
     </message>
     <message>
         <source>Project to:</source>
@@ -967,10 +973,10 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>{name} का {as_of} वाला स्टेटमेंट</translation>
     </message>
     <message numerus="yes">
-        <source>+ %n later transaction(s)</source>
+        <source>+ %Ln later transaction(s)</source>
         <translation>
-            <numerusform>+ %n बाद का लेन-देन</numerusform>
-            <numerusform>+ %n बाद के लेन-देन</numerusform>
+            <numerusform>+ %Ln बाद का लेन-देन</numerusform>
+            <numerusform>+ %Ln बाद के लेन-देन</numerusform>
         </translation>
     </message>
 </context>
@@ -1062,7 +1068,7 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     </message>
     <message>
         <source>All {currency} accounts</source>
-        <translation type="unfinished"></translation>
+        <translation>सभी {currency} खाते</translation>
     </message>
     <message>
         <source>All accounts</source>
@@ -1308,8 +1314,44 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>यह PDF पढ़ी नहीं जा सकी — अपने बैंक का CSV या OFX एक्सपोर्ट आज़माएँ।</translation>
     </message>
     <message>
-        <source>Table {n} ({rows} rows)</source>
-        <translation>तालिका {n} ({rows} पंक्तियाँ)</translation>
+        <source>Table {n} (1 row)</source>
+        <translation>तालिका {n} (1 पंक्ति)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Table {n} (%Ln rows)</source>
+        <translation>
+            <numerusform>तालिका {n} (%Ln पंक्ति)</numerusform>
+            <numerusform>तालिका {n} (%Ln पंक्तियाँ)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>{new} · {dup} · {err}</source>
+        <translation>{new} · {dup} · {err}</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln new</source>
+        <translation>
+            <numerusform>%Ln नया</numerusform>
+            <numerusform>%Ln नए</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln duplicate</source>
+        <translation>
+            <numerusform>%Ln डुप्लिकेट</numerusform>
+            <numerusform>%Ln डुप्लिकेट</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 error</source>
+        <translation>1 त्रुटि</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln errors</source>
+        <translation>
+            <numerusform>%Ln त्रुटि</numerusform>
+            <numerusform>%Ln त्रुटियाँ</numerusform>
+        </translation>
     </message>
     <message>
         <source>No dates found in this column.</source>
@@ -1338,10 +1380,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     <message>
         <source>None of the rows could be imported. Each row below says what went wrong with it.</source>
         <translation>कोई भी पंक्ति इम्पोर्ट नहीं हो सकी। नीचे हर पंक्ति बताती है कि उसमें क्या गड़बड़ी हुई।</translation>
-    </message>
-    <message>
-        <source>{new} new · {dup} duplicate · {err} error</source>
-        <translation>{new} नए · {dup} डुप्लिकेट · {err} त्रुटि</translation>
     </message>
     <message>
         <source>Duplicate</source>
@@ -1527,10 +1565,10 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>वॉल्ट लॉक हो गया</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s)</source>
+        <source>%Ln transaction(s)</source>
         <translation>
-            <numerusform>%n लेन-देन</numerusform>
-            <numerusform>%n लेन-देन</numerusform>
+            <numerusform>%Ln लेन-देन</numerusform>
+            <numerusform>%Ln लेन-देन</numerusform>
         </translation>
     </message>
     <message>
@@ -1750,17 +1788,17 @@ Restore anyway, and delete the older safety copy?</source>
         <translation>स्टेटमेंट हटाया गया</translation>
     </message>
     <message numerus="yes">
-        <source>%n statements deleted</source>
+        <source>%Ln statements deleted</source>
         <translation>
-            <numerusform>%n स्टेटमेंट हटाया गया</numerusform>
-            <numerusform>%n स्टेटमेंट हटाए गए</numerusform>
+            <numerusform>%Ln स्टेटमेंट हटाया गया</numerusform>
+            <numerusform>%Ln स्टेटमेंट हटाए गए</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Statement account changed — %n transfer(s) unlinked: both sides are now in one account</source>
+        <source>Statement account changed — %Ln transfer(s) unlinked: both sides are now in one account</source>
         <translation>
-            <numerusform>स्टेटमेंट का खाता बदला गया — %n ट्रांसफ़र अनलिंक हुआ: दोनों पक्ष अब एक ही खाते में हैं</numerusform>
-            <numerusform>स्टेटमेंट का खाता बदला गया — %n ट्रांसफ़र अनलिंक हुए: दोनों पक्ष अब एक ही खाते में हैं</numerusform>
+            <numerusform>स्टेटमेंट का खाता बदला गया — %Ln ट्रांसफ़र अनलिंक हुआ: दोनों पक्ष अब एक ही खाते में हैं</numerusform>
+            <numerusform>स्टेटमेंट का खाता बदला गया — %Ln ट्रांसफ़र अनलिंक हुए: दोनों पक्ष अब एक ही खाते में हैं</numerusform>
         </translation>
     </message>
     <message>
@@ -2028,6 +2066,10 @@ A private, offline personal-finance vault.</source>
     <message>
         <source>{n} accounts</source>
         <translation>{n} खाते</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>, </translation>
     </message>
     <message>
         <source>Year to date ({start} – {end})</source>
@@ -2501,11 +2543,11 @@ After this, your master password is the only thing that can open your vault. If 
     </message>
     <message>
         <source>an account&apos;s currency cannot change once it holds transactions or statements</source>
-        <translation type="unfinished"></translation>
+        <translation>खाते में लेन-देन या स्टेटमेंट होने के बाद उसकी मुद्रा नहीं बदली जा सकती</translation>
     </message>
     <message>
         <source>unsupported currency</source>
-        <translation type="unfinished"></translation>
+        <translation>यह मुद्रा समर्थित नहीं है</translation>
     </message>
     <message>
         <source>this account still has transactions — move or remove them first</source>
@@ -2570,6 +2612,10 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>a category must have a parent Type</source>
         <translation>हर श्रेणी का एक मूल प्रकार होना चाहिए</translation>
+    </message>
+    <message>
+        <source>that category no longer exists</source>
+        <translation>वह श्रेणी अब मौजूद नहीं है</translation>
     </message>
     <message>
         <source>a category cannot be moved under itself or one of its sub-categories</source>
@@ -2689,11 +2735,15 @@ After this, your master password is the only thing that can open your vault. If 
     </message>
     <message>
         <source>choose accounts that share one currency</source>
-        <translation type="unfinished"></translation>
+        <translation>एक ही मुद्रा वाले खाते चुनें</translation>
     </message>
     <message>
         <source>a statement cannot move to an account in another currency</source>
-        <translation type="unfinished"></translation>
+        <translation>स्टेटमेंट को किसी दूसरी मुद्रा वाले खाते में नहीं ले जाया जा सकता</translation>
+    </message>
+    <message>
+        <source>that account already has a statement for this period — delete or move it first</source>
+        <translation>उस खाते में इस अवधि का स्टेटमेंट पहले से है — पहले उसे हटाएँ या दूसरी जगह ले जाएँ</translation>
     </message>
     <message>
         <source>One repeated character is easy to guess, however long.</source>
@@ -2706,6 +2756,14 @@ After this, your master password is the only thing that can open your vault. If 
     <message>
         <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
         <translation>छोटे पासवर्ड का अनुमान जल्दी लगाया जा सकता है। कुछ असंबंधित शब्द एक छोटे जटिल पासवर्ड से अधिक मज़बूत होते हैं और याद रखने में आसान भी।</translation>
+    </message>
+    <message>
+        <source>a transaction can belong to at most one confirmed transfer</source>
+        <translation>एक लेन-देन केवल एक पुष्टि किए गए ट्रांसफ़र का हिस्सा हो सकता है</translation>
+    </message>
+    <message>
+        <source>this transfer pair has already been decided</source>
+        <translation>इस ट्रांसफ़र पर पहले ही फ़ैसला हो चुका है</translation>
     </message>
 </context>
 <context>
@@ -2770,10 +2828,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>पहले एक श्रेणी बनाएँ, फिर नियम जोड़ें।</translation>
     </message>
     <message numerus="yes">
-        <source>Re-filed %n transaction(s).</source>
+        <source>Re-filed %Ln transaction(s).</source>
         <translation>
-            <numerusform>%n लेन-देन की श्रेणी फिर से तय की गई।</numerusform>
-            <numerusform>%n लेन-देन की श्रेणी फिर से तय की गई।</numerusform>
+            <numerusform>%Ln लेन-देन की श्रेणी फिर से तय की गई।</numerusform>
+            <numerusform>%Ln लेन-देन की श्रेणी फिर से तय की गई।</numerusform>
         </translation>
     </message>
 </context>
@@ -3045,17 +3103,17 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>उस खाते में इस अवधि का स्टेटमेंट पहले से है। पहले उसे हटाएँ या दूसरी जगह ले जाएँ।</translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement? %n of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
+        <source>Delete this statement? %Ln of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
         <translation>
-            <numerusform>यह स्टेटमेंट हटाएँ? इसका %n लेन-देन हमेशा के लिए हटा दिया जाएगा — बाकी लेन-देन एक ओवरलैप करने वाले स्टेटमेंट के साथ साझा हैं और बने रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
-            <numerusform>यह स्टेटमेंट हटाएँ? इसके %n लेन-देन हमेशा के लिए हटा दिए जाएँगे — बाकी लेन-देन एक ओवरलैप करने वाले स्टेटमेंट के साथ साझा हैं और बने रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>यह स्टेटमेंट हटाएँ? इसका %Ln लेन-देन हमेशा के लिए हटा दिया जाएगा — बाकी लेन-देन एक ओवरलैप करने वाले स्टेटमेंट के साथ साझा हैं और बने रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>यह स्टेटमेंट हटाएँ? इसके %Ln लेन-देन हमेशा के लिए हटा दिए जाएँगे — बाकी लेन-देन एक ओवरलैप करने वाले स्टेटमेंट के साथ साझा हैं और बने रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement and its %n transaction(s)? This cannot be undone.</source>
+        <source>Delete this statement and its %Ln transaction(s)? This cannot be undone.</source>
         <translation>
-            <numerusform>यह स्टेटमेंट और इसका %n लेन-देन हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</numerusform>
-            <numerusform>यह स्टेटमेंट और इसके %n लेन-देन हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>यह स्टेटमेंट और इसका %Ln लेन-देन हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>यह स्टेटमेंट और इसके %Ln लेन-देन हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</numerusform>
         </translation>
     </message>
     <message>
@@ -3063,17 +3121,17 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{k} स्टेटमेंट हटाएँ? इनसे कोई लेन-देन जुड़ा नहीं है।</translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements? %n of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
+        <source>Delete {k} statements? %Ln of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
         <translation>
-            <numerusform>{k} स्टेटमेंट हटाएँ? इनका %n लेन-देन हमेशा के लिए हटा दिया जाएगा — बाकी लेन-देन उस स्टेटमेंट के साथ साझा हैं जो बना रहेगा, और उसके साथ बचे रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
-            <numerusform>{k} स्टेटमेंट हटाएँ? इनके %n लेन-देन हमेशा के लिए हटा दिए जाएँगे — बाकी लेन-देन उस स्टेटमेंट के साथ साझा हैं जो बना रहेगा, और उसके साथ बचे रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>{k} स्टेटमेंट हटाएँ? इनका %Ln लेन-देन हमेशा के लिए हटा दिया जाएगा — बाकी लेन-देन उस स्टेटमेंट के साथ साझा हैं जो बना रहेगा, और उसके साथ बचे रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>{k} स्टेटमेंट हटाएँ? इनके %Ln लेन-देन हमेशा के लिए हटा दिए जाएँगे — बाकी लेन-देन उस स्टेटमेंट के साथ साझा हैं जो बना रहेगा, और उसके साथ बचे रहेंगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements and every one of their %n transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
+        <source>Delete {k} statements and every one of their %Ln transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
         <translation>
-            <numerusform>{k} स्टेटमेंट और उनका %n लेन-देन हटाएँ? बने रहने वाले किसी भी स्टेटमेंट के साथ कुछ भी साझा नहीं है, इसलिए यह हमेशा के लिए हटा दिया जाएगा। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
-            <numerusform>{k} स्टेटमेंट और उनके सभी %n लेन-देन हटाएँ? बने रहने वाले किसी भी स्टेटमेंट के साथ कुछ भी साझा नहीं है, इसलिए ये सभी हमेशा के लिए हटा दिए जाएँगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>{k} स्टेटमेंट और उनका %Ln लेन-देन हटाएँ? बने रहने वाले किसी भी स्टेटमेंट के साथ कुछ भी साझा नहीं है, इसलिए यह हमेशा के लिए हटा दिया जाएगा। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
+            <numerusform>{k} स्टेटमेंट और उनके सभी %Ln लेन-देन हटाएँ? बने रहने वाले किसी भी स्टेटमेंट के साथ कुछ भी साझा नहीं है, इसलिए ये सभी हमेशा के लिए हटा दिए जाएँगे। इसे पूर्ववत नहीं किया जा सकता।</numerusform>
         </translation>
     </message>
     <message>
@@ -3211,10 +3269,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{source} → {target}</translation>
     </message>
     <message numerus="yes">
-        <source>Confirmed %n transfer(s).</source>
+        <source>Confirmed %Ln transfer(s).</source>
         <translation>
-            <numerusform>%n ट्रांसफ़र की पुष्टि की गई।</numerusform>
-            <numerusform>%n ट्रांसफ़र की पुष्टि की गई।</numerusform>
+            <numerusform>%Ln ट्रांसफ़र की पुष्टि की गई।</numerusform>
+            <numerusform>%Ln ट्रांसफ़र की पुष्टि की गई।</numerusform>
         </translation>
     </message>
     <message>
@@ -3222,10 +3280,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>{confirmed} {skipped}</translation>
     </message>
     <message numerus="yes">
-        <source>%n suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
+        <source>%Ln suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
         <translation>
-            <numerusform>%n सुझाव छोड़ दिया गया — इसमें एक ऐसा लेन-देन है जो आपके अभी पुष्ट किए गए ट्रांसफ़र में भी है।</numerusform>
-            <numerusform>%n सुझाव छोड़ दिए गए — इनमें एक ऐसा लेन-देन है जो आपके अभी पुष्ट किए गए ट्रांसफ़र में भी है।</numerusform>
+            <numerusform>%Ln सुझाव छोड़ दिया गया — इसमें एक ऐसा लेन-देन है जो आपके अभी पुष्ट किए गए ट्रांसफ़र में भी है।</numerusform>
+            <numerusform>%Ln सुझाव छोड़ दिए गए — इनमें एक ऐसा लेन-देन है जो आपके अभी पुष्ट किए गए ट्रांसफ़र में भी है।</numerusform>
         </translation>
     </message>
     <message>
@@ -3233,10 +3291,10 @@ After this, your master password is the only thing that can open your vault. If 
         <translation>अस्वीकार किया गया।</translation>
     </message>
     <message numerus="yes">
-        <source>Rejected %n transfer(s).</source>
+        <source>Rejected %Ln transfer(s).</source>
         <translation>
-            <numerusform>%n ट्रांसफ़र अस्वीकार किया गया।</numerusform>
-            <numerusform>%n ट्रांसफ़र अस्वीकार किए गए।</numerusform>
+            <numerusform>%Ln ट्रांसफ़र अस्वीकार किया गया।</numerusform>
+            <numerusform>%Ln ट्रांसफ़र अस्वीकार किए गए।</numerusform>
         </translation>
     </message>
     <message>
@@ -3375,7 +3433,7 @@ Nothing is deleted if you say No — you can do this next time instead.</source>
     <name>UnlockThrottle</name>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
-        <translation type="unfinished"></translation>
+        <translation>बहुत बार ग़लत कोशिश हुई। {seconds} सेकंड बाद दोबारा कोशिश करें।</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>

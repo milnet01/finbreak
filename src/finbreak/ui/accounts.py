@@ -734,7 +734,5 @@ class AccountsWidget(QWidget):
                     to_display_decimal(abs(recon.discrepancy_minor), exponent), symbol
                 )
                 return self.tr("⚠ off by {money}").format(money=money)
-            return self.tr("⚠ {n} periods don't reconcile").format(
-                n=recon.off_pair_count
-            )
+            return self.tr("⚠ %Ln periods don't reconcile", "", recon.off_pair_count)
         return ""

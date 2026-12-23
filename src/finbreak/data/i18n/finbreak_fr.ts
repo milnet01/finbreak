@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">Devise</translation>
+        <translation>Devise</translation>
     </message>
     <message>
         <source>Account name</source>
@@ -135,7 +135,7 @@
     </message>
     <message>
         <source>The currency cannot change once the account holds transactions or statements.</source>
-        <translation type="unfinished"></translation>
+        <translation>La devise ne peut plus changer dès que le compte contient des opérations ou des relevés.</translation>
     </message>
     <message>
         <source>Forget the saved statement password for “{name}”?</source>
@@ -165,9 +165,12 @@
         <source>⚠ off by {money}</source>
         <translation>⚠ écart de {money}</translation>
     </message>
-    <message>
-        <source>⚠ {n} periods don&apos;t reconcile</source>
-        <translation>⚠ {n} périodes ne concordent pas</translation>
+    <message numerus="yes">
+        <source>⚠ %Ln periods don&apos;t reconcile</source>
+        <translation>
+            <numerusform>⚠ %Ln période ne concorde pas</numerusform>
+            <numerusform>⚠ %Ln périodes ne concordent pas</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -347,10 +350,10 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>La sauvegarde est lisible — schéma v{version}.</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s).</source>
+        <source>%Ln transaction(s).</source>
         <translation>
-            <numerusform>%n opération.</numerusform>
-            <numerusform>%n opérations.</numerusform>
+            <numerusform>%Ln opération.</numerusform>
+            <numerusform>%Ln opérations.</numerusform>
         </translation>
     </message>
     <message>
@@ -447,9 +450,12 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <source>{outcome}, 1 row couldn&apos;t be read</source>
         <translation>{outcome}, 1 ligne n&apos;a pas pu être lue</translation>
     </message>
-    <message>
-        <source>{outcome}, {n} rows couldn&apos;t be read</source>
-        <translation>{outcome}, {n} lignes n&apos;ont pas pu être lues</translation>
+    <message numerus="yes">
+        <source>{outcome}, %Ln rows couldn&apos;t be read</source>
+        <translation>
+            <numerusform>{outcome}, %Ln ligne n&apos;a pas pu être lue</numerusform>
+            <numerusform>{outcome}, %Ln lignes n&apos;ont pas pu être lues</numerusform>
+        </translation>
     </message>
     <message>
         <source>{new} added, {dup} duplicates — its closing balance differs from the one recorded for this period, which was kept</source>
@@ -531,17 +537,17 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>{transactions} {rules}</translation>
     </message>
     <message numerus="yes">
-        <source>Deleting this category will make %n transaction(s) automatic again.</source>
+        <source>Deleting this category will make %Ln transaction(s) automatic again.</source>
         <translation>
-            <numerusform>Supprimer cette catégorie remettra %n opération en classement automatique.</numerusform>
-            <numerusform>Supprimer cette catégorie remettra %n opérations en classement automatique.</numerusform>
+            <numerusform>Supprimer cette catégorie remettra %Ln opération en classement automatique.</numerusform>
+            <numerusform>Supprimer cette catégorie remettra %Ln opérations en classement automatique.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>It will also remove %n rule(s) that file into it. Continue?</source>
+        <source>It will also remove %Ln rule(s) that file into it. Continue?</source>
         <translation>
-            <numerusform>Cela supprimera aussi %n règle qui classe des opérations dans cette catégorie. Continuer&#xa0;?</numerusform>
-            <numerusform>Cela supprimera aussi %n règles qui classent des opérations dans cette catégorie. Continuer&#xa0;?</numerusform>
+            <numerusform>Cela supprimera aussi %Ln règle qui classe des opérations dans cette catégorie. Continuer&#xa0;?</numerusform>
+            <numerusform>Cela supprimera aussi %Ln règles qui classent des opérations dans cette catégorie. Continuer&#xa0;?</numerusform>
         </translation>
     </message>
     <message>
@@ -607,7 +613,7 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">Devise</translation>
+        <translation>Devise</translation>
     </message>
     <message>
         <source>Account type</source>
@@ -762,7 +768,7 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
     </message>
     <message>
         <source>Choose accounts that share one currency.</source>
-        <translation type="unfinished"></translation>
+        <translation>Choisissez des comptes qui partagent une même devise.</translation>
     </message>
     <message>
         <source>Password must be at least {n} characters.</source>
@@ -884,11 +890,11 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
     </message>
     <message>
         <source>Currency:</source>
-        <translation type="unfinished"></translation>
+        <translation>Devise&#xa0;:</translation>
     </message>
     <message>
         <source>Forecast currency</source>
-        <translation type="unfinished"></translation>
+        <translation>Devise de la prévision</translation>
     </message>
     <message>
         <source>Project to:</source>
@@ -967,10 +973,10 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>le relevé du compte {name} au {as_of}</translation>
     </message>
     <message numerus="yes">
-        <source>+ %n later transaction(s)</source>
+        <source>+ %Ln later transaction(s)</source>
         <translation>
-            <numerusform>+ %n opération ultérieure</numerusform>
-            <numerusform>+ %n opérations ultérieures</numerusform>
+            <numerusform>+ %Ln opération ultérieure</numerusform>
+            <numerusform>+ %Ln opérations ultérieures</numerusform>
         </translation>
     </message>
 </context>
@@ -1062,7 +1068,7 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
     </message>
     <message>
         <source>All {currency} accounts</source>
-        <translation type="unfinished"></translation>
+        <translation>Tous les comptes en {currency}</translation>
     </message>
     <message>
         <source>All accounts</source>
@@ -1308,8 +1314,44 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Impossible de lire ce PDF — essayez l&apos;export CSV ou OFX de votre banque.</translation>
     </message>
     <message>
-        <source>Table {n} ({rows} rows)</source>
-        <translation>Tableau {n} ({rows} lignes)</translation>
+        <source>Table {n} (1 row)</source>
+        <translation>Tableau {n} (1 ligne)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Table {n} (%Ln rows)</source>
+        <translation>
+            <numerusform>Tableau {n} (%Ln ligne)</numerusform>
+            <numerusform>Tableau {n} (%Ln lignes)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>{new} · {dup} · {err}</source>
+        <translation>{new} · {dup} · {err}</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln new</source>
+        <translation>
+            <numerusform>%Ln nouvelle</numerusform>
+            <numerusform>%Ln nouvelles</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln duplicate</source>
+        <translation>
+            <numerusform>%Ln doublon</numerusform>
+            <numerusform>%Ln doublons</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 error</source>
+        <translation>1 erreur</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln errors</source>
+        <translation>
+            <numerusform>%Ln erreur</numerusform>
+            <numerusform>%Ln erreurs</numerusform>
+        </translation>
     </message>
     <message>
         <source>No dates found in this column.</source>
@@ -1338,10 +1380,6 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
     <message>
         <source>None of the rows could be imported. Each row below says what went wrong with it.</source>
         <translation>Aucune ligne n&apos;a pu être importée. Chaque ligne ci-dessous indique ce qui n&apos;a pas fonctionné.</translation>
-    </message>
-    <message>
-        <source>{new} new · {dup} duplicate · {err} error</source>
-        <translation>Nouvelles&#xa0;: {new} · Doublons&#xa0;: {dup} · Erreurs&#xa0;: {err}</translation>
     </message>
     <message>
         <source>Duplicate</source>
@@ -1527,10 +1565,10 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Coffre-fort verrouillé</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s)</source>
+        <source>%Ln transaction(s)</source>
         <translation>
-            <numerusform>%n opération</numerusform>
-            <numerusform>%n opérations</numerusform>
+            <numerusform>%Ln opération</numerusform>
+            <numerusform>%Ln opérations</numerusform>
         </translation>
     </message>
     <message>
@@ -1750,17 +1788,17 @@ Restaurer quand même et supprimer l’ancienne copie de sécurité ?</translati
         <translation>Relevé supprimé</translation>
     </message>
     <message numerus="yes">
-        <source>%n statements deleted</source>
+        <source>%Ln statements deleted</source>
         <translation>
-            <numerusform>%n relevé supprimé</numerusform>
-            <numerusform>%n relevés supprimés</numerusform>
+            <numerusform>%Ln relevé supprimé</numerusform>
+            <numerusform>%Ln relevés supprimés</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Statement account changed — %n transfer(s) unlinked: both sides are now in one account</source>
+        <source>Statement account changed — %Ln transfer(s) unlinked: both sides are now in one account</source>
         <translation>
-            <numerusform>Compte du relevé modifié — %n virement dissocié&#xa0;: ses deux côtés sont désormais dans un seul compte</numerusform>
-            <numerusform>Compte du relevé modifié — %n virements dissociés&#xa0;: leurs deux côtés sont désormais dans un seul compte</numerusform>
+            <numerusform>Compte du relevé modifié — %Ln virement dissocié&#xa0;: ses deux côtés sont désormais dans un seul compte</numerusform>
+            <numerusform>Compte du relevé modifié — %Ln virements dissociés&#xa0;: leurs deux côtés sont désormais dans un seul compte</numerusform>
         </translation>
     </message>
     <message>
@@ -2028,6 +2066,10 @@ Un coffre-fort privé et hors ligne pour vos finances personnelles.</translation
     <message>
         <source>{n} accounts</source>
         <translation>{n} comptes</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>, </translation>
     </message>
     <message>
         <source>Year to date ({start} – {end})</source>
@@ -2501,11 +2543,11 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
     </message>
     <message>
         <source>an account&apos;s currency cannot change once it holds transactions or statements</source>
-        <translation type="unfinished"></translation>
+        <translation>la devise d&apos;un compte ne peut plus changer dès qu&apos;il contient des opérations ou des relevés</translation>
     </message>
     <message>
         <source>unsupported currency</source>
-        <translation type="unfinished"></translation>
+        <translation>devise non prise en charge</translation>
     </message>
     <message>
         <source>this account still has transactions — move or remove them first</source>
@@ -2570,6 +2612,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
     <message>
         <source>a category must have a parent Type</source>
         <translation>une catégorie doit avoir un Type parent</translation>
+    </message>
+    <message>
+        <source>that category no longer exists</source>
+        <translation>cette catégorie n&apos;existe plus</translation>
     </message>
     <message>
         <source>a category cannot be moved under itself or one of its sub-categories</source>
@@ -2689,11 +2735,15 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
     </message>
     <message>
         <source>choose accounts that share one currency</source>
-        <translation type="unfinished"></translation>
+        <translation>choisissez des comptes qui partagent une même devise</translation>
     </message>
     <message>
         <source>a statement cannot move to an account in another currency</source>
-        <translation type="unfinished"></translation>
+        <translation>un relevé ne peut pas être déplacé vers un compte dans une autre devise</translation>
+    </message>
+    <message>
+        <source>that account already has a statement for this period — delete or move it first</source>
+        <translation>ce compte a déjà un relevé pour cette période — supprimez-le ou déplacez-le d&apos;abord</translation>
     </message>
     <message>
         <source>One repeated character is easy to guess, however long.</source>
@@ -2706,6 +2756,14 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
     <message>
         <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
         <translation>Les mots de passe courts se devinent vite. Quelques mots sans rapport entre eux sont plus sûrs qu’un mot de passe court et compliqué, et plus faciles à retenir.</translation>
+    </message>
+    <message>
+        <source>a transaction can belong to at most one confirmed transfer</source>
+        <translation>une opération ne peut appartenir qu&apos;à un seul virement confirmé</translation>
+    </message>
+    <message>
+        <source>this transfer pair has already been decided</source>
+        <translation>ce virement a déjà été traité</translation>
     </message>
 </context>
 <context>
@@ -2770,10 +2828,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>Créez d&apos;abord une catégorie, puis ajoutez une règle.</translation>
     </message>
     <message numerus="yes">
-        <source>Re-filed %n transaction(s).</source>
+        <source>Re-filed %Ln transaction(s).</source>
         <translation>
-            <numerusform>%n opération reclassée.</numerusform>
-            <numerusform>%n opérations reclassées.</numerusform>
+            <numerusform>%Ln opération reclassée.</numerusform>
+            <numerusform>%Ln opérations reclassées.</numerusform>
         </translation>
     </message>
 </context>
@@ -3045,17 +3103,17 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>Ce compte a déjà un relevé pour cette période. Supprimez-le ou déplacez-le d&apos;abord.</translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement? %n of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
+        <source>Delete this statement? %Ln of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
         <translation>
-            <numerusform>Supprimer ce relevé&#xa0;? %n de ses opérations sera définitivement supprimée — les autres sont partagées avec un relevé qui le chevauche et seront conservées. Cette action est irréversible.</numerusform>
-            <numerusform>Supprimer ce relevé&#xa0;? %n de ses opérations seront définitivement supprimées — les autres sont partagées avec un relevé qui le chevauche et seront conservées. Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer ce relevé&#xa0;? %Ln de ses opérations sera définitivement supprimée — les autres sont partagées avec un relevé qui le chevauche et seront conservées. Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer ce relevé&#xa0;? %Ln de ses opérations seront définitivement supprimées — les autres sont partagées avec un relevé qui le chevauche et seront conservées. Cette action est irréversible.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement and its %n transaction(s)? This cannot be undone.</source>
+        <source>Delete this statement and its %Ln transaction(s)? This cannot be undone.</source>
         <translation>
-            <numerusform>Supprimer ce relevé et son opération (%n)&#xa0;? Cette action est irréversible.</numerusform>
-            <numerusform>Supprimer ce relevé et ses %n opérations&#xa0;? Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer ce relevé et son opération (%Ln)&#xa0;? Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer ce relevé et ses %Ln opérations&#xa0;? Cette action est irréversible.</numerusform>
         </translation>
     </message>
     <message>
@@ -3063,17 +3121,17 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>Supprimer {k} relevés&#xa0;? Aucune opération ne leur est liée.</translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements? %n of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
+        <source>Delete {k} statements? %Ln of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
         <translation>
-            <numerusform>Supprimer {k} relevés&#xa0;? %n de leurs opérations sera définitivement supprimée — les autres sont partagées avec un relevé conservé et resteront avec lui. Cette action est irréversible.</numerusform>
-            <numerusform>Supprimer {k} relevés&#xa0;? %n de leurs opérations seront définitivement supprimées — les autres sont partagées avec un relevé conservé et resteront avec lui. Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer {k} relevés&#xa0;? %Ln de leurs opérations sera définitivement supprimée — les autres sont partagées avec un relevé conservé et resteront avec lui. Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer {k} relevés&#xa0;? %Ln de leurs opérations seront définitivement supprimées — les autres sont partagées avec un relevé conservé et resteront avec lui. Cette action est irréversible.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements and every one of their %n transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
+        <source>Delete {k} statements and every one of their %Ln transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
         <translation>
-            <numerusform>Supprimer {k} relevés et leur opération (%n)&#xa0;? Elle n&apos;est partagée avec aucun relevé conservé&#xa0;: elle sera donc définitivement supprimée. Cette action est irréversible.</numerusform>
-            <numerusform>Supprimer {k} relevés et la totalité de leurs %n opérations&#xa0;? Aucune n&apos;est partagée avec un relevé conservé&#xa0;: elles seront donc toutes définitivement supprimées. Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer {k} relevés et leur opération (%Ln)&#xa0;? Elle n&apos;est partagée avec aucun relevé conservé&#xa0;: elle sera donc définitivement supprimée. Cette action est irréversible.</numerusform>
+            <numerusform>Supprimer {k} relevés et la totalité de leurs %Ln opérations&#xa0;? Aucune n&apos;est partagée avec un relevé conservé&#xa0;: elles seront donc toutes définitivement supprimées. Cette action est irréversible.</numerusform>
         </translation>
     </message>
     <message>
@@ -3211,10 +3269,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>{source} → {target}</translation>
     </message>
     <message numerus="yes">
-        <source>Confirmed %n transfer(s).</source>
+        <source>Confirmed %Ln transfer(s).</source>
         <translation>
-            <numerusform>%n virement confirmé.</numerusform>
-            <numerusform>%n virements confirmés.</numerusform>
+            <numerusform>%Ln virement confirmé.</numerusform>
+            <numerusform>%Ln virements confirmés.</numerusform>
         </translation>
     </message>
     <message>
@@ -3222,10 +3280,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>{confirmed} {skipped}</translation>
     </message>
     <message numerus="yes">
-        <source>%n suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
+        <source>%Ln suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
         <translation>
-            <numerusform>%n suggestion a été ignorée — elle partage une opération avec un virement que vous venez de confirmer.</numerusform>
-            <numerusform>%n suggestions ont été ignorées — elles partagent une opération avec un virement que vous venez de confirmer.</numerusform>
+            <numerusform>%Ln suggestion a été ignorée — elle partage une opération avec un virement que vous venez de confirmer.</numerusform>
+            <numerusform>%Ln suggestions ont été ignorées — elles partagent une opération avec un virement que vous venez de confirmer.</numerusform>
         </translation>
     </message>
     <message>
@@ -3233,10 +3291,10 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <translation>Rejeté.</translation>
     </message>
     <message numerus="yes">
-        <source>Rejected %n transfer(s).</source>
+        <source>Rejected %Ln transfer(s).</source>
         <translation>
-            <numerusform>%n virement rejeté.</numerusform>
-            <numerusform>%n virements rejetés.</numerusform>
+            <numerusform>%Ln virement rejeté.</numerusform>
+            <numerusform>%Ln virements rejetés.</numerusform>
         </translation>
     </message>
     <message>
@@ -3375,7 +3433,7 @@ Rien n&apos;est supprimé si vous répondez Non — vous pourrez le faire la pro
     <name>UnlockThrottle</name>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trop de tentatives erronées. Réessayez dans {seconds} s.</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>

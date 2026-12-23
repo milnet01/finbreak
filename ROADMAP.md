@@ -1989,7 +1989,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0507] **Plural forms and translatable refusals across screens and services.**
+- 🚧 [FIBR-0507] **Plural forms and translatable refusals across screens and services.**
   Review type: Codebase
   - src/finbreak/ui/import_wizard.py:1194 — fixed plural forms
     ("Table 1 (1 rows)", "{err} error") — use Qt %n numerus.
@@ -3109,7 +3109,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: perf.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0489] **Five screens show numbers or dates that ignore the chosen language.**
+- 🚧 [FIBR-0489] **Five screens show numbers or dates that ignore the chosen language.**
   Found by review-code 2026-11-23 (lanes 03, 04, 09); older code, not
   FIBR-0087's. Each verified against the source on 2026-11-23:
   - services/pdf_export.py `_accounts_in_scope` and ui/export_dialog.py

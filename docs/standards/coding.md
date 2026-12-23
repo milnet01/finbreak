@@ -175,7 +175,9 @@ below cover the two surfaces; there is no C++ in the codebase.
   Python formatting on **named** placeholders so translators can reorder
   them — `self.tr("Imported {done} of {total}").format(done=done,
   total=total)` — and for counts needing plural forms use Qt's numerus
-  argument: `self.tr("Imported %n row(s)", "", count)`. Don't build display
+  argument: `self.tr("Imported %Ln row(s)", "", count)`. `%Ln` writes the count in
+  the locale's digits, which `%n` does not. Only `tr()` gets plural forms:
+  `lupdate` records none for `translate()` (both measured 2026-12-23). Don't build display
   strings with `+` or bare f-strings, and don't wrap non-display strings
   (log lines, DB keys, enum values). Pass **string literals** to `tr()` /
   `translate()` — `lupdate` extracts only literal arguments, so a string built

@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from finbreak.collation import name_sort_key
 from finbreak.errors import FinbreakError, VaultLockedError
 from finbreak.models import Category
 from finbreak.services.auth import AuthService
@@ -198,7 +199,7 @@ class CategoriesWidget(QWidget):
         category_id = item.data(0, _ID_ROLE)
         # Name the blast radius BEFORE deleting so a non-technical user is never
         # surprised by a mass move (FIBR-0010 INV-8). Two tr() sentences — Qt allows
-        # only one %n numerus per translated string. The counts are read pre-delete
+        # only one %Ln numerus per translated string. The counts are read pre-delete
         # (before the cascade's step-1 reset) via the service, never a repo.
         # Guarded like the delete below it: this read is a vault read too, and an
         # auto-lock can already have fired by the time a queued click reaches this
@@ -217,16 +218,16 @@ class CategoriesWidget(QWidget):
             self,
             self.tr("Delete category"),
             # One template, so a translation can order the two sentences; each
-            # keeps its own %n (FIBR-0408).
+            # keeps its own %Ln (FIBR-0408).
             self.tr("{transactions} {rules}").format(
                 transactions=self.tr(
-                    "Deleting this category will make %n transaction(s) automatic "
+                    "Deleting this category will make %Ln transaction(s) automatic "
                     "again.",
                     "",
                     txn_count,
                 ),
                 rules=self.tr(
-                    "It will also remove %n rule(s) that file into it. Continue?",
+                    "It will also remove %Ln rule(s) that file into it. Continue?",
                     "",
                     rule_count,
                 ),
@@ -298,6 +299,7 @@ class CategoriesWidget(QWidget):
         excluded = self._subtree_ids(subject_id, by_children)
         subject_height = self._subtree_height(subject_id, by_children)
 
+        sort_key = name_sort_key()
         roots = by_children[None]
         # A Type sits at depth 1 → the subject lands at depth 2 and its deepest
         # descendant at 2 + subject_height; a Level-2 sits at depth 2 → 3 + height.
@@ -307,7 +309,7 @@ class CategoriesWidget(QWidget):
                 self._move_under.addItem(label, root.id)
         for root in roots:
             type_label = self._type_labels.get(root.kind or "", root.name)
-            for cat in sorted(by_children[root.id], key=lambda c: c.name.casefold()):
+            for cat in sorted(by_children[root.id], key=lambda c: sort_key(c.name)):
                 if cat.id in excluded:
                     continue  # never offer the subject itself or its descendants
                 if 3 + subject_height <= _MAX_DEPTH:

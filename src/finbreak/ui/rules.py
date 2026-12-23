@@ -304,7 +304,7 @@ class RulesWidget(QWidget):
             count = self._categorization.apply_rules()
         except VaultLockedError:
             return  # auto-lock fired mid-apply (INV-14)
-        self._status.setText(self.tr("Re-filed %n transaction(s).", "", count))
+        self._status.setText(self.tr("Re-filed %Ln transaction(s).", "", count))
         self._refresh()
 
     # --- test / shell accessors -------------------------------------------- #

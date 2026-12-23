@@ -92,6 +92,11 @@ def _grouped(value: Decimal, decimals: int) -> str:
     return locale.negativeSign() + body if negative else body
 
 
+def format_count(value: int) -> str:
+    """A count in the locale's own digits and grouping, as money beside it has."""
+    return QLocale().toString(value)
+
+
 def _locale_digits(ascii_digits: str, locale: QLocale) -> str:
     """``ascii_digits`` in ``locale``'s own digits. Python wrote them, so they are
     ASCII, and a locale with its own digits (ar_EG, fa_IR) would otherwise show two

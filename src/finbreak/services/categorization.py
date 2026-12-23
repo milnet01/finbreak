@@ -23,6 +23,7 @@ from typing import Literal, cast
 from sqlcipher3 import dbapi2
 
 from finbreak import category_library
+from finbreak.collation import name_sort_key
 from finbreak.db import owned_transaction
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.migrations import DEFAULT_CATEGORIES
@@ -279,8 +280,9 @@ class CategorizationService:
             # without a runtime guard, matching the codebase's known-non-None
             # idiom (no assert in src).
             buckets[cast(str, root.kind)].append(category)
+        sort_key = name_sort_key()
         return [
-            (token, sorted(cats, key=lambda c: c.name.casefold()))
+            (token, sorted(cats, key=lambda c: sort_key(c.name)))
             for token, cats in buckets.items()
             if cats
         ]

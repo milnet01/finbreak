@@ -867,13 +867,13 @@ def test_INV11_add_lists_and_apply_reports_count(qtbot, service, monkeypatch):
     widget._apply_button.click()
     assert _txn_cat(service, t) == (g, "rule"), "Apply re-files the matching row"
     # The whole sentence: a "1" or "0" substring also passes a count of 10 or 21.
-    expected = widget.tr("Re-filed %n transaction(s).", "", 1)
+    expected = widget.tr("Re-filed %Ln transaction(s).", "", 1)
     assert widget._status.text() == expected, (
         "Apply reports the re-filed count.\n"
         f"  expected: {expected!r}\n  actual:   {widget._status.text()!r}"
     )
     widget._apply_button.click()
-    expected = widget.tr("Re-filed %n transaction(s).", "", 0)
+    expected = widget.tr("Re-filed %Ln transaction(s).", "", 0)
     assert widget._status.text() == expected, (
         "a second Apply reports 0 (idempotent).\n"
         f"  expected: {expected!r}\n  actual:   {widget._status.text()!r}"

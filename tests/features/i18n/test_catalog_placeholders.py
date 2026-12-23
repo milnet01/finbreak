@@ -23,7 +23,8 @@ pytestmark = pytest.mark.features
 
 def _fields(text: str) -> tuple[list[tuple[str, str, str]], list[str]] | None:
     """What ``str.format`` would substitute — each field with its format spec and
-    conversion — and Qt's ``%n`` / ``%1`` markers; None if ``format`` would raise."""
+    conversion — and Qt's ``%n`` / ``%Ln`` / ``%1`` markers; None if ``format``
+    would raise."""
     try:
         fields = sorted(
             (f, spec or "", conv or "")
@@ -32,7 +33,7 @@ def _fields(text: str) -> tuple[list[tuple[str, str, str]], list[str]] | None:
         )
     except ValueError:
         return None
-    return fields, sorted(re.findall(r"%(?:n|L?\d+)", text))
+    return fields, sorted(re.findall(r"%L?(?:n|\d+)", text))
 
 
 def mismatches(ts: Path) -> list[str]:
@@ -74,6 +75,7 @@ def test_every_translation_keeps_its_placeholders() -> None:
         ("{amount:,} more", "{amount:,} de plus", "{amount} de plus"),
         ("{amount} more", "{amount} de plus", "{amount!r} de plus"),
         ("%n rows", "%n lignes", "des lignes"),
+        ("%Ln rows", "%Ln lignes", "%n lignes"),
         ("%1 rows", "%1 lignes", "%2 lignes"),
     ],
 )

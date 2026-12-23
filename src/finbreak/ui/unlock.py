@@ -45,6 +45,7 @@ from finbreak.errors import (
 )
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import decode, normalise, verify_check_symbol
+from finbreak.ui._amount import format_count
 from finbreak.ui._password_hint import read_hint
 from finbreak.ui._unlock_throttle import (
     UnlockThrottle,
@@ -787,6 +788,6 @@ class UnlockDialog(QDialog):
     def _update_countdown_label(self) -> None:
         self._error.setText(
             self.tr("Could not unlock. Try again in {seconds}s.").format(
-                seconds=self._remaining_seconds
+                seconds=format_count(self._remaining_seconds)
             )
         )

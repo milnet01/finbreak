@@ -138,7 +138,7 @@ def user_text(source: BaseException | UserMessage) -> str
    print an object rather than raise. A translation that fails the check
    gives `str(message)`, the English sentence (INV-7).
 4. Format values: an `int` through `QLocale().toString`, as the batch report's
-   `_digits` does; a `str` as given.
+   `ui/_amount.format_count` does; a `str` as given.
 5. Substitute with `str.format`, after translating.
 
 Every sink in §2.1 and §2.2 calls `user_text`. `BatchReviewWidget._translated`

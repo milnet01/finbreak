@@ -112,7 +112,8 @@ def test_build_trend_chart_two_barsets_coloured_by_theme(qapp):
     assert [expenditure_set.at(i) for i in range(expenditure_set.count())] == [4.0, 9.0]
     (axis_x,) = chart.axes(Qt.Orientation.Horizontal)
     assert isinstance(axis_x, QBarCategoryAxis)
-    assert list(axis_x.categories()) == ["2026-01", "2026-02"]
+    # The names themselves are locked in i18n/test_locale_display.py.
+    assert [text.split("<br>")[1] for text in axis_x.categories()] == ["2026", "2026"]
 
 
 def test_forecast_chart_plots_major_units_not_minor(qapp):

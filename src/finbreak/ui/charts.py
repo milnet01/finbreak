@@ -21,6 +21,7 @@ by theme and travel on ``ChartTheme``.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 from html import escape
@@ -36,11 +37,13 @@ from PySide6.QtCharts import (
     QPieSeries,
     QValueAxis,
 )
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, QLocale, Qt
 from PySide6.QtGui import QColor
 
+from finbreak.datetime_format import format_year
 from finbreak.models import CategorySpend, ForecastPoint, MonthlyTotal
 from finbreak.services.transactions import to_display_decimal
+from finbreak.ui.language import ui_locale
 
 # The ordered categorical palette for the coloured (categorised) donut wedges
 # (FIBR-0012 D9) — accessible on the dark default, the app-icon family extended.
@@ -184,6 +187,27 @@ def build_breakdown_donut(
     return _themed_chart(series, theme)
 
 
+def _month_axis_label(key: str) -> str:
+    """``"2026-01"`` as a short month name above its year (axis labels are HTML).
+    Stacked, twelve of them fit where the bare key was cut to "2025-…", and no
+    language has to reorder them (FIBR-0489)."""
+    year, month = key.split("-")
+    name = ui_locale().standaloneMonthName(int(month), QLocale.FormatType.ShortFormat)
+    return f"{escape(name)}<br>{format_year(int(year))}"
+
+
+def _day_month_format(locale: QLocale) -> str:
+    """The locale's own day and month order, taken from its long date format:
+    "d MMM", "MMM d" or "M月d日"."""
+    long_format = locale.dateFormat(QLocale.FormatType.LongFormat)
+    # Quoted words, the weekday and the year go; what is left is day and month.
+    kept = re.sub(r"'[^']*'|d{3,}|y+", " ", long_format)
+    found = re.search(r"(?:M+|d+)[^Md]*(?:M+|d+)[日일]?", kept)
+    if found is None:
+        return "d MMM"
+    return re.sub(r"\s+", " ", re.sub(r"M{3,}", "MMM", found[0]))
+
+
 def build_forecast_chart(
     points: list[ForecastPoint], theme: ChartTheme, exponent: int
 ) -> QChart:
@@ -227,7 +251,7 @@ def build_forecast_chart(
     chart.setTitleBrush(theme.text)
 
     axis_x = QDateTimeAxis()
-    axis_x.setFormat("d MMM")
+    axis_x.setFormat(_day_month_format(QLocale()))
     axis_x.setLabelsColor(theme.text)
     chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
     series.attachAxis(axis_x)
@@ -265,7 +289,7 @@ def build_trend_chart(
     # so an offscreen render does not depend on a live widget palette. FIBR-0012
     # D9 names axis text by name.
     axis_x = QBarCategoryAxis()
-    axis_x.append([month.label for month in trend])
+    axis_x.append([_month_axis_label(month.label) for month in trend])
     axis_x.setLabelsColor(theme.text)
     chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
     series.attachAxis(axis_x)

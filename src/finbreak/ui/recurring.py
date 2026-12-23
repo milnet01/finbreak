@@ -35,7 +35,7 @@ from finbreak.models import Cadence, Direction, RecurringItem
 from finbreak.services.auth import DATETIME_SYSTEM, AuthService, DateTimePrefs
 from finbreak.services.currency import vault_currencies
 from finbreak.services.recurring import RecurringService
-from finbreak.ui._amount import _format_amount
+from finbreak.ui._amount import _format_amount, format_count
 from finbreak.ui._table_state import (
     SortableItem,
     enable_sorting,
@@ -215,7 +215,7 @@ class RecurringWidget(QWidget):
                 table.setItem(
                     row,
                     _COL_SEEN,
-                    SortableItem(str(item.occurrences), item.occurrences),
+                    SortableItem(format_count(item.occurrences), item.occurrences),
                 )
                 tag_row(table, row, row)  # col-0 tag = insertion index (sort-safe)
 

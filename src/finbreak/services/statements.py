@@ -182,8 +182,13 @@ class StatementService:
         )
         if existing not in (None, period_id):  # a DIFFERENT statement holds the span
             raise ValueError(
-                "that account already has a statement for this period — "
-                "delete or move it first"
+                UserMessage(
+                    QT_TRANSLATE_NOOP(
+                        "Refusal",
+                        "that account already has a statement for this period — "
+                        "delete or move it first",
+                    )
+                )
             )
         # One owned unit; any failure rolls all three writes back to a re-openable
         # vault (FIBR-0059 INV-1). The unlink goes first: it reads the moved rows'

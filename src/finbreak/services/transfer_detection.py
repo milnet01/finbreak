@@ -18,6 +18,7 @@ from collections.abc import Collection, Sequence
 
 from sqlcipher3 import dbapi2
 
+from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.models import (
     ConfirmedTransfer,
     Transaction,
@@ -181,10 +182,21 @@ class TransferDetectionService:
         repo = self._transfers()
         if repo.is_confirmed(debit_id) or repo.is_confirmed(credit_id):
             raise ValueError(
-                "a transaction can belong to at most one confirmed transfer"
+                UserMessage(
+                    QT_TRANSLATE_NOOP(
+                        "Refusal",
+                        "a transaction can belong to at most one confirmed transfer",
+                    )
+                )
             )
         if repo.pair_decided(debit_id, credit_id):
-            raise ValueError("this transfer pair has already been decided")
+            raise ValueError(
+                UserMessage(
+                    QT_TRANSLATE_NOOP(
+                        "Refusal", "this transfer pair has already been decided"
+                    )
+                )
+            )
         repo.add_decision(debit_id, credit_id, status.value)
 
     def _resolve_context(

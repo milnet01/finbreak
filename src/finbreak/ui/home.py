@@ -68,7 +68,12 @@ from finbreak.services.reporting import (
     ReportingService,
     ReportPrefs,
 )
-from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT, _format_amount
+from finbreak.ui._amount import (
+    _NEGATIVE_TEXT,
+    _POSITIVE_TEXT,
+    _format_amount,
+    format_count,
+)
 from finbreak.ui._table_state import remember_columns
 from finbreak.ui.charts import (
     ChartTheme,
@@ -665,7 +670,7 @@ class HomeView(QWidget):
         and then this button recomputed the identical set for its number. Twice per
         click, for a value the dialog was holding."""
         self._alerts_button.setText(
-            self.tr("Alerts ({count})").format(count=count)
+            self.tr("Alerts ({count})").format(count=format_count(count))
             if count
             else self.tr("Alerts")
         )
@@ -712,7 +717,9 @@ class HomeView(QWidget):
         if is_group:
             item.setText(
                 0,
-                self.tr("{label} ×{count}").format(label=node.label, count=node.count),
+                self.tr("{label} ×{count}").format(
+                    label=node.label, count=format_count(node.count)
+                ),
             )
         else:
             item.setText(0, node.label)

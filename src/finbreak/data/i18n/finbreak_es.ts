@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">Moneda</translation>
+        <translation>Moneda</translation>
     </message>
     <message>
         <source>Account name</source>
@@ -135,7 +135,7 @@
     </message>
     <message>
         <source>The currency cannot change once the account holds transactions or statements.</source>
-        <translation type="unfinished"></translation>
+        <translation>La moneda no se puede cambiar una vez que la cuenta tiene transacciones o extractos.</translation>
     </message>
     <message>
         <source>Forget the saved statement password for “{name}”?</source>
@@ -165,9 +165,12 @@
         <source>⚠ off by {money}</source>
         <translation>⚠ descuadre de {money}</translation>
     </message>
-    <message>
-        <source>⚠ {n} periods don&apos;t reconcile</source>
-        <translation>⚠ {n} periodos no cuadran</translation>
+    <message numerus="yes">
+        <source>⚠ %Ln periods don&apos;t reconcile</source>
+        <translation>
+            <numerusform>⚠ %Ln periodo no cuadra</numerusform>
+            <numerusform>⚠ %Ln periodos no cuadran</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -347,10 +350,10 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>La copia de seguridad se puede leer — esquema v{version}.</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s).</source>
+        <source>%Ln transaction(s).</source>
         <translation>
-            <numerusform>%n transacción.</numerusform>
-            <numerusform>%n transacciones.</numerusform>
+            <numerusform>%Ln transacción.</numerusform>
+            <numerusform>%Ln transacciones.</numerusform>
         </translation>
     </message>
     <message>
@@ -447,9 +450,12 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <source>{outcome}, 1 row couldn&apos;t be read</source>
         <translation>{outcome}, no se pudo leer 1 fila</translation>
     </message>
-    <message>
-        <source>{outcome}, {n} rows couldn&apos;t be read</source>
-        <translation>{outcome}, no se pudieron leer {n} filas</translation>
+    <message numerus="yes">
+        <source>{outcome}, %Ln rows couldn&apos;t be read</source>
+        <translation>
+            <numerusform>{outcome}, no se pudo leer %Ln fila</numerusform>
+            <numerusform>{outcome}, no se pudieron leer %Ln filas</numerusform>
+        </translation>
     </message>
     <message>
         <source>{new} added, {dup} duplicates — its closing balance differs from the one recorded for this period, which was kept</source>
@@ -531,17 +537,17 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>{transactions} {rules}</translation>
     </message>
     <message numerus="yes">
-        <source>Deleting this category will make %n transaction(s) automatic again.</source>
+        <source>Deleting this category will make %Ln transaction(s) automatic again.</source>
         <translation>
-            <numerusform>Si eliminas esta categoría, %n transacción volverá a categorizarse automáticamente.</numerusform>
-            <numerusform>Si eliminas esta categoría, %n transacciones volverán a categorizarse automáticamente.</numerusform>
+            <numerusform>Si eliminas esta categoría, %Ln transacción volverá a categorizarse automáticamente.</numerusform>
+            <numerusform>Si eliminas esta categoría, %Ln transacciones volverán a categorizarse automáticamente.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>It will also remove %n rule(s) that file into it. Continue?</source>
+        <source>It will also remove %Ln rule(s) that file into it. Continue?</source>
         <translation>
-            <numerusform>También se eliminará %n regla que asigna transacciones a ella. ¿Quieres continuar?</numerusform>
-            <numerusform>También se eliminarán %n reglas que asignan transacciones a ella. ¿Quieres continuar?</numerusform>
+            <numerusform>También se eliminará %Ln regla que asigna transacciones a ella. ¿Quieres continuar?</numerusform>
+            <numerusform>También se eliminarán %Ln reglas que asignan transacciones a ella. ¿Quieres continuar?</numerusform>
         </translation>
     </message>
     <message>
@@ -607,7 +613,7 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
     </message>
     <message>
         <source>Currency</source>
-        <translation type="unfinished">Moneda</translation>
+        <translation>Moneda</translation>
     </message>
     <message>
         <source>Account type</source>
@@ -762,7 +768,7 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
     </message>
     <message>
         <source>Choose accounts that share one currency.</source>
-        <translation type="unfinished"></translation>
+        <translation>Elige cuentas que compartan la misma moneda.</translation>
     </message>
     <message>
         <source>Password must be at least {n} characters.</source>
@@ -884,11 +890,11 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
     </message>
     <message>
         <source>Currency:</source>
-        <translation type="unfinished"></translation>
+        <translation>Moneda:</translation>
     </message>
     <message>
         <source>Forecast currency</source>
-        <translation type="unfinished"></translation>
+        <translation>Moneda de la previsión</translation>
     </message>
     <message>
         <source>Project to:</source>
@@ -967,10 +973,10 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>el extracto de {name} del {as_of}</translation>
     </message>
     <message numerus="yes">
-        <source>+ %n later transaction(s)</source>
+        <source>+ %Ln later transaction(s)</source>
         <translation>
-            <numerusform>+ %n transacción posterior</numerusform>
-            <numerusform>+ %n transacciones posteriores</numerusform>
+            <numerusform>+ %Ln transacción posterior</numerusform>
+            <numerusform>+ %Ln transacciones posteriores</numerusform>
         </translation>
     </message>
 </context>
@@ -1062,7 +1068,7 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
     </message>
     <message>
         <source>All {currency} accounts</source>
-        <translation type="unfinished"></translation>
+        <translation>Todas las cuentas en {currency}</translation>
     </message>
     <message>
         <source>All accounts</source>
@@ -1308,8 +1314,44 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>No se pudo leer este PDF — prueba con la exportación CSV u OFX de tu banco.</translation>
     </message>
     <message>
-        <source>Table {n} ({rows} rows)</source>
-        <translation>Tabla {n} ({rows} filas)</translation>
+        <source>Table {n} (1 row)</source>
+        <translation>Tabla {n} (1 fila)</translation>
+    </message>
+    <message numerus="yes">
+        <source>Table {n} (%Ln rows)</source>
+        <translation>
+            <numerusform>Tabla {n} (%Ln fila)</numerusform>
+            <numerusform>Tabla {n} (%Ln filas)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>{new} · {dup} · {err}</source>
+        <translation>{new} · {dup} · {err}</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln new</source>
+        <translation>
+            <numerusform>%Ln nueva</numerusform>
+            <numerusform>%Ln nuevas</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln duplicate</source>
+        <translation>
+            <numerusform>%Ln duplicada</numerusform>
+            <numerusform>%Ln duplicadas</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 error</source>
+        <translation>1 con error</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln errors</source>
+        <translation>
+            <numerusform>%Ln con error</numerusform>
+            <numerusform>%Ln con error</numerusform>
+        </translation>
     </message>
     <message>
         <source>No dates found in this column.</source>
@@ -1338,10 +1380,6 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
     <message>
         <source>None of the rows could be imported. Each row below says what went wrong with it.</source>
         <translation>No se pudo importar ninguna fila. Cada fila de abajo indica qué falló.</translation>
-    </message>
-    <message>
-        <source>{new} new · {dup} duplicate · {err} error</source>
-        <translation>{new} nuevas · {dup} duplicadas · {err} con error</translation>
     </message>
     <message>
         <source>Duplicate</source>
@@ -1527,10 +1565,10 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>Bóveda bloqueada</translation>
     </message>
     <message numerus="yes">
-        <source>%n transaction(s)</source>
+        <source>%Ln transaction(s)</source>
         <translation>
-            <numerusform>%n transacción</numerusform>
-            <numerusform>%n transacciones</numerusform>
+            <numerusform>%Ln transacción</numerusform>
+            <numerusform>%Ln transacciones</numerusform>
         </translation>
     </message>
     <message>
@@ -1750,17 +1788,17 @@ Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
         <translation>Extracto eliminado</translation>
     </message>
     <message numerus="yes">
-        <source>%n statements deleted</source>
+        <source>%Ln statements deleted</source>
         <translation>
-            <numerusform>%n extracto eliminado</numerusform>
-            <numerusform>%n extractos eliminados</numerusform>
+            <numerusform>%Ln extracto eliminado</numerusform>
+            <numerusform>%Ln extractos eliminados</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Statement account changed — %n transfer(s) unlinked: both sides are now in one account</source>
+        <source>Statement account changed — %Ln transfer(s) unlinked: both sides are now in one account</source>
         <translation>
-            <numerusform>Cuenta del extracto cambiada — %n transferencia desvinculada: sus dos lados están ahora en una misma cuenta</numerusform>
-            <numerusform>Cuenta del extracto cambiada — %n transferencias desvinculadas: sus dos lados están ahora en una misma cuenta</numerusform>
+            <numerusform>Cuenta del extracto cambiada — %Ln transferencia desvinculada: sus dos lados están ahora en una misma cuenta</numerusform>
+            <numerusform>Cuenta del extracto cambiada — %Ln transferencias desvinculadas: sus dos lados están ahora en una misma cuenta</numerusform>
         </translation>
     </message>
     <message>
@@ -2028,6 +2066,10 @@ Una bóveda de finanzas personales privada y sin conexión.</translation>
     <message>
         <source>{n} accounts</source>
         <translation>{n} cuentas</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>, </translation>
     </message>
     <message>
         <source>Year to date ({start} – {end})</source>
@@ -2501,11 +2543,11 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
     </message>
     <message>
         <source>an account&apos;s currency cannot change once it holds transactions or statements</source>
-        <translation type="unfinished"></translation>
+        <translation>la moneda de una cuenta no se puede cambiar una vez que tiene transacciones o extractos</translation>
     </message>
     <message>
         <source>unsupported currency</source>
-        <translation type="unfinished"></translation>
+        <translation>moneda no admitida</translation>
     </message>
     <message>
         <source>this account still has transactions — move or remove them first</source>
@@ -2570,6 +2612,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
     <message>
         <source>a category must have a parent Type</source>
         <translation>una categoría debe tener un Tipo como categoría superior</translation>
+    </message>
+    <message>
+        <source>that category no longer exists</source>
+        <translation>esa categoría ya no existe</translation>
     </message>
     <message>
         <source>a category cannot be moved under itself or one of its sub-categories</source>
@@ -2689,11 +2735,15 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
     </message>
     <message>
         <source>choose accounts that share one currency</source>
-        <translation type="unfinished"></translation>
+        <translation>elige cuentas que compartan la misma moneda</translation>
     </message>
     <message>
         <source>a statement cannot move to an account in another currency</source>
-        <translation type="unfinished"></translation>
+        <translation>un extracto no se puede mover a una cuenta en otra moneda</translation>
+    </message>
+    <message>
+        <source>that account already has a statement for this period — delete or move it first</source>
+        <translation>esa cuenta ya tiene un extracto para este periodo — elimínalo o muévelo primero</translation>
     </message>
     <message>
         <source>One repeated character is easy to guess, however long.</source>
@@ -2706,6 +2756,14 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
     <message>
         <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
         <translation>Las contraseñas cortas se adivinan rápido. Unas cuantas palabras sin relación son más seguras que una contraseña corta y complicada, y más fáciles de recordar.</translation>
+    </message>
+    <message>
+        <source>a transaction can belong to at most one confirmed transfer</source>
+        <translation>una transacción solo puede pertenecer a una transferencia confirmada</translation>
+    </message>
+    <message>
+        <source>this transfer pair has already been decided</source>
+        <translation>ya se ha decidido sobre esta transferencia</translation>
     </message>
 </context>
 <context>
@@ -2770,10 +2828,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>Crea primero una categoría y luego añade una regla.</translation>
     </message>
     <message numerus="yes">
-        <source>Re-filed %n transaction(s).</source>
+        <source>Re-filed %Ln transaction(s).</source>
         <translation>
-            <numerusform>Se ha reclasificado %n transacción.</numerusform>
-            <numerusform>Se han reclasificado %n transacciones.</numerusform>
+            <numerusform>Se ha reclasificado %Ln transacción.</numerusform>
+            <numerusform>Se han reclasificado %Ln transacciones.</numerusform>
         </translation>
     </message>
 </context>
@@ -3045,17 +3103,17 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>Esa cuenta ya tiene un extracto para este periodo. Elimínalo o muévelo primero.</translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement? %n of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
+        <source>Delete this statement? %Ln of its transaction(s) will be permanently removed — the rest are shared with an overlapping statement and will stay. This cannot be undone.</source>
         <translation>
-            <numerusform>¿Eliminar este extracto? Se eliminará para siempre %n de sus transacciones — las demás se comparten con un extracto que se solapa con este y se conservarán. Esto no se puede deshacer.</numerusform>
-            <numerusform>¿Eliminar este extracto? Se eliminarán para siempre %n de sus transacciones — las demás se comparten con un extracto que se solapa con este y se conservarán. Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar este extracto? Se eliminará para siempre %Ln de sus transacciones — las demás se comparten con un extracto que se solapa con este y se conservarán. Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar este extracto? Se eliminarán para siempre %Ln de sus transacciones — las demás se comparten con un extracto que se solapa con este y se conservarán. Esto no se puede deshacer.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete this statement and its %n transaction(s)? This cannot be undone.</source>
+        <source>Delete this statement and its %Ln transaction(s)? This cannot be undone.</source>
         <translation>
-            <numerusform>¿Eliminar este extracto y su %n transacción? Esto no se puede deshacer.</numerusform>
-            <numerusform>¿Eliminar este extracto y sus %n transacciones? Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar este extracto y su %Ln transacción? Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar este extracto y sus %Ln transacciones? Esto no se puede deshacer.</numerusform>
         </translation>
     </message>
     <message>
@@ -3063,17 +3121,17 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>¿Eliminar {k} extractos? No tienen ninguna transacción vinculada.</translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements? %n of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
+        <source>Delete {k} statements? %Ln of their transaction(s) will be permanently removed — the rest are shared with a statement that is staying, and will survive with it. This cannot be undone.</source>
         <translation>
-            <numerusform>¿Eliminar {k} extractos? Se eliminará para siempre %n de sus transacciones — las demás se comparten con un extracto que se conserva, y seguirán con él. Esto no se puede deshacer.</numerusform>
-            <numerusform>¿Eliminar {k} extractos? Se eliminarán para siempre %n de sus transacciones — las demás se comparten con un extracto que se conserva, y seguirán con él. Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar {k} extractos? Se eliminará para siempre %Ln de sus transacciones — las demás se comparten con un extracto que se conserva, y seguirán con él. Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar {k} extractos? Se eliminarán para siempre %Ln de sus transacciones — las demás se comparten con un extracto que se conserva, y seguirán con él. Esto no se puede deshacer.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete {k} statements and every one of their %n transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
+        <source>Delete {k} statements and every one of their %Ln transaction(s)? Nothing is shared with a statement that is staying, so all of them are permanently removed. This cannot be undone.</source>
         <translation>
-            <numerusform>¿Eliminar {k} extractos y su %n transacción? No se comparte con ningún extracto que se conserve, así que se elimina para siempre. Esto no se puede deshacer.</numerusform>
-            <numerusform>¿Eliminar {k} extractos y todas sus %n transacciones? Ninguna se comparte con un extracto que se conserve, así que todas se eliminan para siempre. Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar {k} extractos y su %Ln transacción? No se comparte con ningún extracto que se conserve, así que se elimina para siempre. Esto no se puede deshacer.</numerusform>
+            <numerusform>¿Eliminar {k} extractos y todas sus %Ln transacciones? Ninguna se comparte con un extracto que se conserve, así que todas se eliminan para siempre. Esto no se puede deshacer.</numerusform>
         </translation>
     </message>
     <message>
@@ -3211,10 +3269,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>{source} → {target}</translation>
     </message>
     <message numerus="yes">
-        <source>Confirmed %n transfer(s).</source>
+        <source>Confirmed %Ln transfer(s).</source>
         <translation>
-            <numerusform>Se ha confirmado %n transferencia.</numerusform>
-            <numerusform>Se han confirmado %n transferencias.</numerusform>
+            <numerusform>Se ha confirmado %Ln transferencia.</numerusform>
+            <numerusform>Se han confirmado %Ln transferencias.</numerusform>
         </translation>
     </message>
     <message>
@@ -3222,10 +3280,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>{confirmed} {skipped}</translation>
     </message>
     <message numerus="yes">
-        <source>%n suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
+        <source>%Ln suggestion(s) were skipped — they share a transaction with a transfer you just confirmed.</source>
         <translation>
-            <numerusform>Se ha omitido %n sugerencia — comparte una transacción con una transferencia que acabas de confirmar.</numerusform>
-            <numerusform>Se han omitido %n sugerencias — comparten una transacción con una transferencia que acabas de confirmar.</numerusform>
+            <numerusform>Se ha omitido %Ln sugerencia — comparte una transacción con una transferencia que acabas de confirmar.</numerusform>
+            <numerusform>Se han omitido %Ln sugerencias — comparten una transacción con una transferencia que acabas de confirmar.</numerusform>
         </translation>
     </message>
     <message>
@@ -3233,10 +3291,10 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <translation>Rechazada.</translation>
     </message>
     <message numerus="yes">
-        <source>Rejected %n transfer(s).</source>
+        <source>Rejected %Ln transfer(s).</source>
         <translation>
-            <numerusform>Se ha rechazado %n transferencia.</numerusform>
-            <numerusform>Se han rechazado %n transferencias.</numerusform>
+            <numerusform>Se ha rechazado %Ln transferencia.</numerusform>
+            <numerusform>Se han rechazado %Ln transferencias.</numerusform>
         </translation>
     </message>
     <message>
@@ -3375,7 +3433,7 @@ No se borra nada si dices que No — puedes hacerlo la próxima vez.</translatio
     <name>UnlockThrottle</name>
     <message>
         <source>Too many wrong tries. Try again in {seconds}s.</source>
-        <translation type="unfinished"></translation>
+        <translation>Demasiados intentos fallidos. Vuelve a intentarlo dentro de {seconds} s.</translation>
     </message>
     <message>
         <source>finbreak can&apos;t read this vault&apos;s security-settings file (it&apos;s missing, damaged or on a failing disk), so it could not check your password. Your vault is still open: export a backup now, before you close finbreak.</source>

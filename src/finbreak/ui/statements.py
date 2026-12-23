@@ -267,24 +267,24 @@ class StatementsWidget(QWidget):
         4. otherwise -> the total-loss wording, which **Delete all** always reaches
            (§4.7) and which must state the totality (D7).
 
-        ``%n`` binds the TRANSACTION count, as today's strings do; the statement
+        ``%Ln`` binds the TRANSACTION count, as today's strings do; the statement
         count is interpolated with ``str.format``. That split is not a style
-        choice: Qt binds one numerus per string and a second ``%n`` silently
-        repeats the first (measured), so a two-``%n`` string would render the
+        choice: Qt binds one numerus per string and a second ``%Ln`` silently
+        repeats the first (measured), so a two-``%Ln`` string would render the
         statement count in the transaction slot — plausible, and wrong (INV-16)."""
         if statements == 1:
             if kept:
                 # An overlap delete: rows a remaining statement also covers survive,
                 # so naming the full linked count over-states the loss (FIBR-0149).
                 return self.tr(
-                    "Delete this statement? %n of its transaction(s) will be "
+                    "Delete this statement? %Ln of its transaction(s) will be "
                     "permanently removed — the rest are shared with an overlapping "
                     "statement and will stay. This cannot be undone.",
                     "",
                     removed,
                 )
             return self.tr(
-                "Delete this statement and its %n transaction(s)? "
+                "Delete this statement and its %Ln transaction(s)? "
                 "This cannot be undone.",
                 "",
                 removed,
@@ -295,14 +295,14 @@ class StatementsWidget(QWidget):
             ).format(k=statements)
         if kept:
             return self.tr(
-                "Delete {k} statements? %n of their transaction(s) will be "
+                "Delete {k} statements? %Ln of their transaction(s) will be "
                 "permanently removed — the rest are shared with a statement that "
                 "is staying, and will survive with it. This cannot be undone.",
                 "",
                 removed,
             ).format(k=statements)
         return self.tr(
-            "Delete {k} statements and every one of their %n transaction(s)? "
+            "Delete {k} statements and every one of their %Ln transaction(s)? "
             "Nothing is shared with a statement that is staying, so all of them "
             "are permanently removed. This cannot be undone.",
             "",
@@ -335,8 +335,8 @@ class StatementsWidget(QWidget):
             # The title branches on the count for the same reason `_confirm_text`
             # does: N == 1 keeps today's shipped string byte-for-byte (INV-14),
             # and a batch gets the plural rather than captioning a five-statement
-            # delete "Delete statement". Two literals, not a `%n` — the body owns
-            # the one numerus Qt binds per string, and a second `%n` here would
+            # delete "Delete statement". Two literals, not a `%Ln` — the body owns
+            # the one numerus Qt binds per string, and a second `%Ln` here would
             # silently repeat the transaction count (INV-16).
             self.tr("Delete statement")
             if len(ids) == 1

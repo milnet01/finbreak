@@ -27,6 +27,7 @@ from PySide6.QtCharts import QChart, QChartView
 from PySide6.QtCore import QBuffer, QCoreApplication, QIODevice, QUrl
 from PySide6.QtGui import QColor, QImage, QPageSize, QPdfWriter, QTextDocument
 
+from finbreak.collation import name_sort_key
 from finbreak.datetime_format import format_date, format_year
 from finbreak.models import Account, Summary
 from finbreak.repositories.settings import SettingsRepository
@@ -49,7 +50,12 @@ from finbreak.services.reporting import (
 from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.text import mask_long_numbers
-from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT, _format_amount
+from finbreak.ui._amount import (
+    _NEGATIVE_TEXT,
+    _POSITIVE_TEXT,
+    _format_amount,
+    format_count,
+)
 from finbreak.ui._widgets import account_label
 from finbreak.ui.charts import ChartTheme, build_donut_chart, build_trend_chart
 from finbreak.ui.language import ui_locale
@@ -258,7 +264,8 @@ class PdfExportService:
         accounts = AccountService(self._vault).list_accounts()
         if options.account_ids is not None:
             accounts = [a for a in accounts if a.id in options.account_ids]
-        return sorted(accounts, key=lambda a: a.name)
+        sort_key = name_sort_key()
+        return sorted(accounts, key=lambda a: sort_key(a.name))
 
     def _account_names(self, options: ExportOptions) -> str:
         """``All accounts`` for ``None``; the names comma-joined for ≤ 3; ``{n}
@@ -267,10 +274,12 @@ class PdfExportService:
             return QCoreApplication.translate("PdfExport", "All accounts")
         names = [account_label(a) for a in self._accounts_in_scope(options)]
         if len(names) > 3:
+            # No plural form: lupdate records one only for ``tr()``, never for
+            # ``translate()`` (measured 2026-12-23, FIBR-0507).
             return QCoreApplication.translate("PdfExport", "{n} accounts").format(
-                n=len(names)
+                n=format_count(len(names))
             )
-        return ", ".join(names)
+        return QCoreApplication.translate("PdfExport", ", ").join(names)
 
     def _period_label(self, options: ExportOptions, today: date) -> str:
         """The human-readable period line per mode (D2), distinct from D9's terse
