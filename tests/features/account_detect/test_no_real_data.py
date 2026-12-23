@@ -18,6 +18,11 @@ CLAUDE.md — so this test skipped on every run for months, and the invariant's
 only enforcement was a developer remembering an undocumented environment
 variable. A skipping test reads as coverage while providing none. Create the
 file once and the pre-push hook enforces it from then on.
+
+**What neither scan sees: a number already in a published commit** (FIBR-0247).
+The tree test reads the current files, and the pre-push hook reads only the
+commits being pushed. Removing such a number turns both green while the older
+commit still holds it.
 """
 
 import os
