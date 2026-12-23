@@ -29,6 +29,9 @@ signaling per
 - **The names under the Home charts are no longer cut off** (FIBR-0597)
   In a small window only the coloured squares were left. The names now run onto
   more lines when they need to. The chart in the PDF report had the same fault.
+- **Windows: a virus scanner no longer makes a save fail** (FIBR-0595)
+  It can hold a vault, backup or report file for a moment. finbreak now tries
+  again for about a second before it reports a problem.
 
 ## [1.2.0] - 2026-12-23
 

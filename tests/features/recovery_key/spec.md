@@ -601,6 +601,14 @@ every credential, account and transaction here is synthetic
   *Test:* `test_settings_flows.py`, the `test_FIBR0582_` tests.
   Source: FIBR-0582.
 
+- **INV-36** — A file swap on Windows rides out a short hold (FIBR-0595). Another
+  program holding either file makes `os.replace` raise `PermissionError`;
+  `crypto.replace_file` tries again for about a second, then raises it with
+  nothing changed. Every replace in the app goes through it except the AppImage
+  swap, which runs on Linux only.
+  *Test:* `test_sidecar_v2.py`, the `FIBR0595` tests: a refusal that ends, one
+  that does not, a real held file on Windows, and a scan of the source for a
+  bare call.
 - **INV-35** — What stops an unlock is named for what it is. A page the disk
   will not give is the disk's, wherever it is met. A damaged page, or a file cut
   short, under a key that fits is damage, never a wrong password. An upgrade it

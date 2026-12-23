@@ -46,6 +46,7 @@ from finbreak.crypto import (
     fsync_file,
     load_and_validate_params,
     new_sidecar,
+    replace_file,
     validate_untrusted_params,
     write_sidecar_v2,
 )
@@ -272,7 +273,7 @@ class BackupService:
                 )
                 staged = tmp_zip = Path(tmp_name)
                 self._write_fbk(fd, manifest, params.to_sidecar_dict(), tmp_db)
-            os.replace(staged, dest)
+            replace_file(staged, dest)
             fsync_dir(dest.parent)
             log.info("backup exported")
         except BaseException as exc:
@@ -763,7 +764,7 @@ class BackupService:
         aside: list[tuple[Path, Path]] = []  # (live, kept), in the order moved
 
         def move_aside(live: Path, kept: Path) -> None:
-            os.replace(live, kept)
+            replace_file(live, kept)
             aside.append((live, kept))
 
         installed = False
@@ -809,9 +810,9 @@ class BackupService:
             # pins the sidecar's durability as an OUTCOME, so if that writer ever
             # stops flushing the test goes red rather than the guarantee going quiet.
             fsync_file(new_db)
-            os.replace(new_db, real_db)
+            replace_file(new_db, real_db)
             installed = True
-            os.replace(new_sidecar, real_sidecar)
+            replace_file(new_sidecar, real_sidecar)
             for directory in install_dirs:
                 fsync_dir(directory)
         except BaseException:
@@ -848,7 +849,7 @@ class BackupService:
                 fsync_dir(real_db.parent)
                 orphan = False
             for live, kept in reversed(aside):
-                os.replace(kept, live)
+                replace_file(kept, live)
                 fsync_dir(live.parent)
         except OSError:
             log.exception("could not undo a restore that broke off")

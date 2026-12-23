@@ -79,7 +79,7 @@ from PySide6.QtWidgets import (
 from sqlcipher3.dbapi2 import DatabaseError
 
 from finbreak import __version__, paths
-from finbreak.crypto import fsync_dir
+from finbreak.crypto import fsync_dir, replace_file
 from finbreak.datetime_format import set_app_timezone
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import (
@@ -1719,7 +1719,7 @@ class MainWindow(QMainWindow):
             fsync_dir(vault_path.parent)
             for kept, live in moves:
                 if kept.exists():
-                    os.replace(kept, live)
+                    replace_file(kept, live)
                     # Each on disk before the next, or a power loss may keep a later
                     # one and lose an earlier (FIBR-0314).
                     fsync_dir(live.parent)
@@ -1783,7 +1783,7 @@ class MainWindow(QMainWindow):
         if len(assemblies) != 1:
             return
         try:
-            os.replace(assemblies[0] / sidecar_path.name, sidecar_path)
+            replace_file(assemblies[0] / sidecar_path.name, sidecar_path)
         except OSError:
             log.exception("could not finish a crashed first restore")
             return  # nothing changed; state() reports the lone database

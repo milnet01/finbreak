@@ -28,6 +28,7 @@ from PySide6.QtCore import QBuffer, QCoreApplication, QIODevice, QUrl
 from PySide6.QtGui import QColor, QImage, QPageSize, QPdfWriter, QTextDocument
 
 from finbreak.collation import name_sort_key
+from finbreak.crypto import replace_file
 from finbreak.datetime_format import format_date, format_year
 from finbreak.models import Account, Summary
 from finbreak.services.accounts import AccountService
@@ -195,7 +196,7 @@ class PdfExportService:
                 # or none (FIBR-0393). mkstemp opens O_RDWR, which Windows needs.
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(tmp, out_path)
+            replace_file(tmp, out_path)
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise

@@ -37,6 +37,7 @@ from finbreak.crypto import (
     load_and_validate_params,
     new_sidecar,
     read_sidecar_v2,
+    replace_file,
     replace_owner_only,
     sidecar_version,
     temp_files_of,
@@ -572,7 +573,7 @@ def _convert(
     fsync_file(migrating_sidecar)
 
     step(S4)
-    os.replace(migrating_sidecar, sidecar_path)
+    replace_file(migrating_sidecar, sidecar_path)
     # S4 must be DURABLE before S5 begins. Both renames are atomic, but neither
     # directory entry is on the platter until the parent is flushed -- and if S5's
     # reaches it while S4's does not, the user is left with a v1 sidecar over a
@@ -598,7 +599,7 @@ def _swap_database(vault_path: Path, migrating_db: Path) -> None:
     _drop_wal_siblings(vault_path)
     _drop_wal_siblings(migrating_db)
     fsync_dir(vault_path.parent)  # gone for certain before the new database lands
-    os.replace(migrating_db, vault_path)
+    replace_file(migrating_db, vault_path)
     fsync_dir(vault_path.parent)
 
 
@@ -772,7 +773,7 @@ def restore_rollback_copy(vault_path: Path, sidecar_path: Path) -> None:
     # Each step on disk before the next, or a power loss may keep a later one and
     # lose an earlier.
     fsync_dir(vault_path.parent)
-    os.replace(copy_vault, vault_path)
+    replace_file(copy_vault, vault_path)
     for suffix in JOURNAL_SUFFIXES:
         sibling = _suffixed(copy_vault, suffix)
         if sibling.exists():
@@ -781,9 +782,9 @@ def restore_rollback_copy(vault_path: Path, sidecar_path: Path) -> None:
                 "before the restore",
                 suffix,
             )
-            os.replace(sibling, _suffixed(vault_path, suffix))
+            replace_file(sibling, _suffixed(vault_path, suffix))
     fsync_dir(vault_path.parent)
-    os.replace(copy_sidecar, sidecar_path)
+    replace_file(copy_sidecar, sidecar_path)
     # The copies' own bytes are already durable -- write_rollback_copy fsyncs each
     # as a file when S0 takes it. What the renames above leave undone is the
     # directory ENTRY each one creates, on the last-resort route: the user has

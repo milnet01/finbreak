@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sqlcipher3 import dbapi2
 
-from finbreak.crypto import write_sidecar_json
+from finbreak.crypto import replace_file, write_sidecar_json
 from finbreak.errors import VAULT_LOCKED, VaultLockedError, VaultStateError
 from finbreak.migrations import run_migrations
 from finbreak.models import KdfParams
@@ -219,7 +219,9 @@ def set_aside(paths: Iterable[Path]) -> None:
     stamp = datetime.now(UTC).strftime(OLD_COPY_STAMP_FORMAT)
     for path in paths:
         if path.exists():
-            os.replace(path, path.with_name(f"{path.name}.{stamp}{_SET_ASIDE_SUFFIX}"))
+            replace_file(
+                path, path.with_name(f"{path.name}.{stamp}{_SET_ASIDE_SUFFIX}")
+            )
 
 
 def set_aside_files(vault_path: Path, sidecar_path: Path) -> list[Path]:

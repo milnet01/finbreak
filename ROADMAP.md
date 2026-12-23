@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=598 -->
+<!-- ants-roadmap-id-high-water: FIBR=599 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -4480,8 +4480,12 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: windows-tests.
 
-- 📋 [FIBR-0595] **Windows: a file briefly held by another program makes a vault file swap fail.**
+- ✅ [FIBR-0595] **Windows: a file briefly held by another program makes a vault file swap fail.**
   Seen once in 7128 stressed vault upgrades on Windows 10, 2026-12-23: os.replace of the key file raised PermissionError (WinError 5). The cause is not proven; a scanner or indexer holding the target is the usual one. The old file stays in place, so nothing is lost. Idea: retry crypto.replace_owner_only and the other os.replace calls for a second or so on Windows before reporting the fault.
+  Fixed 2026-12-23: every vault, backup, report and recovery-file swap
+  goes through crypto.replace_file, which tries again for about a second
+  on Windows. The AppImage swap stays a bare os.replace, as it runs on
+  Linux only.
   **Layman:** On Windows, a virus scanner looking at a vault file at the wrong moment can make a save fail. Trying again works.
   Kind: fix.
   Source: windows-tests.
@@ -8579,6 +8583,17 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Kind: fix.
   Source: in-session-2026-12-23.
   Priority: 4 — the report is readable; this is layout.
+
+- 📋 [FIBR-0599] **Text on a hovered or selected row falls below the contrast limit at one edge.**
+  ui/theme.py build_stylesheet shades these rows from a token to its _companion,
+  and only the token end is held to 4.5:1. Measured 2026-12-23 at the other end:
+  selected text is 3.93 on ledger, 3.25 on parchment and 3.82 on mint; hovered
+  text, worst of both ends, is 3.43 on midnight, 4.30 on parchment and 4.35 on
+  emerald. INV-4a checks the accent alone, so it passes.
+  **Layman:** When you point at or select a row, the shading makes the text a little hard to read along one edge.
+  Kind: accessibility.
+  Source: in-session-2026-12-23.
+  Priority: 3 — it touches only the row under the mouse or the selected row.
 
 ## v1.1.0 — Localisation
 

@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import secrets
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -497,6 +498,28 @@ def fsync_file(path: Path) -> None:
         os.close(fd)
 
 
+# The waits between tries, about a second in all. None off Windows, where a file
+# somebody has open can still be replaced.
+_REPLACE_WAITS = (0.02, 0.05, 0.1, 0.2, 0.3, 0.4) if os.name == "nt" else ()
+
+
+def replace_file(src: Path, dst: Path) -> None:
+    """``os.replace``, trying again for about a second on Windows.
+
+    Windows refuses the rename while another program holds either file, as a virus
+    scanner or an indexer does for a moment after a write (FIBR-0595). A refused
+    rename changes nothing, so trying again is safe. A file held for longer still
+    raises ``PermissionError``.
+    """
+    for wait in _REPLACE_WAITS:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(wait)
+    os.replace(src, dst)
+
+
 _TEMP_SUFFIX = ".tmp"
 _TEMP_TOKEN_BYTES = 8
 
@@ -565,7 +588,7 @@ def replace_owner_only(dest: Path, fill: Callable[[BinaryIO], object]) -> None:
             fill(handle)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, dest)
+        replace_file(tmp, dest)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

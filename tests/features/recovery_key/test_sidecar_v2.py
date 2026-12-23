@@ -8,6 +8,7 @@ starts holding a WRAPPED DEK -- which falsifies FIBR-0004 INV-7's "only the salt
 
 from __future__ import annotations
 
+import ast
 import errno
 import json
 import os
@@ -1086,3 +1087,62 @@ def test_FIBR0544_a_write_removes_an_older_builds_fixed_temp_file(
     write_sidecar_json(sidecar_path, {"new": True})
 
     assert not legacy.exists(), "an older build's temp file outlived the write"
+
+
+@pytest.mark.parametrize("refusals", [2, 99])
+def test_FIBR0595_a_refused_rename_is_tried_again_then_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refusals: int
+) -> None:
+    """On Windows a scanner holding a vault file for a moment made a save fail.
+    A short hold is ridden out; one that lasts still raises, changing nothing."""
+    new, live = tmp_path / "new", tmp_path / "live"
+    new.write_text("new")
+    live.write_text("old")
+    real_replace, calls = os.replace, []
+
+    def held(src: Path, dst: Path) -> None:
+        calls.append(dst)
+        if len(calls) <= refusals:
+            raise PermissionError(errno.EACCES, "held by another program")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(crypto, "_REPLACE_WAITS", (0, 0, 0))
+    monkeypatch.setattr(crypto.os, "replace", held)
+    if refusals == 2:
+        crypto.replace_file(new, live)
+        assert (len(calls), live.read_text(), new.exists()) == (3, "new", False)
+    else:
+        with pytest.raises(PermissionError):
+            crypto.replace_file(new, live)
+        assert (len(calls), live.read_text(), new.exists()) == (4, "old", True)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace it")
+def test_FIBR0595_windows_replaces_a_file_another_handle_lets_go_of(
+    tmp_path: Path,
+) -> None:
+    """The real thing: an open handle makes Windows refuse the rename."""
+    new, live = tmp_path / "new", tmp_path / "live"
+    new.write_text("new")
+    live.write_text("old")
+    with live.open() as holder:
+        with pytest.raises(PermissionError):
+            os.replace(new, live)  # the premise
+        release = threading.Timer(0.3, holder.close)
+        release.start()
+        crypto.replace_file(new, live)
+        release.join()
+    assert live.read_text() == "new"
+
+
+def test_FIBR0595_every_replace_goes_through_the_one_that_retries() -> None:
+    """A bare ``os.replace`` is the defect coming back at a new call site. The
+    AppImage swap is Linux's alone, so it has nothing to retry."""
+    root = Path(crypto.__file__).parent
+    bare = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "os.replace"
+    }
+    assert bare == {"crypto.py", "services/update_installer.py"}
