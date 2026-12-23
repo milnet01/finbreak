@@ -978,7 +978,9 @@ def resume(
     Entered only with a v2 sidecar carrying ``migration_pending`` **and** an
     unwrapped ``slots.master``, so the password is already known to be right:
     § 13.3 step 0 is the caller's, and without it a single typo would fall
-    through every branch here and tell the user their vault is corrupt.
+    through every branch here and tell the user their vault is corrupt. The
+    caller also checks the sidecar's cipher level against
+    ``SQLCIPHER_COMPAT_ACCEPTED``; the level read again below is used as it is.
     """
     sidecar = read_sidecar_v2(sidecar_path)
     compat = sidecar.cipher_compatibility

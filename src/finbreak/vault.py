@@ -522,8 +522,8 @@ class Vault:
         # or delete of the vault on Windows (FIBR-0401).
         try:
             # Raw-key pragma MUST be the first statement. key.hex() is exactly 64
-            # chars from [0-9a-f] (Argon2 output, never user text), so this
-            # interpolation has no injection surface; SQLCipher does not
+            # chars from [0-9a-f] (random or derived bytes, never user text), so
+            # this interpolation has no injection surface; SQLCipher does not
             # bind-parameterise PRAGMA key. The transient hex `str` is an
             # un-wipeable copy of the key (SQLCipher's PRAGMA takes a string) — an
             # accepted best-effort gap, consistent with the D5 stance on the other
@@ -570,10 +570,11 @@ class Vault:
         """Re-key the open vault in place to ``new_key`` (``PRAGMA rekey``, FIBR-0014
         D4). After it the old key no longer opens the file and the new key does,
         with data intact (spike-proven). Raises ``VaultLockedError`` if locked."""
-        # new_key.hex() is 64 hex chars from Argon2 output (never user text), so
-        # this interpolation has no injection surface — same posture as PRAGMA key,
-        # and the same accepted residual (security-model INV-3): the hex SQL is an
-        # unwipeable copy the connection keeps referenced until it closes.
+        # new_key.hex() is 64 hex chars from random or derived bytes (never user
+        # text), so this interpolation has no injection surface — same posture as
+        # PRAGMA key, and the same accepted residual (security-model INV-3): the
+        # hex SQL is an unwipeable copy the connection keeps referenced until it
+        # closes.
         self.connection.execute(f"PRAGMA rekey = \"x'{new_key.hex()}'\"")
 
     def export_to(self, dest_db: Path, backup_key: bytearray) -> None:

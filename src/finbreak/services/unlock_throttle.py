@@ -15,17 +15,18 @@ owns the real, offline-cracking defence). See ``docs/specs/FIBR-0095.md``.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime
 
 # The schedule constants are fixed — no user-facing knob (spec D7).
 BASE_DELAY_SECONDS = 1.0
 MAX_DELAY_SECONDS = 30.0
-# The smallest n at which the cap is already reached (2**(6-1) = 32 → 30). The
+# The smallest n at which the cap is already reached: 6, as 2**(6-1) = 32 → 30. The
 # exponent is clamped at CAP_N *before* the power so a tampered huge fail_count
 # from the plaintext window.ini cannot trigger an unbounded-integer computation
 # (spec "The schedule" — this clamp is load-bearing).
-CAP_N = 6
+CAP_N = 1 + math.ceil(math.log2(MAX_DELAY_SECONDS / BASE_DELAY_SECONDS))
 
 
 @dataclass(frozen=True)

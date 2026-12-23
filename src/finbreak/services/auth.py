@@ -94,11 +94,10 @@ CURRENCY_SYMBOLS: dict[str, str] = {
     "CAD": "C$",
 }
 
-# Idle lock-out timeout measured from unlock — NOT reset on user activity. Now
-# user-configurable (FIBR-0055): the value is read from the vault ``settings`` table
-# on each arm; DEFAULT applies when the key is absent (a fresh / pre-FIBR-0055 vault)
-# or holds a value outside the offered set. True activity-reset idle detection stays
-# in FIBR-0014.
+# Idle lock-out timeout, measured from the last user activity (``notify_activity``,
+# FIBR-0114). User-configurable (FIBR-0055): the value is read from the vault
+# ``settings`` table on each arm; DEFAULT applies when the key is absent (a fresh /
+# pre-FIBR-0055 vault) or holds a value outside the offered set.
 DEFAULT_AUTO_LOCK_MINUTES = 10
 # 0 == "Never": idle auto-lock off (FIBR-0135, user request — the vault still needs
 # the password on open and still locks via the manual Lock button and on exit; only
@@ -727,7 +726,9 @@ class AuthService:
                     self._migration_failed = "damaged" if damaged else "machine"
                 return opened
             # The sidecar was already replaced when the failure landed, which is
-            # § 13.3's window — the resume ladder owns it from here.
+            # § 13.3's window — the resume ladder owns it from here. The v1 key
+            # is what the master slot is wrapped under (§ 13.1), so it is that
+            # slot's KEK here and in the unwrap below.
             return self._unlock_through_slot(key, SLOT_MASTER)
         try:
             # Inside the try: a raise from the read must still wipe the key
@@ -802,7 +803,8 @@ class AuthService:
         read from a file.
 
         A session already unlocked is locked first, so the key and connection
-        this replaces are wiped and closed rather than dropped (INV-3).
+        this replaces are wiped and closed rather than dropped (INV-3). An open
+        that then fails leaves the app locked, not back in the old session.
         """
         try:
             _require_accepted_cipher_compat(cipher_compat)
@@ -884,9 +886,11 @@ class AuthService:
         log.info("locked")
 
     def reset_vault(self) -> None:
-        """Irreversibly delete the vault and its on-disk data footprint (DB, KDF
-        sidecar, and both SQLite WAL sidecars), then leave the service in a locked,
-        first-run state (FIBR-0030). Safe to call while locked — the unlock screen
+        """Irreversibly delete the vault and everything kept beside it, then leave
+        the service in a locked, first-run state (FIBR-0030): the DB, its KDF sidecar
+        and SQLite's own files; an interrupted migration's files; every ``*.old``
+        set and set-aside file; the sidecar's temp files; and any restore-assembly
+        or verify-staging directory. Safe to call while locked — the unlock screen
         is the only caller, so the vault is typically never-unlocked when this runs."""
         self.lock()  # idempotent when already locked; releases any DB handle so the
         # unlink is Windows-safe, and wipes self._key if one is held.

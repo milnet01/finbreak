@@ -38,6 +38,13 @@ class AccountType(StrEnum):
     OTHER = "other"
 
 
+# The KDF cost fields a sidecar records, by their name both in it and on
+# ``KdfParams`` and ``VaultSidecar``. ``keywrap.slot_aad`` names its own four:
+# that text is authenticated into every wrapped key, so it must never follow a
+# change here.
+KDF_COST_FIELDS = ("memory_kib", "time_cost", "parallelism", "key_len", "salt_len")
+
+
 @dataclass
 class KdfParams:
     format_version: int
@@ -52,11 +59,7 @@ class KdfParams:
         """The flat JSON object written to the sidecar — ``salt`` → ``salt_hex``."""
         return {
             "format_version": self.format_version,
-            "memory_kib": self.memory_kib,
-            "time_cost": self.time_cost,
-            "parallelism": self.parallelism,
-            "key_len": self.key_len,
-            "salt_len": self.salt_len,
+            **{name: getattr(self, name) for name in KDF_COST_FIELDS},
             "salt_hex": self.salt.hex(),
         }
 

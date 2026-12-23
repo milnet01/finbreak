@@ -10,7 +10,7 @@ an ``LD_PRELOAD`` in the environment is the user's own and is left alone
 program — ``/bin/sh``, ``xdg-open``, a browser — then loads those bundled
 libraries instead of its own. The bundle's Debian ``libreadline.so.8`` makes a
 bash ``/bin/sh`` die on a symbol lookup before it runs a line (FIBR-0122,
-FIBR-0364). AppImage is Linux-only, so only the Linux pair is handled.
+FIBR-0364). AppImage is Linux-only, so only the Linux variable is handled.
 """
 
 from __future__ import annotations

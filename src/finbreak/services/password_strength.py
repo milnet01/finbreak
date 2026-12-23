@@ -11,7 +11,7 @@ would be a contract change (T2 says advisory), and it would lock out anyone
 whose existing vault was created under the old rule — this function is also used
 on the password-CHANGE path. It reports; the dialogs show what it says.
 
-**Length is the message.** Argon2id at 47 MiB makes each guess expensive, so
+**Length is the message.** Argon2id at 46 MiB makes each guess expensive, so
 what remains is how many guesses there are, and that is dominated by length
 rather than by character classes. Composition rules push users toward
 "Password1!" — predictable to a cracker and hard for a human — which is why

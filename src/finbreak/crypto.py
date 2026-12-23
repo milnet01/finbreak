@@ -1,8 +1,9 @@
-"""CryptoService — the one auditable crypto path (design.md "Components").
+"""Key derivation and the plaintext sidecar (design.md "Components").
 
-Argon2id key derivation with pinned parameters, plus the on-open validation
-that refuses a downgraded or malformed KDF record (FIBR-0004 INV-2). Parameters
-are frozen from security-model.md INV-2 (a dated OWASP snapshot); do not tune.
+Argon2id key derivation with pinned parameters, the sidecar's reader and writer,
+and the on-open validation that refuses a downgraded or malformed KDF record
+(FIBR-0004 INV-2). Wrapping the vault's key is ``keywrap.py``. Parameters are
+frozen from security-model.md INV-2 (a dated OWASP snapshot); do not tune.
 """
 
 from __future__ import annotations
@@ -27,7 +28,12 @@ from finbreak.keywrap import (
     WRAPPED_DEK_LEN,
     Slot,
 )
-from finbreak.models import FORMAT_VERSION, SIDECAR_VERSION, KdfParams
+from finbreak.models import (
+    FORMAT_VERSION,
+    KDF_COST_FIELDS,
+    SIDECAR_VERSION,
+    KdfParams,
+)
 
 log = logging.getLogger(__name__)
 
@@ -58,8 +64,6 @@ _ARGON2_MIN_KIB_PER_LANE = 8
 KEY_LEN = 32
 SALT_LEN = 16
 
-# The seven flat fields a valid sidecar must carry (models.KdfParams, with
-# salt → salt_hex). A sidecar missing any of them is malformed (INV-2c).
 # What a sidecar number can raise on the way to an int. OverflowError is the one
 # that is NOT a ValueError subclass: json parses `1e400` as float inf, and
 # int(inf) raises it, so that one literal escaped every guard here and reached a
@@ -86,17 +90,18 @@ def _json_bool(value: Any) -> bool:
     return value
 
 
-_REQUIRED_SIDECAR_FIELDS = frozenset(
-    {
-        "format_version",
-        "memory_kib",
-        "time_cost",
-        "parallelism",
-        "key_len",
-        "salt_len",
-        "salt_hex",
-    }
-)
+def _read_costs(record: Mapping[str, Any]) -> dict[str, Any]:
+    """The cost fields out of a sidecar's JSON, each checked to be an integer."""
+    return {name: _json_int(record[name]) for name in KDF_COST_FIELDS}
+
+
+def _costs_of(source: KdfParams | VaultSidecar) -> dict[str, Any]:
+    return {name: getattr(source, name) for name in KDF_COST_FIELDS}
+
+
+# The flat fields a valid v1 sidecar must carry (models.KdfParams, with
+# salt → salt_hex). A sidecar missing any of them is malformed (INV-2c).
+_REQUIRED_SIDECAR_FIELDS = frozenset({"format_version", *KDF_COST_FIELDS, "salt_hex"})
 
 
 # The malformed-sidecar failures beyond OSError, which both readers below
@@ -269,22 +274,14 @@ def load_and_validate_params(sidecar_path: Path) -> KdfParams:
     if sidecar_version(sidecar_path) == SIDECAR_VERSION:
         return read_sidecar_v2(sidecar_path).params_for(SLOT_MASTER)
 
-    try:
-        data = json.loads(sidecar_path.read_text())
-    except _MALFORMED_SIDECAR as exc:
-        raise KdfPolicyError(f"sidecar unreadable or not JSON: {exc}") from exc
-
-    if not isinstance(data, dict) or not _REQUIRED_SIDECAR_FIELDS <= data.keys():
+    data = _read_json(sidecar_path)
+    if not _REQUIRED_SIDECAR_FIELDS <= data.keys():
         raise KdfPolicyError("sidecar is missing one or more required KDF fields")
 
     try:
         params = KdfParams(
             format_version=_json_int(data["format_version"]),
-            memory_kib=_json_int(data["memory_kib"]),
-            time_cost=_json_int(data["time_cost"]),
-            parallelism=_json_int(data["parallelism"]),
-            key_len=_json_int(data["key_len"]),
-            salt_len=_json_int(data["salt_len"]),
+            **_read_costs(data),
             salt=bytes.fromhex(data["salt_hex"]),
         )
     except _BAD_SIDECAR_NUMBER as exc:
@@ -300,9 +297,7 @@ def load_and_validate_params(sidecar_path: Path) -> KdfParams:
 # The `kdf` group's fields — the Argon2id cost parameters SHARED by every slot,
 # so neither route is cheaper to attack than the other — and the per-slot
 # record's, each slot carrying its own salt and its own wrapped copy of the DEK.
-_V2_KDF_FIELDS = frozenset(
-    {"memory_kib", "time_cost", "parallelism", "key_len", "salt_len"}
-)
+_V2_KDF_FIELDS = frozenset(KDF_COST_FIELDS)
 _V2_SLOT_FIELDS = frozenset({"salt_hex", "nonce_hex", "wrapped_dek_hex"})
 
 # The two optional top-level fields, and they have different lifetimes:
@@ -415,11 +410,7 @@ class VaultSidecar:
         under, so an added slot inherits this vault's schedule exactly."""
         return KdfParams(
             format_version=FORMAT_VERSION,
-            memory_kib=self.memory_kib,
-            time_cost=self.time_cost,
-            parallelism=self.parallelism,
-            key_len=self.key_len,
-            salt_len=self.salt_len,
+            **_costs_of(self),
             salt=salt,
         )
 
@@ -437,14 +428,7 @@ class VaultSidecar:
         payload.update(
             {
                 "sidecar_version": SIDECAR_VERSION,
-                "kdf": {
-                    **self.kdf_extra,
-                    "memory_kib": self.memory_kib,
-                    "time_cost": self.time_cost,
-                    "parallelism": self.parallelism,
-                    "key_len": self.key_len,
-                    "salt_len": self.salt_len,
-                },
+                "kdf": {**self.kdf_extra, **_costs_of(self)},
                 "slots": {name: rec.to_dict() for name, rec in self.slots.items()},
             }
         )
@@ -460,14 +444,7 @@ class VaultSidecar:
 def new_sidecar(params: KdfParams, slots: dict[str, SlotRecord]) -> VaultSidecar:
     """A v2 sidecar taking its shared costs from ``params`` (whose own salt is
     ignored — a salt belongs to a slot, never to the ``kdf`` group)."""
-    return VaultSidecar(
-        memory_kib=params.memory_kib,
-        time_cost=params.time_cost,
-        parallelism=params.parallelism,
-        key_len=params.key_len,
-        salt_len=params.salt_len,
-        slots=slots,
-    )
+    return VaultSidecar(**_costs_of(params), slots=slots)
 
 
 def fsync_dir(directory: Path) -> None:
@@ -730,11 +707,7 @@ def read_sidecar_v2(sidecar_path: Path) -> VaultSidecar:
     try:
         compat_raw = data.get(CIPHER_COMPATIBILITY_FIELD)
         sidecar = VaultSidecar(
-            memory_kib=_json_int(kdf["memory_kib"]),
-            time_cost=_json_int(kdf["time_cost"]),
-            parallelism=_json_int(kdf["parallelism"]),
-            key_len=_json_int(kdf["key_len"]),
-            salt_len=_json_int(kdf["salt_len"]),
+            **_read_costs(kdf),
             slots=slots,
             migration_pending=_json_bool(data.get(MIGRATION_PENDING_FIELD, False)),
             cipher_compatibility=None if compat_raw is None else _json_int(compat_raw),

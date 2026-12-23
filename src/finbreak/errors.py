@@ -86,8 +86,10 @@ class PasswordMismatchError(FinbreakError, ValueError):
 
 
 class VaultStateError(FinbreakError):
-    """The on-disk vault/sidecar pair is in a mixed presence state — one file
-    present without the other (FIBR-0004 INV-5)."""
+    """The vault on disk is not in a state the operation can use: one file of the
+    vault/sidecar pair without the other (FIBR-0004 INV-5), a pair that does not
+    belong together, or the case a subclass names. Catch a subclass first where its
+    answer differs."""
 
 
 class InterruptedRestoreError(VaultStateError):
