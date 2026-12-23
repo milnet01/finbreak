@@ -284,6 +284,27 @@ def _close_leftover_windows():
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
+@pytest.fixture
+def qtbot(qtbot):
+    """pytest-qt's ``qtbot``, holding every added widget until teardown.
+
+    It keeps weak references only, and runs the event loop once more after the
+    test's own variables are gone. A page whose last reference is then a
+    pop-up's slot dies while that pop-up is being destroyed, and deletes it a
+    second time: a crash (FIBR-0426). In the app a parent widget owns the page.
+    """
+    held = []
+    add = qtbot.addWidget
+
+    def add_and_hold(widget, **kwargs):
+        held.append(widget)
+        add(widget, **kwargs)
+
+    qtbot.addWidget = add_and_hold
+    yield qtbot
+    held.clear()
+
+
 @pytest.fixture(autouse=True)
 def _no_held_input_after_the_test():
     """Fail the test that leaves a modifier key or mouse button "held".

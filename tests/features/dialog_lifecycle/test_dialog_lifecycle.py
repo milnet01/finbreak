@@ -15,6 +15,7 @@ lock-driven; these two cover the accept and reject paths.
 from __future__ import annotations
 
 import re
+import weakref
 from pathlib import Path
 
 import shiboken6
@@ -328,3 +329,12 @@ def test_INV4_reject_frees_the_dialog_without_running_the_slot(qtbot) -> None:
     assert calls == [], "on_accept must not run on reject"
     _pump_deferred_delete()
     assert not shiboken6.isValid(dialog), "the dialog is freed on reject"
+
+
+def test_FIBR0426_an_added_widget_outlives_the_tests_own_reference(qtbot):
+    """The shared ``qtbot`` holds what it is given (tests/conftest.py)."""
+    widget = QWidget()
+    ref = weakref.ref(widget)
+    qtbot.addWidget(widget)
+    del widget
+    assert ref() is not None

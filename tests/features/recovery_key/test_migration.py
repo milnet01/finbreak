@@ -1260,7 +1260,8 @@ def test_the_migration_completes_with_a_real_fsync(
     with monkeypatch.context() as patch:
         patch.setattr(os, "open", recording_open)
         vault_migration._fsync(vault_path)
-    assert [flags & os.O_ACCMODE for flags in opened] == [os.O_RDWR]
+    access = os.O_RDONLY | os.O_WRONLY | os.O_RDWR  # Windows has no O_ACCMODE
+    assert [flags & access for flags in opened] == [os.O_RDWR]
 
     migrate_to_v2(vault_path, sidecar_path, bytearray(key))
 
