@@ -34,7 +34,7 @@ class ThemeTokens:
     ``build_stylesheet`` (D7). Two are stylesheet-only: ``accent_soft``, and
     ``attention`` — the per-theme warning colour the Home Alerts button fills with
     (FIBR-0185), so no hard-coded red leaks past the theme. ``is_dark`` drives the
-    picker's Light/Dark grouping (INV-9) and the stylesheet gradient direction (D7).
+    picker's Light/Dark grouping (INV-9).
     No ``positive`` / ``negative`` amount tokens — ``_amount.py`` holds one
     pair for light themes and one for dark (D9)."""
 
@@ -261,10 +261,11 @@ def build_palette(tokens: ThemeTokens) -> QPalette:
     return palette
 
 
-def _companion(colour: QColor, is_dark: bool) -> QColor:
-    """The second gradient stop beside a base token: lightened on a dark theme,
-    darkened on a light one (D7 — ``is_dark``'s stylesheet consumer)."""
-    return colour.lighter(132) if is_dark else colour.darker(122)
+def _companion(colour: QColor, text: QColor) -> QColor:
+    """The second gradient stop beside a base token: shaded away from the text
+    drawn on it, so that end reads at least as well as the token's (INV-4c)."""
+    text_is_darker = _relative_luminance(text) < _relative_luminance(colour)
+    return colour.lighter(118) if text_is_darker else colour.darker(122)
 
 
 def build_stylesheet(tokens: ThemeTokens) -> str:
@@ -284,9 +285,10 @@ def build_stylesheet(tokens: ThemeTokens) -> str:
     accent_soft = tokens.accent_soft.name()
     attention = tokens.attention.name()
     border = tokens.border.name()
-    hover_2 = _companion(tokens.accent_soft, tokens.is_dark).name()
-    selected_2 = _companion(tokens.accent, tokens.is_dark).name()
-    hi_text = _highlighted_text(tokens.accent).name()
+    highlighted = _highlighted_text(tokens.accent)
+    hi_text = highlighted.name()
+    hover_2 = _companion(tokens.accent_soft, tokens.text).name()
+    selected_2 = _companion(tokens.accent, highlighted).name()
     attention_text = _highlighted_text(tokens.attention).name()
     return f"""
 /* FIBR-0127 polish stylesheet — generated from the theme tokens (ADR-0010). */

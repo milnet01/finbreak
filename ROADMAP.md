@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=599 -->
+<!-- ants-roadmap-id-high-water: FIBR=600 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -8587,16 +8587,31 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Source: in-session-2026-12-23.
   Priority: 4 — the report is readable; this is layout.
 
-- 📋 [FIBR-0599] **Text on a hovered or selected row falls below the contrast limit at one edge.**
+- ✅ [FIBR-0599] **Text on a hovered or selected row falls below the contrast limit at one edge.**
   ui/theme.py build_stylesheet shades these rows from a token to its _companion,
   and only the token end is held to 4.5:1. Measured 2026-12-23 at the other end:
   selected text is 3.93 on ledger, 3.25 on parchment and 3.82 on mint; hovered
   text, worst of both ends, is 3.43 on midnight, 4.30 on parchment and 4.35 on
   emerald. INV-4a checks the accent alone, so it passes.
+  Fixed 2026-12-23: ui/theme.py _companion shades away from the text on
+  the row, so both ends of each gradient clear 4.5:1 (worst 4.52, at the
+  token's own end). FIBR-0127 INV-4c holds it.
   **Layman:** When you point at or select a row, the shading makes the text a little hard to read along one edge.
   Kind: accessibility.
   Source: in-session-2026-12-23.
   Priority: 3 — it touches only the row under the mouse or the selected row.
+
+- 📋 [FIBR-0600] **Tables and the Home lists cut names short while half the window is empty.**
+  Seen 2026-12-23 in the published 1.2.0 on made-up data at 1600x1000: with no saved
+  layout every Accounts column opens at Qt's default width, so "Cheque account" shows
+  as "Cheque …" beside an empty half. The Home lists cut "Rent / Mortgage" and
+  "Cheque account → Savings" the same way. No table but Transactions and the import
+  review sets a resize mode. ui/_table_state.py remember_columns stores whatever is
+  set before it, so a better default must be set first, and a saved layout must win.
+  **Layman:** Account and category names are cut off with three dots even when there is plenty of room.
+  Kind: ux.
+  Source: in-session-2026-12-23.
+  Priority: 3 — names are readable only after dragging a column.
 
 ## v1.1.0 — Localisation
 

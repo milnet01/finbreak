@@ -26,6 +26,8 @@ signaling per
 - **Red and green amounts are easy to read in the light themes** (FIBR-0596)
   They were very pale in Ledger, Parchment and Mint. Red is also slightly brighter
   in the dark themes. Charts and PDF reports use the same darker colours.
+- **The row you point at or select is easier to read** (FIBR-0599)
+  Its shading made the text faint along one edge in five of the six themes.
 - **The names under the Home charts are no longer cut off** (FIBR-0597)
   In a small window only the coloured squares were left. The names now run onto
   more lines when they need to. The chart in the PDF report had the same fault.

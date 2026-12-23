@@ -8,6 +8,7 @@ can't leak into a sibling suite (D12). No network, no real data.
 """
 
 import dataclasses
+import re
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -331,6 +332,25 @@ def test_INV4a_selected_row_text_meets_wcag_on_every_theme():
         if ratio < 4.5:
             failures.append(f"{tid}: {hi.name()} on {accent.name()} = {ratio:.2f}:1")
     assert not failures, "selected-row text below WCAG 4.5:1 — " + "; ".join(failures)
+
+
+def test_INV4c_shaded_row_text_meets_wcag_across_the_whole_gradient(qapp):
+    """A hovered or selected row is shaded between two colours, and only the
+    token's end was held to 4.5:1 (FIBR-0599). Read from the stylesheet itself, so
+    the pair measured is the pair drawn."""
+    failures = []
+    for tid, spec in theme.THEMES.items():
+        qss = theme.build_stylesheet(spec.tokens)
+        for state in ("hover", "selected"):
+            rule = qss.split(f"QAbstractItemView::item:{state} {{", 1)[1].split("}")[0]
+            stops = re.findall(r"stop:[01] (#[0-9a-f]{6})", rule)
+            (text,) = re.findall(r"\bcolor: (#[0-9a-f]{6})", rule)
+            assert len(set(stops)) == 2, f"{tid} {state}: not a gradient"
+            for stop in stops:
+                ratio = _wcag_contrast(QColor(text), QColor(stop))
+                if ratio < 4.5:
+                    failures.append(f"{tid} {state}: {text} on {stop} = {ratio:.2f}")
+    assert not failures, "shaded-row text below WCAG 4.5:1 — " + "; ".join(failures)
 
 
 def test_INV4b_amount_colours_meet_wcag_on_every_theme(qapp, theme_isolation):
