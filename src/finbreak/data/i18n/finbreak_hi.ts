@@ -1614,6 +1614,16 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>finbreak वॉल्ट को मिटा नहीं सका, और हो सकता है कि उसका कुछ हिस्सा पहले ही मिट चुका हो। कृपया फिर से कोशिश करें।</translation>
     </message>
     <message>
+        <source>A restore did not finish, or a vault file went missing, so finbreak put back the vault you had before the last restore. Unlock it with the master password you used for that vault, or restore your backup again.
+
+Any newer vault file it found is still in this folder:
+{folder}</source>
+        <translation>कोई रीस्टोर पूरा नहीं हुआ, या वॉल्ट की कोई फ़ाइल गायब हो गई, इसलिए finbreak ने पिछले रीस्टोर से पहले वाला आपका वॉल्ट वापस रख दिया। उसे उस वॉल्ट के मास्टर पासवर्ड से अनलॉक करें, या अपना बैकअप फिर से रीस्टोर करें।
+
+उसे मिली कोई भी नई वॉल्ट फ़ाइल अभी भी इस फ़ोल्डर में है:
+{folder}</translation>
+    </message>
+    <message>
         <source>Restore failed</source>
         <translation>रीस्टोर विफल</translation>
     </message>
@@ -1636,10 +1646,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>वह बैकअप रीस्टोर नहीं हो सका। फ़ाइल और बैकअप पासवर्ड जाँचें, फिर दोबारा कोशिश करें।</translation>
-    </message>
-    <message>
-        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
-        <translation>पिछला रीस्टोर पूरा नहीं हुआ, इसलिए finbreak ने उससे पहले वाला आपका वॉल्ट वापस रख दिया। उसे उस वॉल्ट के मास्टर पासवर्ड से अनलॉक करें, या अपना बैकअप फिर से रीस्टोर करें।</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>

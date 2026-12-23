@@ -362,6 +362,7 @@ class UnlockDialog(QDialog):
     def _on_unlock(self) -> None:
         if self._worker is not None:
             return  # a derivation is already in flight — ignore repeat submits
+        self._attempted = self._password
         # Authoritative backoff gate (FIBR-0095 D3): recomputed from window.ini on
         # every submit, so a backgrounded/unreliable timer can never grant an
         # attempt early. While a delay is owed, refuse without deriving.
@@ -385,7 +386,6 @@ class UnlockDialog(QDialog):
 
         password = bytearray(self._password.text().encode("utf-8"))
         self._password.clear()
-        self._attempted = self._password
         self._set_busy(True)
 
         worker = DeriveWorker(password, params, self)  # parented — Qt owns it
@@ -428,6 +428,7 @@ class UnlockDialog(QDialog):
         """
         if self._worker is not None:
             return  # a derivation is already in flight — ignore repeat submits
+        self._attempted = self._recovery_code
         remaining = self._throttle.remaining(datetime.now(UTC))
         if remaining > 0:
             self._start_countdown(remaining)
@@ -466,7 +467,6 @@ class UnlockDialog(QDialog):
         # derive a different key and be refused.
         secret = bytearray(decode(normalised))
         self._recovery_code.clear()
-        self._attempted = self._recovery_code
         self._show_code.setChecked(False)
         self._set_busy(True)
 
@@ -734,6 +734,7 @@ class UnlockDialog(QDialog):
         """Show "Try again in N s", disable submit, and tick the label down to 0
         (D4 — cosmetic; the file is authoritative)."""
         self._remaining_seconds = math.ceil(remaining)
+        self._show_code.setChecked(False)  # it cannot be hidden during the wait
         self._set_submit_enabled(False)
         # Disabling the field passes the focus on, to a button a stray key presses.
         focused = self.focusWidget()
@@ -746,7 +747,9 @@ class UnlockDialog(QDialog):
         self._remaining_seconds -= 1
         if self._remaining_seconds <= 0:
             self._end_countdown()  # re-enable submit; the next submit re-checks
-            self._attempted.setFocus()
+            # Not where the user has moved on to another button meanwhile.
+            if self.focusWidget() is None:
+                self._attempted.setFocus()
             return
         self._update_countdown_label()
 

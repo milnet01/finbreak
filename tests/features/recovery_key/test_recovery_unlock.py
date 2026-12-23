@@ -1190,6 +1190,63 @@ def test_FIBR0505_a_refused_attempt_gives_the_field_back(
     assert dialog.focusWidget() is field
 
 
+@pytest.mark.parametrize("route", ["_password", "_recovery_code"])
+def test_FIBR0505_an_uncounted_failure_gives_the_field_back(
+    qtbot: Any, service: AuthService, monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    dialog, _toggle, code = _dialog_with_a_code(qtbot, service)
+
+    def exhausted(_raw: bytearray) -> bool:
+        raise MemoryError
+
+    monkeypatch.setattr(service, "complete_unlock", exhausted)
+    monkeypatch.setattr(service, "complete_recovery_unlock", exhausted)
+    dialog.show()
+    field = getattr(dialog, route)
+    field.setFocus()
+    if route == "_password":
+        field.setText("dummy")
+        dialog._on_unlock()
+    else:
+        field.setText(code)
+        dialog._on_recovery_unlock()
+    qtbot.waitUntil(lambda: dialog._worker is None, timeout=10_000)
+    assert not dialog._countdown.isActive(), "precondition: not charged"
+    assert dialog.focusWidget() is field
+
+
+def test_FIBR0505_a_submit_the_wait_refuses_keeps_its_place(
+    qtbot: Any, service: AuthService
+) -> None:
+    dialog, toggle, _code = _dialog_with_a_code(qtbot, service)
+    UnlockThrottle().record_failure(datetime.now(UTC))
+    dialog.show()
+    dialog._recovery_code.setFocus()
+    dialog._recovery_code.setText("ABCD")
+    toggle.click()
+    dialog._on_recovery_unlock()
+    assert dialog._countdown.isActive(), "precondition: the wait refused it"
+    assert dialog._recovery_code.echoMode() == QLineEdit.EchoMode.Password, (
+        "the button that hides it is off for the whole wait"
+    )
+    while dialog._countdown.isActive():
+        dialog._tick_countdown()
+    assert dialog.focusWidget() is dialog._recovery_code
+
+
+def test_FIBR0505_the_end_of_the_wait_takes_no_focus(
+    qtbot: Any, service: AuthService
+) -> None:
+    dialog, _toggle, _code = _dialog_with_a_code(qtbot, service)
+    UnlockThrottle().record_failure(datetime.now(UTC))
+    dialog.show()
+    dialog._on_unlock()
+    dialog._restore_button.setFocus()
+    while dialog._countdown.isActive():
+        dialog._tick_countdown()
+    assert dialog.focusWidget() is dialog._restore_button
+
+
 def test_FIBR0505_submitting_hides_the_code_again(
     qtbot: Any, service: AuthService, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1614,6 +1614,16 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>finbreak no pudo borrar la bóveda, y es posible que una parte ya se haya borrado. Vuelve a intentarlo.</translation>
     </message>
     <message>
+        <source>A restore did not finish, or a vault file went missing, so finbreak put back the vault you had before the last restore. Unlock it with the master password you used for that vault, or restore your backup again.
+
+Any newer vault file it found is still in this folder:
+{folder}</source>
+        <translation>Una restauración no terminó, o faltaba un archivo de la bóveda, así que finbreak volvió a poner la bóveda que tenías antes de la última restauración. Desbloquéala con la contraseña maestra que usabas para esa bóveda, o restaura tu copia de seguridad de nuevo.
+
+Cualquier archivo de bóveda más reciente que encontró sigue en esta carpeta:
+{folder}</translation>
+    </message>
+    <message>
         <source>Restore failed</source>
         <translation>Error al restaurar</translation>
     </message>
@@ -1636,10 +1646,6 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>No se pudo restaurar esa copia de seguridad. Comprueba el archivo y la contraseña de la copia de seguridad y vuelve a intentarlo.</translation>
-    </message>
-    <message>
-        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
-        <translation>La última restauración no terminó, así que finbreak volvió a poner la bóveda que tenías antes. Desbloquéala con la contraseña maestra que usabas para esa bóveda, o restaura tu copia de seguridad de nuevo.</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>

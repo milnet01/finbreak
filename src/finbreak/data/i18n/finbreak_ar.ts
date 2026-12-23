@@ -1634,6 +1634,16 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>تعذّر على finbreak مسح الخزنة، وربما يكون جزء منها قد مُسح بالفعل. يُرجى المحاولة مرة أخرى.</translation>
     </message>
     <message>
+        <source>A restore did not finish, or a vault file went missing, so finbreak put back the vault you had before the last restore. Unlock it with the master password you used for that vault, or restore your backup again.
+
+Any newer vault file it found is still in this folder:
+{folder}</source>
+        <translation>لم تكتمل عملية استعادة، أو فُقد أحد ملفات الخزنة، لذا أعاد finbreak الخزنة التي كانت لديك قبل الاستعادة الأخيرة. افتحها بكلمة المرور الرئيسية التي كنت تستخدمها لتلك الخزنة، أو استعد نسختك الاحتياطية مرة أخرى.
+
+أي ملف خزنة أحدث عثر عليه لا يزال في هذا المجلد:
+{folder}</translation>
+    </message>
+    <message>
         <source>Restore failed</source>
         <translation>فشلت الاستعادة</translation>
     </message>
@@ -1656,10 +1666,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>تعذّرت استعادة تلك النسخة الاحتياطية. تحقق من الملف ومن كلمة مرور النسخة الاحتياطية، ثم حاول مجددًا.</translation>
-    </message>
-    <message>
-        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
-        <translation>لم تكتمل الاستعادة الأخيرة، لذا أعاد finbreak الخزنة التي كانت لديك قبلها. افتحها بكلمة المرور الرئيسية التي كنت تستخدمها لتلك الخزنة، أو استعد نسختك الاحتياطية مرة أخرى.</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>

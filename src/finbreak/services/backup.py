@@ -63,6 +63,7 @@ from finbreak.keywrap import SLOT_MASTER, wrap_dek
 from finbreak.migrations import LATEST_SCHEMA_VERSION
 from finbreak.services.auth import AuthService, _wipe
 from finbreak.services.vault_migration import (
+    migrating_copy_path,
     migration_artefacts,
     rollback_copy_paths,
     row_counts,
@@ -640,8 +641,9 @@ class BackupService:
 
     def restore_would_delete_an_old_copy(self) -> bool:
         """Whether a restore now would delete a vault kept from an earlier restore
-        (FIBR-0576) or from before an upgrade (FIBR-0577), so the window can ask
-        first. The second is a pair: half of one opens nothing.
+        (FIBR-0576) or by an upgrade (FIBR-0577), so the window can ask first. The
+        copy from before an upgrade is a pair: half of one opens nothing. The
+        upgrade's own copy is a lone database, which the live sidecar opens.
         ``_prune_superseded_old_copies`` decides which of the first go: a whole live
         vault becomes the set that is kept, and without one the newest whole set
         stays."""
@@ -649,6 +651,8 @@ class BackupService:
             self._vault.vault_path, self._vault.sidecar_path
         )
         if all(path.exists() for path in pre_upgrade):
+            return True
+        if migrating_copy_path(self._vault.vault_path).exists():
             return True
         whole = self._whole_old_copies(
             old_copy_sets(self._vault.vault_path, self._vault.sidecar_path)

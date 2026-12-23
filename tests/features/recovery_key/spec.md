@@ -574,9 +574,10 @@ every credential, account and transaction here is synthetic
   Source: FIBR-0019 § 6 (FIBR-0571).
 
 - **INV-31** — The recovery-code field is masked until the user asks to see it,
-  and again on submit; a vault with no code offers no button. A shown code fits
+  and again on submit and for any wait; a vault with no code offers no button. A shown code fits
   its field, and cannot be selected or copied; Undo brings no earlier code back.
-  The field last submitted gets the focus back once it can be used again.
+  The field last submitted gets the focus back once it can be used again, unless
+  the user has moved to another control.
   *Test:* `test_recovery_unlock.py`, the `test_FIBR0505_` tests on the field.
   Source: FIBR-0019 § 4.6, security-model T13 (FIBR-0505).
 - **INV-32** — A disk error on the recovery route is shown and not charged to

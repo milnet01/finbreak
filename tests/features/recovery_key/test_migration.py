@@ -3041,3 +3041,37 @@ def test_FIBR0544_s6_removes_a_crashed_copys_temp_files(
 
     after = sorted(p.name for p in vault_path.parent.glob("*.tmp"))
     assert after == [], f"a completed migration left the copy's temp files: {after}"
+
+
+def test_FIBR0578_the_rollback_copy_takes_the_live_journal(tmp_path: Path) -> None:
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "journal")
+    _suffixed(vault_path, "-journal").write_bytes(b"its crash recovery")
+    copy_vault, _copy_sidecar = write_rollback_copy(vault_path, sidecar_path)
+    assert _suffixed(copy_vault, "-journal").read_bytes() == b"its crash recovery"
+
+
+def test_FIBR0578_each_rollback_step_is_on_disk_before_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A power cut could keep the sidecar's rename and lose the database's, which
+    leaves a sidecar no password opens the database with."""
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "order")
+    write_rollback_copy(vault_path, sidecar_path)
+    events: list[str] = []
+    real_replace, real_drop = os.replace, vault_migration._drop_wal_siblings
+
+    def replace(src: Any, dst: Any) -> None:
+        events.append(Path(dst).name)
+        real_replace(src, dst)
+
+    def drop(db_path: Path) -> None:
+        events.append("drop")
+        real_drop(db_path)
+
+    monkeypatch.setattr(vault_migration.os, "replace", replace)
+    monkeypatch.setattr(vault_migration, "_drop_wal_siblings", drop)
+    monkeypatch.setattr(
+        vault_migration, "fsync_dir", lambda _folder: events.append("flush")
+    )
+    vault_migration.restore_rollback_copy(vault_path, sidecar_path)
+    assert events == ["drop", "flush", "vault.db", "flush", "vault.kdf.json", "flush"]

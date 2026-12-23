@@ -473,3 +473,24 @@ def test_FIBR0579_a_launch_that_loses_the_race_builds_no_window(
     assert asked[0] is False and asked[-1] is True, asked
     assert owner[0] is not None
     owner[0].close()
+
+
+def test_FIBR0579_a_start_that_fails_lets_the_next_one_speak(
+    qapp, name, monkeypatch, app_run_isolation
+):
+    """While the message is up, a second launch must show it too, not exit silently
+    because finbreak is "already running"."""
+    from finbreak import app as app_mod
+    from finbreak.errors import VaultStateError
+
+    def broken(*_a, **_k):
+        raise VaultStateError("one file")
+
+    running: list[bool] = []
+    monkeypatch.setattr(
+        app_mod.QMessageBox,
+        "critical",
+        lambda *_a: running.append(single_instance.another_instance_is_running(name)),
+    )
+    code, _service = _run_app(monkeypatch, name, broken)
+    assert code == 1 and running == [False]

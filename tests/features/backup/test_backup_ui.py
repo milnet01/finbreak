@@ -768,6 +768,10 @@ def test_FIBR0575_a_file_lost_after_a_restore_costs_nothing_more(qtbot, tmp_path
     assert {name: files[name] for name in original} == original
     kept = [name for name, data in files.items() if data == content]
     assert len(kept) == 1 and kept[0].startswith(survivor.name + "."), kept
+    # That restore did finish, so the message may not blame it alone, and it says
+    # where the newer file is (FIBR-0580).
+    text = _notice(window)
+    assert "went missing" in text and str(vault_p.parent) in text, text
 
 
 @pytest.mark.parametrize("older_set", [False, True])
@@ -1907,10 +1911,22 @@ def test_FIBR0580_a_recovered_vault_says_which_password_opens_it(qtbot, tmp_path
     window = MainWindow(AuthService(vault_p, sidecar_p))
     qtbot.addWidget(window)
     text = _notice(window)
-    assert "before" in text and "master password" in text, text
+    assert "before the last restore" in text and "master password" in text, text
+    assert "restore your backup again" in text, text
 
     window._show_unlock()
     assert _notice(window) == text, "kept until a vault is open"
+    again = MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(again)
+    assert _notice(again) == text, "a user who is refused may well restart finbreak"
+
+    again._service.unlock(bytearray(_PW))
+    again._on_recovery_unlocked()  # opened, though its new password is still owed
+    again._lock()
+    assert _notice(again) == ""
+    last = MainWindow(AuthService(vault_p, sidecar_p))
+    qtbot.addWidget(last)
+    assert _notice(last) == "", "nor at the next start"
 
 
 def test_FIBR0580_a_finished_first_restore_names_the_new_password(
@@ -1942,6 +1958,7 @@ def test_FIBR0580_a_later_restore_ends_the_notice(qtbot, tmp_path, monkeypatch):
     assert _notice(window), "precondition: recovery ran"
     window._open_restore()
     dialog = window._dialog
+    assert isinstance(dialog, BackupRestoreDialog)
     dialog._source_field.setText(str(fbk))
     dialog._backup_password.setText(_BACKUP_PW)
     dialog._new_master.setText(_M2)
@@ -1964,16 +1981,23 @@ def test_FIBR0580_an_ordinary_start_says_nothing(qtbot, paths):
 # --------------------------------------------------------------------------- #
 # FIBR-0577 — the copy kept from before an upgrade
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("whole", [True, False])
+@pytest.mark.parametrize(
+    ("names", "asks"),
+    [
+        (["vault.db.pre-v2", "vault.kdf.json.pre-v2"], True),
+        (["vault.db.pre-v2"], False),  # half a pair opens nothing
+        (["vault.db.migrating"], True),  # its key is in the live sidecar
+    ],
+    ids=["whole pair", "half a pair", "half-done upgrade"],
+)
 def test_FIBR0577_a_restore_asks_before_it_deletes_the_pre_upgrade_copy(
-    qtbot, tmp_path, monkeypatch, whole
+    qtbot, tmp_path, monkeypatch, names, asks
 ):
     """A finished restore deletes the pair an upgrade kept, and with a damaged live
     vault that can be the only good copy."""
     from finbreak.ui import main_window
 
     window, service, dest = _restore_window(qtbot, tmp_path, over_a_vault=True)
-    names = ["vault.db.pre-v2", "vault.kdf.json.pre-v2"][: 2 if whole else 1]
     for name in names:
         (dest / name).write_bytes(b"the vault before the upgrade")
     before = _files(dest)
@@ -1985,10 +2009,10 @@ def test_FIBR0577_a_restore_asks_before_it_deletes_the_pre_upgrade_copy(
 
     monkeypatch.setattr(main_window.QMessageBox, "warning", ask)
     window._on_restore_requested()
-    if whole:
+    if asks:
         assert len(asked) == 1 and str(dest) in asked[0], asked
         assert _files(dest) == before
-    else:  # half a pair opens nothing, so there is nothing to ask about
+    else:
         assert asked == []
         service.lock()
 
@@ -2047,6 +2071,20 @@ def test_FIBR0578_recovery_brings_the_journal_back(qtbot, tmp_path):
     files = _files(dest)
     assert {n: files[n] for n in original} == original
     assert files["vault.db-journal"] == b"its journal"
+
+
+def test_FIBR0578_recovery_sets_a_stray_journal_aside(qtbot, tmp_path):
+    from finbreak.ui.main_window import MainWindow
+
+    vault_p, sidecar_p, _original = _broken_off(qtbot, tmp_path, older_set=False)
+    dest = vault_p.parent
+    (dest / "vault.db-journal").write_bytes(b"the half-installed one's")
+    qtbot.addWidget(MainWindow(AuthService(vault_p, sidecar_p)))
+    assert not (dest / "vault.db-journal").exists()
+    kept = [
+        n for n, data in _files(dest).items() if data == b"the half-installed one's"
+    ]
+    assert len(kept) == 1 and kept[0].endswith(".aside"), kept
 
 
 def test_FIBR0578_the_pre_upgrade_copy_is_not_put_beside_a_stray_journal(paths):

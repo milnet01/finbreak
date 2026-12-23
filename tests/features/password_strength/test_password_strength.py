@@ -61,17 +61,32 @@ def test_it_is_advisory_only_and_never_blocks(paths):
 
 @pytest.mark.parametrize("password", ["aaaa", "short", "twelve chars"])
 @pytest.mark.parametrize("language", ["ar", "es", "fr", "hi", "zh_CN"])
-def test_FIBR0505_the_advice_is_translated(qapp, language, password):
+def test_FIBR0505_the_advice_is_translated(qtbot, qapp, language, password):
     from importlib.resources import files
 
     from PySide6.QtCore import QTranslator
+    from PySide6.QtWidgets import QLineEdit
+
+    from finbreak.ui._widgets import PasswordStrengthLabel
 
     advice = assess(password).advice
     assert advice, "precondition: this password gets advice"
     translator = QTranslator()
     catalog = files("finbreak") / "data" / "i18n" / f"finbreak_{language}.qm"
     assert translator.load(str(catalog))
-    assert translator.translate("Refusal", str(advice))
+    translated = translator.translate("Refusal", str(advice))
+    assert translated
+
+    field = QLineEdit()
+    label = PasswordStrengthLabel(field, "advice")
+    qtbot.addWidget(field)
+    qtbot.addWidget(label)
+    qapp.installTranslator(translator)
+    try:
+        field.setText(password)
+        assert label.text() == translated
+    finally:
+        qapp.removeTranslator(translator)
 
 
 # --------------------------------------------------------------------------- #

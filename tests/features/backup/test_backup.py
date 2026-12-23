@@ -2329,7 +2329,7 @@ def test_export_refuses_a_destination_that_is_the_live_vault(tmp_path, target) -
     auth.lock()
 
 
-@pytest.mark.parametrize("suffix", ["-wal", "-shm"])
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
 def test_FIBR0404_export_refuses_the_live_vaults_wal_files(tmp_path, suffix) -> None:
     """The live-vault guard compared only vault.db and its sidecar, so a
     destination naming vault.db-wal or vault.db-shm - files the open connection

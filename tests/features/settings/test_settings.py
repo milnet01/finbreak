@@ -503,7 +503,8 @@ def test_FIBR0505_a_save_short_of_memory_is_reported(qtbot, service, monkeypatch
 
     dialog = SettingsDialog(service, "ZAR")
     qtbot.addWidget(dialog)
-    dialog.show()
+    saved: list[bool] = []
+    dialog.saved.connect(lambda: saved.append(True))
     told: list[str] = []
     monkeypatch.setattr(
         QMessageBox, "warning", staticmethod(lambda _p, _t, text: told.append(text))
@@ -515,7 +516,7 @@ def test_FIBR0505_a_save_short_of_memory_is_reported(qtbot, service, monkeypatch
     monkeypatch.setattr(service, "save_settings", exhausted)
     dialog._on_save()  # must not raise
     assert len(told) == 1 and "could not be saved" in told[0], told
-    assert dialog.isVisible(), "still open to retry"
+    assert saved == [], "the shell closes Settings on this signal"
 
 
 def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(

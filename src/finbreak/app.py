@@ -174,6 +174,10 @@ def run(argv: list[str] | None = None) -> int:
             language_controller=language_controller,
         )
     except VaultStateError as exc:
+        # Let go first: a second launch must show this too, not exit in silence
+        # because finbreak is "already running".
+        if guard is not None:
+            guard.close()
         QMessageBox.critical(None, "finbreak", broken_vault_text(exc))
         return 1
 

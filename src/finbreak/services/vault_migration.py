@@ -622,6 +622,7 @@ def _swap_database(vault_path: Path, migrating_db: Path) -> None:
     """
     _drop_wal_siblings(vault_path)
     _drop_wal_siblings(migrating_db)
+    fsync_dir(vault_path.parent)  # gone for certain before the new database lands
     os.replace(migrating_db, vault_path)
     fsync_dir(vault_path.parent)
 
@@ -666,8 +667,7 @@ def migration_artefacts(vault_path: Path, sidecar_path: Path) -> list[Path]:
     Two callers need the list and neither can own it: ``services/auth.py``
     deletes it on "start over" (security-model INV-12) and ``services/backup.py``
     prunes it after a restore has superseded the whole vault (FIBR-0337 M5).
-    auth enumerated it by hand, reaching into this module's private
-    ``JOURNAL_SUFFIXES`` to do so, and backup named none of it.
+    Neither enumerates it by hand.
 
     A fixed name says nothing about it existing, so every caller unlinks with
     ``missing_ok``. The temp files a crash left have random names and are
@@ -696,21 +696,18 @@ def _rollback_temp_files(vault_path: Path, sidecar_path: Path) -> list[Path]:
 def rollback_copy_paths(vault_path: Path, sidecar_path: Path) -> tuple[Path, Path]:
     """Where D8's pre-upgrade pair sits, as a PAIR.
 
-    Every caller is in this module: :func:`rollback_copy_is_usable` verifies
-    the pair together, :func:`restore_rollback_copy` moves it in a fixed order,
-    and :func:`rollback_copy_taken_at` reads the sidecar half's file time. So
-    this is the one place the two suffixes are derived side by side, and the
-    ordering of the returned tuple is part of it.
-
-    It said "the UI's offer needs to name it", and the offer shipped naming no
-    path — ``ui/unlock.py``'s ``_rollback_offer`` describes the copy in words
-    and never shows where it is. Nothing outside this module calls this at all
-    (FIBR-0310 R7).
+    The one place the two suffixes are derived side by side; callers rely on the
+    order of the returned tuple.
     """
     return (
         _suffixed(vault_path, ROLLBACK_SUFFIX),
         _suffixed(sidecar_path, ROLLBACK_SUFFIX),
     )
+
+
+def migrating_copy_path(vault_path: Path) -> Path:
+    """The upgraded copy S1 builds, kept where the live vault cannot be read."""
+    return _suffixed(vault_path, MIGRATING_SUFFIX)
 
 
 def rollback_copy_is_usable(
@@ -784,6 +781,9 @@ def restore_rollback_copy(vault_path: Path, sidecar_path: Path) -> None:
     """
     copy_vault, copy_sidecar = rollback_copy_paths(vault_path, sidecar_path)
     _drop_wal_siblings(vault_path)
+    # Each step on disk before the next, or a power loss may keep a later one and
+    # lose an earlier.
+    fsync_dir(vault_path.parent)
     os.replace(copy_vault, vault_path)
     for suffix in JOURNAL_SUFFIXES:
         sibling = _suffixed(copy_vault, suffix)
@@ -794,13 +794,13 @@ def restore_rollback_copy(vault_path: Path, sidecar_path: Path) -> None:
                 suffix,
             )
             os.replace(sibling, _suffixed(vault_path, suffix))
+    fsync_dir(vault_path.parent)
     os.replace(copy_sidecar, sidecar_path)
     # The copies' own bytes are already durable -- write_rollback_copy fsyncs each
     # as a file when S0 takes it. What the renames above leave undone is the
     # directory ENTRY each one creates, on the last-resort route: the user has
     # just been told their pre-upgrade vault is back (FIBR-0313 M3).
-    for directory in {vault_path.parent, sidecar_path.parent}:
-        fsync_dir(directory)
+    fsync_dir(sidecar_path.parent)
     log.info("the pre-upgrade copy was restored over the live pair")
 
 

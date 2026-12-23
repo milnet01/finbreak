@@ -1614,6 +1614,16 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>finbreak n’a pas pu effacer le coffre-fort, et une partie a peut-être déjà été effacée. Veuillez réessayer.</translation>
     </message>
     <message>
+        <source>A restore did not finish, or a vault file went missing, so finbreak put back the vault you had before the last restore. Unlock it with the master password you used for that vault, or restore your backup again.
+
+Any newer vault file it found is still in this folder:
+{folder}</source>
+        <translation>Une restauration ne s’est pas terminée, ou un fichier du coffre-fort a disparu ; finbreak a donc remis en place le coffre-fort que vous aviez avant la dernière restauration. Déverrouillez-le avec le mot de passe principal que vous utilisiez pour ce coffre-fort, ou restaurez à nouveau votre sauvegarde.
+
+Tout fichier de coffre-fort plus récent qu’il a trouvé est toujours dans ce dossier :
+{folder}</translation>
+    </message>
+    <message>
         <source>Restore failed</source>
         <translation>Échec de la restauration</translation>
     </message>
@@ -1636,10 +1646,6 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>Cette sauvegarde n&apos;a pas pu être restaurée. Vérifiez le fichier et le mot de passe de la sauvegarde, puis réessayez.</translation>
-    </message>
-    <message>
-        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
-        <translation>La dernière restauration ne s’est pas terminée ; finbreak a donc remis en place le coffre-fort que vous aviez avant. Déverrouillez-le avec le mot de passe principal que vous utilisiez pour ce coffre-fort, ou restaurez à nouveau votre sauvegarde.</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>

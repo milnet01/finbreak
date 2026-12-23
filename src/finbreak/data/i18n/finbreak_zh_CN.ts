@@ -1609,6 +1609,16 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>finbreak 无法清除保险库，且其中一部分可能已被清除。请重试。</translation>
     </message>
     <message>
+        <source>A restore did not finish, or a vault file went missing, so finbreak put back the vault you had before the last restore. Unlock it with the master password you used for that vault, or restore your backup again.
+
+Any newer vault file it found is still in this folder:
+{folder}</source>
+        <translation>某次恢复没有完成，或某个保险库文件丢失，因此 finbreak 放回了您在上次恢复之前的保险库。请用该保险库的主密码解锁，或重新恢复您的备份。
+
+它找到的任何较新的保险库文件仍在此文件夹中：
+{folder}</translation>
+    </message>
+    <message>
         <source>Restore failed</source>
         <translation>恢复失败</translation>
     </message>
@@ -1631,10 +1641,6 @@ Leave every file in that folder alone: do not delete, move or rename any of them
     <message>
         <source>That backup couldn&apos;t be restored. Check the file and the backup password, then try again.</source>
         <translation>无法恢复该备份。请检查文件和备份密码后重试。</translation>
-    </message>
-    <message>
-        <source>The last restore did not finish, so finbreak put back the vault you had before it. Unlock it with the master password you used for that vault, or restore your backup again.</source>
-        <translation>上次恢复没有完成，因此 finbreak 放回了您之前的保险库。请用该保险库的主密码解锁，或重新恢复您的备份。</translation>
     </message>
     <message>
         <source>The last restore was cut short, and finbreak has now finished it. Unlock with the new master password you chose for that restore.</source>
