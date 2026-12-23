@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal, InvalidOperation
-from typing import cast
+from typing import NamedTuple, cast
 
 from PySide6.QtCore import QLocale
 from PySide6.QtGui import QColor
@@ -27,12 +27,28 @@ from PySide6.QtGui import QColor
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.models import NegativeStyle
 from finbreak.services.currency import CURRENCY_SYMBOLS
+from finbreak.ui.icons import _is_dark_theme
 
-# Direction tints for money display when colour is on (FIBR-0105 D3). Fixed
-# mid-tones chosen to read on the dark-default theme (ADR-0010) and stay legible
-# on light; palette-adaptive re-tinting is FIBR-0127.
-NEGATIVE_TEXT = QColor(224, 108, 117)  # soft red — money out
-POSITIVE_TEXT = QColor(152, 195, 121)  # soft green — money in
+
+class AmountColours(NamedTuple):
+    """The direction tints for money when colour is on (FIBR-0105 D3)."""
+
+    positive: QColor  # money in
+    negative: QColor  # money out
+
+
+# Two pairs, because no one colour reaches WCAG 1.4.3's 4.5:1 on both a light and
+# a dark background (FIBR-0596). FIBR-0127 INV-4b holds each pair to that on
+# every theme of its kind.
+AMOUNT_ON_LIGHT = AmountColours(QColor("#33691e"), QColor("#a8323c"))
+AMOUNT_ON_DARK = AmountColours(QColor("#98c379"), QColor("#e4757e"))
+
+
+def amount_colours() -> AmountColours:
+    """The pair for the theme on screen now. Read it at each render, never keep
+    it: a live theme switch changes the answer."""
+    return AMOUNT_ON_DARK if _is_dark_theme() else AMOUNT_ON_LIGHT
+
 
 # The AMBIGUOUS shape (FIBR-0219 § 4.5 step 3): digits, then any number of
 # separator-plus-digits groups, then a FINAL separator followed by exactly three

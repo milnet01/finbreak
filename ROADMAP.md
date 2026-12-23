@@ -8533,7 +8533,7 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Kind: fix.
   Source: snatch session, 2026-12-23.
 
-- 📋 [FIBR-0596] **Red and green amounts are too pale to read in the light themes.**
+- ✅ [FIBR-0596] **Red and green amounts are too pale to read in the light themes.**
   The amount colours are two fixed values, NEGATIVE_TEXT and POSITIVE_TEXT in
   ui/_amount.py, the same in every theme (ThemeTokens' docstring calls them
   fixed mid-tones, D9). Measured 2026-12-23 with theme._relative_luminance, the
@@ -8547,6 +8547,10 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Seen in the 1.2.0 screenshots (assets/screenshots/ledger). Darker values for
   the light themes would fix it; extend the INV-4a contrast harness to them.
   Priority: 2 — it affects every amount on screen in half the themes.
+  Fixed 2026-12-23: one amount pair for light themes and one for dark
+  (ui/_amount.py), each at 4.5:1 or better on window, base and alt_base.
+  A live theme switch recolours amounts, trend bars and the forecast
+  line. docs/specs/FIBR-0127.md D9 and INV-4b amended.
   **Layman:** In the light colour themes, money amounts are written in very pale red and green, so they are hard to read.
   Kind: accessibility.
   Source: in-session-2026-12-23.

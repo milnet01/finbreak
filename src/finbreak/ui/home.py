@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QTreeWidget,
     QTreeWidgetItem,
+    QTreeWidgetItemIterator,
     QVBoxLayout,
     QWidget,
 )
@@ -70,8 +71,7 @@ from finbreak.services.reporting import (
     ReportPrefs,
 )
 from finbreak.ui._amount import (
-    NEGATIVE_TEXT,
-    POSITIVE_TEXT,
+    amount_colours,
     format_amount,
     format_count,
 )
@@ -82,6 +82,7 @@ from finbreak.ui.charts import (
     build_breakdown_donut,
     build_trend_chart,
     replace_chart,
+    screen_chart_theme,
 )
 from finbreak.ui.month_summary import MonthSummaryStrip
 
@@ -91,7 +92,8 @@ log = logging.getLogger(__name__)
 def _net_colour(net: Decimal) -> QColor:
     """A net figure's sign colour. Zero is green, no shortfall, unlike a zero
     Amount on the Transactions tab, which stays uncoloured (FIBR-0143 D5)."""
-    return POSITIVE_TEXT if net >= 0 else NEGATIVE_TEXT
+    colours = amount_colours()
+    return colours.positive if net >= 0 else colours.negative
 
 
 @dataclass
@@ -135,6 +137,9 @@ class HomeView(QWidget):
         self._recurring = recurring
         self._alerts = alerts
         self._month_summary = month_summary
+        # What the Net strip and recurring card last drew, for retint_amounts().
+        self._net_shown: tuple[Summary, str] | None = None
+        self._recurring_shown: tuple[RecurringSummary, str] | None = None
         self._amount_prefs = amount_prefs or AmountPrefs(NegativeStyle.MINUS, True)
         # Guards the programmatic selector loads from re-triggering a persist.
         self._loading = False
@@ -505,12 +510,12 @@ class HomeView(QWidget):
         )
         # Node → column map (load-bearing: drill_down order ≠ display order, D2). The
         # branch colour is gated on amount_prefs.colour; Transfers has no sign colour.
-        coloured = self._amount_prefs.colour
+        colours = amount_colours() if self._amount_prefs.colour else None
         self._render_column(
-            "expenditure", spending, NEGATIVE_TEXT if coloured else None, currency
+            "expenditure", spending, colours.negative if colours else None, currency
         )
         self._render_column(
-            "income", income, POSITIVE_TEXT if coloured else None, currency
+            "income", income, colours.positive if colours else None, currency
         )
         self._render_column("transfers", transfers, None, currency)
 
@@ -550,6 +555,7 @@ class HomeView(QWidget):
     def _render_net(self, summary: Summary, currency: str) -> None:
         """The slim Net strip (D4/INV-6): Summary.net, sign-coloured when the pref is
         on — the identical logic the old Net tile used, moved not rewritten."""
+        self._net_shown = (summary, currency)
         style = self._amount_prefs.negative_style
         # One message, not "Net" joined to the amount by an f-string: a translator
         # given the label alone cannot put it after the number, which some
@@ -575,9 +581,7 @@ class HomeView(QWidget):
         style = self._amount_prefs.negative_style
         col.name.setText(node.label)
         col.total.setText(format_amount(node.amount, currency, style))
-        header_style = f"color: {branch_colour.name()}" if branch_colour else ""
-        col.name.setStyleSheet(header_style)
-        col.total.setStyleSheet(header_style)
+        self._tint_header(col, branch_colour)
 
         slices = [(child.label, child.amount) for child in node.children]
         if slices:
@@ -598,11 +602,40 @@ class HomeView(QWidget):
         for child in node.children:
             self._add_node(root, child, branch_colour)
 
+    @staticmethod
+    def _tint_header(col: _Column, branch_colour: QColor | None) -> None:
+        header_style = f"color: {branch_colour.name()}" if branch_colour else ""
+        col.name.setStyleSheet(header_style)
+        col.total.setStyleSheet(header_style)
+
+    def retint_amounts(self) -> None:
+        """Recolour the figures already drawn, after a live theme switch
+        (FIBR-0596). Not a ``refresh()``: that collapses the breakdown lists the
+        user has opened. The charts are the shell's to recolour."""
+        if not self._amount_prefs.colour:
+            return
+        if self._net_shown is not None:
+            self._render_net(*self._net_shown)
+        if self._recurring_shown is not None:
+            self._render_recurring(*self._recurring_shown)
+        colours = amount_colours()
+        for key, colour in (
+            ("expenditure", colours.negative),
+            ("income", colours.positive),
+        ):
+            col = self._columns[key]
+            self._tint_header(col, colour)
+            items = QTreeWidgetItemIterator(col.tree)
+            while (item := items.value()) is not None:
+                item.setForeground(1, QBrush(colour))
+                items += 1
+
     def _render_recurring(self, summary: RecurringSummary, currency: str) -> None:
         """The recurring card body (D5/INV-5): a three-figure In / Out / Net row over
         the confirmed monthly totals, or a single hint line when nothing is confirmed.
         In/Out colours are forced by role (Out is an outflow though its value is
         positive); Net follows its sign. Rebuilt each refresh."""
+        self._recurring_shown = (summary, currency)
         while self._recurring_grid.count():
             item = self._recurring_grid.takeAt(0)
             widget = item.widget() if item is not None else None
@@ -628,17 +661,18 @@ class HomeView(QWidget):
             )
             return
         self._recurring_grid.addWidget(QLabel(self.tr("Per month")), 0, 0, 1, 3)
+        colours = amount_colours()
         figures = (
             (
                 self.tr("In"),
                 summary.monthly_in,
-                POSITIVE_TEXT,
+                colours.positive,
                 "dashboard_recurring_in",
             ),
             (
                 self.tr("Out"),
                 summary.monthly_out,
-                NEGATIVE_TEXT,
+                colours.negative,
                 "dashboard_recurring_out",
             ),
             (
@@ -690,15 +724,7 @@ class HomeView(QWidget):
         self._alerts_button.setEnabled(count > 0)
 
     def _chart_theme(self) -> ChartTheme:
-        """The on-screen theme: text from the live palette (ADR-0010 dark default),
-        the fixed FIBR-0105 positive/negative colours, transparent background — so
-        the shared builders reproduce the FIBR-0012 dashboard exactly (D3)."""
-        return ChartTheme(
-            text=self.palette().text().color(),
-            positive=POSITIVE_TEXT,
-            negative=NEGATIVE_TEXT,
-            background=None,
-        )
+        return screen_chart_theme(self.palette().text().color())
 
     def _render_trend(self, trend: list[MonthlyTotal]) -> None:
         replace_chart(

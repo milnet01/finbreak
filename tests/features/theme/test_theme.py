@@ -8,21 +8,31 @@ can't leak into a sibling suite (D12). No network, no real data.
 """
 
 import dataclasses
+from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
+from PySide6.QtCharts import QBarSeries, QLineSeries
 from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPalette
-from PySide6.QtWidgets import QApplication, QComboBox, QTableView, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QLabel,
+    QTableView,
+    QWidget,
+)
 
 from conftest import _PW
 from finbreak import paths
 from finbreak.datetime_format import today as app_today
+from finbreak.models import RecurringSummary
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
 from finbreak.services.reporting import MODE_CURRENT_MONTH
 from finbreak.services.transactions import TransactionService
 from finbreak.ui import theme
+from finbreak.ui._amount import AMOUNT_ON_DARK, AMOUNT_ON_LIGHT, amount_colours
 from finbreak.ui.main_window import MainWindow
 from finbreak.ui.settings import SettingsDialog
 from finbreak.vault import Vault
@@ -321,6 +331,22 @@ def test_INV4a_selected_row_text_meets_wcag_on_every_theme():
         if ratio < 4.5:
             failures.append(f"{tid}: {hi.name()} on {accent.name()} = {ratio:.2f}:1")
     assert not failures, "selected-row text below WCAG 4.5:1 — " + "; ".join(failures)
+
+
+def test_INV4b_amount_colours_meet_wcag_on_every_theme(qapp, theme_isolation):
+    """Every figure in the app is drawn in these (FIBR-0596). The one fixed pair
+    scored 1.46-2.76 on the three light themes. Checked on each background an
+    amount can sit on: the window, a table row and a striped row."""
+    controller = theme.ThemeController(_app())
+    failures = []
+    for tid, spec in theme.THEMES.items():
+        controller.set_theme(tid, persist=False)
+        for direction, colour in amount_colours()._asdict().items():
+            for place in ("window", "base", "alt_base"):
+                ratio = _wcag_contrast(colour, getattr(spec.tokens, place))
+                if ratio < 4.5:
+                    failures.append(f"{tid} {direction} on {place} = {ratio:.2f}:1")
+    assert not failures, "amounts below WCAG 4.5:1 — " + "; ".join(failures)
 
 
 def test_INV4b_live_muted_text_meets_wcag_on_every_theme():
@@ -744,3 +770,77 @@ def test_FIBR0573_charts_follow_a_live_theme_switch(qtbot, service, theme_isolat
     assert label_colours() == {after}
     assert before != {after}
     assert opened.isExpanded()
+
+
+def test_FIBR0596_amounts_follow_a_live_theme_switch(qtbot, service, theme_isolation):
+    """Labels, list rows and chart shapes take their amount colour as they are
+    drawn, so a switch must recolour each one, and leave an opened list open."""
+    account = AccountService(service.vault).list_accounts()[0]
+    first = app_today().replace(day=1).isoformat()
+    for amount in ("-10.00", "25.00"):
+        TransactionService(service.vault).add_transaction(
+            account.id, first, amount, "x"
+        )
+    controller = theme.ThemeController(_app())
+    controller.set_theme("midnight", persist=False)
+    window = MainWindow(service, theme_controller=controller)
+    qtbot.addWidget(window)
+    window._enter_unlocked()
+    home, forecast = window._home_tab, window._forecast_tab
+    assert home is not None and forecast is not None
+    home._period_selector.setCurrentIndex(
+        home._period_selector.findData(MODE_CURRENT_MONTH)
+    )
+    forecast.refresh()
+    # Drawn directly: a confirmed recurring item needs months of history.
+    home._render_recurring(
+        RecurringSummary(Decimal("25"), Decimal("10"), Decimal("15")), "ZAR"
+    )
+
+    def leaf(key: str):
+        """The deepest row, so a recolour that stops at the top level fails."""
+        item = home._columns[key].tree.topLevelItem(0)
+        assert item is not None
+        while (child := item.child(0)) is not None:
+            item.setExpanded(True)
+            item = child
+        return item
+
+    leaves = {key: leaf(key) for key in ("income", "expenditure")}
+
+    def drawn() -> dict[str, set[str]]:
+        def style(name: str) -> str:
+            label = home.findChild(QLabel, name)
+            assert label is not None
+            return label.styleSheet().removeprefix("color: ")
+
+        bars = home._trend_chart.chart().series()[0]
+        line = forecast._chart_view.chart().series()[0]
+        assert isinstance(bars, QBarSeries) and isinstance(line, QLineSeries)
+        income, spending = bars.barSets()
+        return {
+            "positive": {
+                *(style(f"dashboard_{part}_income") for part in ("heading", "total")),
+                *(style(f"dashboard_{part}") for part in ("net", "recurring_in")),
+                leaves["income"].foreground(1).color().name(),
+                income.color().name(),
+                line.pen().color().name(),
+            },
+            "negative": {
+                *(
+                    style(f"dashboard_{part}_expenditure")
+                    for part in ("heading", "total")
+                ),
+                style("dashboard_recurring_out"),
+                leaves["expenditure"].foreground(1).color().name(),
+                spending.color().name(),
+            },
+        }
+
+    def expected(pair) -> dict[str, set[str]]:
+        return {name: {colour.name()} for name, colour in pair._asdict().items()}
+
+    assert drawn() == expected(AMOUNT_ON_DARK)
+    controller.set_theme("ledger", persist=False)
+    assert drawn() == expected(AMOUNT_ON_LIGHT)
+    assert all(item.parent().isExpanded() for item in leaves.values())

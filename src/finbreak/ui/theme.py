@@ -35,8 +35,8 @@ class ThemeTokens:
     ``attention`` — the per-theme warning colour the Home Alerts button fills with
     (FIBR-0185), so no hard-coded red leaks past the theme. ``is_dark`` drives the
     picker's Light/Dark grouping (INV-9) and the stylesheet gradient direction (D7).
-    No ``positive`` / ``negative`` amount tokens — amounts keep their fixed
-    mid-tones (D9)."""
+    No ``positive`` / ``negative`` amount tokens — ``_amount.py`` holds one
+    pair for light themes and one for dark (D9)."""
 
     window: QColor
     base: QColor

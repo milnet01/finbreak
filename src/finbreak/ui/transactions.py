@@ -55,7 +55,7 @@ from finbreak.services.preferences import (
 )
 from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT, format_amount
+from finbreak.ui._amount import amount_colours, format_amount
 from finbreak.ui._clipboard import ClipboardAutoClear, system_clipboard_guard
 from finbreak.ui._table_state import enable_sorting, remember_columns
 from finbreak.ui._widgets import add_grouped_categories, select_combo_data
@@ -166,7 +166,8 @@ class TransactionsModel(QAbstractTableModel):
             and render.amount_prefs.colour
             and display != 0  # zero has no direction (FIBR-0105 INV-4)
         ):
-            return QBrush(NEGATIVE_TEXT if display < 0 else POSITIVE_TEXT)
+            colours = amount_colours()
+            return QBrush(colours.negative if display < 0 else colours.positive)
         if (
             role == Qt.ItemDataRole.ToolTipRole
             and column == _COL_CATEGORY

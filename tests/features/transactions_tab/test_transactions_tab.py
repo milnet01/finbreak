@@ -511,7 +511,7 @@ def test_FIBR0105_amount_colour_marks_direction_when_on(qtbot, service, monkeypa
     from PySide6.QtCore import Qt
 
     from finbreak.services.preferences import AmountPrefs
-    from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT
+    from finbreak.ui._amount import amount_colours
 
     _COL_DATE = 0
     view = _stub_view(
@@ -523,8 +523,8 @@ def test_FIBR0105_amount_colour_marks_direction_when_on(qtbot, service, monkeypa
     qtbot.addWidget(view)
     model = view._table.model()
     fg = Qt.ItemDataRole.ForegroundRole
-    assert model.index(0, _COL_AMOUNT).data(fg).color() == NEGATIVE_TEXT
-    assert model.index(1, _COL_AMOUNT).data(fg).color() == POSITIVE_TEXT
+    assert model.index(0, _COL_AMOUNT).data(fg).color() == amount_colours().negative
+    assert model.index(1, _COL_AMOUNT).data(fg).color() == amount_colours().positive
     assert model.index(2, _COL_AMOUNT).data(fg) is None
     assert model.index(0, _COL_DATE).data(fg) is None
 
@@ -535,7 +535,7 @@ def test_FIBR0105_amount_colour_off_sets_no_foreground(qtbot, service, monkeypat
     from PySide6.QtCore import Qt
 
     from finbreak.services.preferences import AmountPrefs
-    from finbreak.ui._amount import NEGATIVE_TEXT
+    from finbreak.ui._amount import amount_colours
 
     view = _stub_view(
         service,
@@ -546,7 +546,7 @@ def test_FIBR0105_amount_colour_off_sets_no_foreground(qtbot, service, monkeypat
     qtbot.addWidget(view)
     model = view._table.model()
     fg = Qt.ItemDataRole.ForegroundRole
-    assert model.index(0, _COL_AMOUNT).data(fg).color() == NEGATIVE_TEXT
+    assert model.index(0, _COL_AMOUNT).data(fg).color() == amount_colours().negative
     view.set_amount_prefs(AmountPrefs("minus", False))
     assert model.index(0, _COL_AMOUNT).data(fg) is None
     assert model.index(1, _COL_AMOUNT).data(fg) is None

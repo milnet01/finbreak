@@ -21,6 +21,12 @@ signaling per
 
 ## [Unreleased]
 
+### Fixed
+
+- **Red and green amounts are easy to read in the light themes** (FIBR-0596)
+  They were very pale in Ledger, Parchment and Mint. Red is also slightly brighter
+  in the dark themes. Charts and PDF reports use the same darker colours.
+
 ## [1.2.0] - 2026-12-23
 
 **Theme:** Safer backups and restores, and a currency for each account.

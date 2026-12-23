@@ -47,9 +47,14 @@ from finbreak.services.transactions import (
     read_minor_unit_exponent,
     to_display_decimal,
 )
-from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT, format_amount
+from finbreak.ui._amount import format_amount
 from finbreak.ui._table_state import remember_columns
-from finbreak.ui.charts import ChartTheme, build_forecast_chart, replace_chart
+from finbreak.ui.charts import (
+    ChartTheme,
+    build_forecast_chart,
+    replace_chart,
+    screen_chart_theme,
+)
 
 # Column order is fixed so the qtbot cells are deterministically assertable (D9).
 _COL_DATE = 0
@@ -393,11 +398,5 @@ class ForecastWidget(QWidget):
 
     # -- chart theme ----------------------------------------------------------
     def _chart_theme(self) -> ChartTheme:
-        """On-screen theme: text from the live palette (ADR-0010 dark default), the
-        fixed FIBR-0105 positive/negative colours, transparent background — matching
-        the dashboard charts (D11)."""
-        return ChartTheme(
-            text=self.palette().text().color(),
-            positive=POSITIVE_TEXT,
-            negative=NEGATIVE_TEXT,
-        )
+        """The same on-screen theme as the dashboard charts (D11)."""
+        return screen_chart_theme(self.palette().text().color())

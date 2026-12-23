@@ -141,7 +141,7 @@ from finbreak.ui.backup_export import BackupExportDialog
 from finbreak.ui.backup_restore import BackupRestoreDialog
 from finbreak.ui.backup_verify import BackupVerifyDialog
 from finbreak.ui.categories import CategoriesWidget
-from finbreak.ui.charts import retint_chart
+from finbreak.ui.charts import retint_chart, screen_chart_theme
 from finbreak.ui.export_dialog import ExportDialog
 from finbreak.ui.first_run import FirstRunDialog
 from finbreak.ui.forecast import ForecastWidget
@@ -759,13 +759,17 @@ class MainWindow(QMainWindow):
             action.setIcon(toolbar_icon(name))
 
     def _retint_charts(self) -> None:
-        """Recolour every chart's labels in place (FIBR-0573). A refresh would do
-        it too, but collapses the breakdown lists the user has opened."""
+        """Recolour every chart, and Home's amounts, in place (FIBR-0573,
+        FIBR-0596). A refresh would do it too, but collapses the breakdown lists
+        the user has opened. The Transactions table needs nothing: it asks for
+        its colours at each paint."""
         if self._workspace is None or not shiboken6.isValid(self._workspace):
             return
-        text = self._workspace.palette().text().color()
+        chart_theme = screen_chart_theme(self._workspace.palette().text().color())
         for view in self._workspace.findChildren(QChartView):
-            retint_chart(view.chart(), text)
+            retint_chart(view.chart(), chart_theme)
+        if self._home_tab is not None:
+            self._home_tab.retint_amounts()
 
     # --- content + status --------------------------------------------------- #
     def _build_content(self) -> None:

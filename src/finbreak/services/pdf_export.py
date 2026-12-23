@@ -46,8 +46,7 @@ from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.text import mask_long_numbers
 from finbreak.ui._amount import (
-    NEGATIVE_TEXT,
-    POSITIVE_TEXT,
+    AMOUNT_ON_LIGHT,
     format_amount,
     format_count,
 )
@@ -123,8 +122,8 @@ _PDF_THEME = _PdfTheme(
     text="#1a1a1a",
     chart=ChartTheme(
         text=QColor("#1a1a1a"),
-        positive=POSITIVE_TEXT,
-        negative=NEGATIVE_TEXT,
+        positive=AMOUNT_ON_LIGHT.positive,
+        negative=AMOUNT_ON_LIGHT.negative,
         background=QColor("#ffffff"),
     ),
 )

@@ -8,8 +8,7 @@ raster) produces the same chart as the on-screen one without depending on any
 widget being shown (INV-9).
 
 * ``HomeView`` passes a ``ChartTheme`` built from its live ``palette().text()``
-  colour plus the fixed FIBR-0105 positive/negative colours — so on-screen
-  behaviour is unchanged from FIBR-0012.
+  colour plus the current theme's amount colours (``screen_chart_theme``).
 * The export passes its one explicit light ``ChartTheme`` (FIBR-0217 withdrew
   the dark PDF).
 
@@ -43,6 +42,7 @@ from PySide6.QtGui import QColor
 from finbreak.datetime_format import format_year
 from finbreak.models import CategorySpend, ForecastPoint, MonthlyTotal
 from finbreak.services.transactions import to_display_decimal
+from finbreak.ui._amount import amount_colours
 from finbreak.ui.language import ui_locale
 
 # The ordered categorical palette for the coloured (categorised) donut wedges
@@ -134,13 +134,35 @@ def replace_chart(view: QChartView, chart: QChart) -> None:
         old.deleteLater()
 
 
-def retint_chart(chart: QChart, text: QColor) -> None:
-    """Give a drawn chart's title, legend and axis labels the colour ``text``. The
-    builders set them once, so a live theme switch left them behind (FIBR-0573)."""
-    chart.setTitleBrush(text)
-    chart.legend().setLabelColor(text)
+def screen_chart_theme(text: QColor) -> ChartTheme:
+    """The on-screen theme: the caller's palette ``text``, the current theme's
+    amount colours, and a transparent background."""
+    colours = amount_colours()
+    return ChartTheme(text, positive=colours.positive, negative=colours.negative)
+
+
+def _set_line_colour(series: QLineSeries, colour: QColor) -> None:
+    pen = series.pen()
+    pen.setColor(colour)
+    series.setPen(pen)
+
+
+def retint_chart(chart: QChart, theme: ChartTheme) -> None:
+    """Give a drawn chart's labels, trend bars and forecast line ``theme``'s
+    colours. The builders set them once, so a live theme switch left them behind
+    (FIBR-0573, FIBR-0596). Pie slices keep their fixed palette."""
+    chart.setTitleBrush(theme.text)
+    chart.legend().setLabelColor(theme.text)
     for axis in chart.axes():
-        axis.setLabelsColor(text)
+        axis.setLabelsColor(theme.text)
+    for series in chart.series():
+        if isinstance(series, QBarSeries):
+            # build_trend_chart's order: income, then spending.
+            income, spending = series.barSets()
+            income.setColor(theme.positive)
+            spending.setColor(theme.negative)
+        elif isinstance(series, QLineSeries):
+            _set_line_colour(series, theme.positive)
 
 
 def build_donut_chart(
@@ -235,9 +257,9 @@ def build_forecast_chart(
             float(stamp), float(to_display_decimal(point.balance_minor, exponent))
         )
     pen = series.pen()
-    pen.setColor(theme.positive)
     pen.setWidth(2)
     series.setPen(pen)
+    _set_line_colour(series, theme.positive)
 
     chart = _themed_chart(series, theme)
     chart.legend().setVisible(False)  # a single line needs no legend

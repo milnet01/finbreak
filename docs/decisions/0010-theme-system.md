@@ -106,6 +106,5 @@ of them is not a maintenance burden.
   re-tint so icons never show stale-theme tones.
 - Charts already adapt (they read the live palette), so they follow theme changes
   for free.
-- `_amount.py`'s fixed red/green mid-tones (readable on both light and dark) are
-  **kept**; per-theme amount re-tinting is deferred (FIBR-0116-adjacent), out of
-  this ADR's scope.
+- Amounts take one red/green pair on light themes and another on dark ones, in
+  `_amount.py` (FIBR-0127 D9).

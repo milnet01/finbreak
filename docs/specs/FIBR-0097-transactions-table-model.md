@@ -85,7 +85,7 @@ the vault.
 | Column | `DisplayRole` | Other roles | Sort key |
 |---|---|---|---|
 | `_COL_DATE` | `format_date(occurred_on, date_format)` | — | `occurred_on` (ISO string) |
-| `_COL_AMOUNT` | `format_amount(display, symbol, negative_style)` | `ForegroundRole`: `NEGATIVE_TEXT` / `POSITIVE_TEXT` when colour is on and the amount is non-zero, else `None` | `display` (`Decimal`) |
+| `_COL_AMOUNT` | `format_amount(display, symbol, negative_style)` | `ForegroundRole`: `amount_colours().negative` / `.positive` when colour is on and the amount is non-zero, else `None` | `display` (`Decimal`) |
 | `_COL_CURRENCY` | the base-currency code | — | display text |
 | `_COL_DESCRIPTION` | `description` | — | display text |
 | `_COL_ACCOUNT` | the account name | — | display text |
