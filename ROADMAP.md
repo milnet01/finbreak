@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=585 -->
+<!-- ants-roadmap-id-high-water: FIBR=586 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -1920,7 +1920,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 🚧 [FIBR-0505] **Unlock, first-run and settings screens: countdown and error paths.**
+- ✅ [FIBR-0505] **Unlock, first-run and settings screens: countdown and error paths.**
   Review type: Codebase
   - src/finbreak/ui/unlock.py:639 — the countdown keeps ticking
     during a recovery derivation and re-enables controls — stop it.
@@ -1955,6 +1955,11 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   the masked recovery-code field, hidden by default, so a user can
   check what they typed (review-code RCQ-08, ui/unlock.py:403-407).
   The reveal must not copy the code anywhere or log it.
+  Shipped 2026-12-23 (3c8768e, 6f74679, 1a474b0). Unlock countdown,
+  all-or-nothing Settings save, translated password advice, and a
+  recovery code hidden by default with a button to show it. Two cold
+  reviews; what they left is FIBR-0581 to FIBR-0585. Full gate green on
+  1a474b0.
   **Layman:** Fixes the wrong-password countdown and a few error messages on the sign-in and settings windows.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -3605,7 +3610,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-05, lane-06; review-readability lane 5 lead).
 
-- 🚧 [FIBR-0551] **Unlock backoff: stamp a failure after the password check, and take the clock out of its two tests.**
+- ✅ [FIBR-0551] **Unlock backoff: stamp a failure after the password check, and take the clock out of its two tests.**
   Review type: Test
   - src/finbreak/ui/recovery_key.py:638 and main_window.py:1511 — read
     datetime.now(UTC) before UnlockThrottle.check runs the Argon2id
@@ -3619,6 +3624,8 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
     module reads, or seed failures, and assert fail_count.
   Detail: docs/reviews/full-review-2026-12-03/review-tests/message1.md
   (T2, T3, A3).
+  Shipped 2026-12-23 (9757492). A failed password check is stamped after
+  the check, so it owes its whole wait. Full gate green on 1a474b0.
   **Layman:** Makes the wait after a wrong password last its full time, and stops two tests failing at random on slow machines.
   Kind: fix.
   Source: full-review-2026-12-03 (review-tests T2, T3, A3).
@@ -3989,13 +3996,16 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
 
-- 🚧 [FIBR-0571] **Unlock screen: running out of memory must be named, not raised.**
+- ✅ [FIBR-0571] **Unlock screen: running out of memory must be named, not raised.**
   Review type: Codebase
   - src/finbreak/ui/unlock.py _on_derived and _on_recovery_derived — a
     MemoryError from complete_unlock escapes the slot with no text shown.
     Reproduced with an injected error. SQLite can also report it as
     OperationalError "out of memory" (services/backup.py
     _is_memory_error). Must not blame the password or charge the throttle.
+  Shipped 2026-12-23 (42912ad). Running out of memory at unlock names
+  the memory and is not counted as a wrong password. Full gate green on
+  1a474b0.
   **Layman:** Unlocking when the computer is short of memory shows a clear message instead of an unexpected error.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0566 review).
@@ -4092,7 +4102,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: user decision 2026-12-22 (open question from the FIBR-0566 review).
 
-- 🚧 [FIBR-0577] **Backup: a restore deletes the pre-upgrade vault copy without asking.**
+- ✅ [FIBR-0577] **Backup: a restore deletes the pre-upgrade vault copy without asking.**
   Review type: Codebase
   - src/finbreak/services/backup.py _prune_migration_artefacts — a finished
     restore deletes the .pre-v2 pair. With a damaged live vault that pair can
@@ -4100,11 +4110,14 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   - src/finbreak/ui/unlock.py _offer_rollback says the offer is still there
     at the next unlock; a restore breaks that. Read, not run.
   Likely fix: count these copies in the FIBR-0576 question.
+  Shipped 2026-12-23 (d353f10, 1a474b0). A restore asks before it
+  deletes the pre-upgrade pair or vault.db.migrating. Full gate green on
+  1a474b0.
   **Layman:** finbreak asks before a restore deletes the copy it kept of your vault from before an upgrade.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 🚧 [FIBR-0578] **Backup: a leftover vault.db-journal is not moved aside and corrupts the restored database.**
+- ✅ [FIBR-0578] **Backup: a leftover vault.db-journal is not moved aside and corrupts the restored database.**
   Review type: Codebase
   - src/finbreak/services/backup.py _WAL_SIBLINGS and
     src/finbreak/vault.py OLD_COPY_SUFFIXES — carry -wal and -shm, not
@@ -4113,22 +4126,28 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Reachable only where a vault crashed before its switch to WAL mode. The
   backup file itself is unharmed. Likely fix: carry -journal everywhere the
   other two go.
+  Shipped 2026-12-23 (d353f10, 1a474b0). A -journal is moved with its
+  database everywhere -wal and -shm are, from one list in vault.py. Full
+  gate green on 1a474b0.
   **Layman:** A leftover temporary file from a crash can no longer damage a vault you have just restored.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 🚧 [FIBR-0579] **Start-up recovery runs before the single-instance guard is claimed.**
+- ✅ [FIBR-0579] **Start-up recovery runs before the single-instance guard is claimed.**
   Review type: Codebase
   - src/finbreak/app.py run — builds MainWindow, which recovers a broken-off
     restore, before it claims the single-instance socket. Two launches at
     once can both recover. Confirmed by a probe with a forced interleave.
   Since FIBR-0575 recovery renames and never deletes, so no file is lost;
   the second launch can still show a wrong message or land on a mixed pair.
+  Shipped 2026-12-23 (d353f10, 1a474b0). The guard is claimed before the
+  window is built. Two real processes at once, and Windows, were not
+  tried. Full gate green on 1a474b0.
   **Layman:** Starting finbreak twice at the same moment can no longer make both copies repair the same vault.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
 
-- 🚧 [FIBR-0580] **Start-up recovery of a broken-off restore tells the user nothing.**
+- ✅ [FIBR-0580] **Start-up recovery of a broken-off restore tells the user nothing.**
   Review type: Codebase
   - src/finbreak/ui/main_window.py _reconcile_interrupted_restore — the old
     vault, and so the old password, is back with no message. FIBR-0014
@@ -4136,6 +4155,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   - the same screen follows _finish_crashed_first_restore, where the new
     master password is the one that opens the vault.
   Likely fix: one message naming what happened, then the unlock screen.
+  Shipped 2026-12-23 (d353f10, 1a474b0). The unlock screen says which
+  vault is there and which master password opens it, until a vault is
+  opened, a restart included. Cold review done. Full gate green on
+  1a474b0.
   **Layman:** After finbreak repairs a restore that was cut short, it tells you which vault and password are back.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
@@ -8254,6 +8277,18 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Kind: enhancement.
   Source: code-review-2026-11-18-fibr0473.
   Lanes: i18n.
+
+- 📋 [FIBR-0586] **openSUSE package: the build check cannot read the desktop file.**
+  - packaging/obs/ (the .spec) — installs the .desktop file but has no
+    BuildRequires: desktop-file-utils. rpmlint calls that package's
+    validator, so its absence likely explains the Tumbleweed log's
+    "E: invalid-desktopfile" with no detail.
+  The missing line was checked here; the log line is the snatch session's
+  report, and no rebuild has confirmed the cause. Check with an OBS
+  rebuild. See know_how obs-rpmlint-invalid-desktopfile.
+  **Layman:** Clears a packaging error on openSUSE that says finbreak's menu entry is invalid without saying why.
+  Kind: fix.
+  Source: snatch session, 2026-12-23.
 
 ## v1.1.0 — Localisation
 
