@@ -216,20 +216,23 @@ class _WindowsServer(QLocalServer):
 def _listen_on_windows(name: str) -> QLocalServer | None:
     """Windows' :func:`listen`. Several servers may listen on one named pipe, so
     a second ``listen()`` succeeds beside a live owner; a lock file, held for as
-    long as the server is, decides instead (FIBR-0590). Qt drops a lock whose
-    process has gone, so a crash leaves nothing to clear."""
+    long as the server is, decides instead (FIBR-0590). Qt takes over a lock
+    whose process has gone."""
     lock = QLockFile(_claim_path(name))
     lock.setStaleLockTime(0)  # an owner may run for days; only its death frees it
-    if not lock.tryLock(0):
-        if lock.error() != QLockFile.LockError.LockFailedError:
-            log.debug("single-instance: no lock for %r; running unguarded", name)
-            return None
-        # The owner takes the lock a moment before it listens. Wait until it
+    deadline = time.monotonic() + _CLAIM_WAIT_S
+    while not lock.tryLock(0):
+        # The owner takes the lock a moment before it listens, so wait until it
         # answers, or app.py's re-probe finds nobody and runs beside it.
-        deadline = time.monotonic() + _CLAIM_WAIT_S
-        while time.monotonic() < deadline and not another_instance_is_running(name):
-            time.sleep(_CLAIM_POLL_S)
-        return None
+        if another_instance_is_running(name):
+            return None
+        contended = lock.error() == QLockFile.LockError.LockFailedError
+        if not contended or time.monotonic() >= deadline:
+            # No owner, and no lock to be had: a full disk, or a lock file damaged
+            # by a power cut. Listen anyway, so a later launch still finds this one.
+            log.debug("single-instance: no lock for %r; listening without it", name)
+            break
+        time.sleep(_CLAIM_POLL_S)
     server = _WindowsServer(lock)
     if server.listen(name):
         return server

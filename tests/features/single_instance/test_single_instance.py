@@ -16,6 +16,7 @@ from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
+from PySide6.QtCore import QLockFile
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
@@ -521,3 +522,25 @@ def test_FIBR0579_a_start_that_fails_lets_the_next_one_speak(
     )
     code, _service = _run_app(monkeypatch, name, broken)
     assert code == 1 and running == [False]
+
+
+@pytest.mark.parametrize("fault", ["held by a silent process", "no place for it"])
+def test_FIBR0590_without_its_lock_a_launch_can_still_be_found(
+    qapp, name, monkeypatch, tmp_path, fault
+):
+    """The Windows path, run everywhere. A lock that can never be taken must
+    not switch the guard off: a later launch still finds this one."""
+    monkeypatch.setattr(single_instance, "_CLAIM_WAIT_S", 0.1)
+    claim = tmp_path / "x.claim"
+    holder = QLockFile(str(claim))
+    if fault == "held by a silent process":
+        holder.setStaleLockTime(0)
+        assert holder.tryLock(0)
+    else:
+        claim = tmp_path / "no-such-folder" / "x.claim"
+    monkeypatch.setattr(single_instance, "_claim_path", lambda _name: str(claim))
+
+    server = single_instance._listen_on_windows(name)
+    assert server is not None
+    assert single_instance.another_instance_is_running(name) is True
+    server.close()
