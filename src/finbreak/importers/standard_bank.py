@@ -34,11 +34,11 @@ schema change.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage, message_of
 from finbreak.importers.base import ParseResult, RowError, SourceAccountHint
@@ -54,7 +54,8 @@ from finbreak.services.transactions import (
 if TYPE_CHECKING:
     from pdfplumber.pdf import PDF
 
-Fmt = str  # Literal["us", "eu"] — kept loose to avoid a typing import churn.
+# The decimal convention a statement prints: ``1,234.56`` or ``1.234,56`` (D9).
+Fmt = Literal["us", "eu"]
 
 
 class Family(StrEnum):
@@ -163,6 +164,13 @@ _MISPARSE = UserMessage(
         "this statement didn't parse cleanly — try your bank's CSV or OFX export",
     )
 )
+_NO_OPENING_BALANCE = UserMessage(
+    QT_TRANSLATE_NOOP(
+        "Refusal",
+        "couldn't find the opening balance on this statement — "
+        "try your bank's CSV or OFX export",
+    )
+)
 # D8: how far outside the printed period a Family A row may be dated. A chosen
 # slack, not a measurement (FIBR-0424).
 _YEAR_SLACK = timedelta(days=31)
@@ -171,7 +179,7 @@ _YEAR_SLACK = timedelta(days=31)
 # releasing each page made a 20-page read 1.6 s -> 2.8 s (measured 2026-11-28).
 # Past this many, each page is released once read, so a file heavy with text
 # cannot hold every page's objects at once (FIBR-0494).
-_CACHE_PAGES_UP_TO = 200_000
+_MAX_CACHED_LETTERS = 200_000
 _UNPLACED_YEAR = UserMessage(
     QT_TRANSLATE_NOOP(
         "Refusal",
@@ -191,7 +199,7 @@ def _detect_number_format(region_text: str) -> Fmt:
     separator immediately before the final two digits is the decimal. All money
     tokens must agree; a statement mixing both is refused (a real SB statement is
     internally consistent — a mix signals a mis-read)."""
-    votes = set()
+    votes: set[Fmt] = set()
     for tok in _MONEY.findall(region_text):
         votes.add("eu" if tok[-3] == "," else "us")
     if not votes:
@@ -212,9 +220,9 @@ def _detect_number_format(region_text: str) -> Fmt:
 def _parse_amount(token: str, fmt: Fmt) -> Decimal:
     """Parse one money token to its unsigned **magnitude** ``Decimal`` (D9).
 
-    Strips an ``R`` prefix, a ``-`` wherever it prints (leading for B/C/D, trailing
-    for A/RCP), the thousands separator, and normalises the decimal to ``.``. The
-    printed sign is read separately (``_is_negative``) for the INV-7b cross-check."""
+    Strips an ``R`` prefix, a ``-`` wherever it prints and the thousands separator,
+    and normalises the decimal to ``.``. The printed sign is read separately
+    (``_is_negative``) for the INV-7b cross-check."""
     t = token.strip().replace("R", "").replace(" ", "").replace("-", "")
     if fmt == "eu":
         t = t.replace(".", "").replace(",", ".")
@@ -244,11 +252,11 @@ def _signed_balance(token: str, fmt: Fmt) -> Decimal:
     """A balance token as a signed ``Decimal``: negative when the token carries the
     ``-`` Standard Bank prints for a negative balance, positive otherwise.
 
-    The sign's POSITION varies by family — leading for B/C/D, trailing for A/RCP
-    (D9) — so the check is ``_is_negative``, which is position-agnostic. This
-    docstring said "the trailing ``-``" until 2026-09-21; the code was always
-    right, but a trailing-only reimplementation reads a credit-opening card's
-    ``-2,704.14`` as positive and refuses every such statement (FIBR-0050 INV-11).
+    The sign's POSITION varies by family — trailing for A, leading for C, D, E and
+    B's closing line (D9), and the B and D row grammars also read a trailing one —
+    so the check is ``_is_negative``, which is position-agnostic. A trailing-only
+    one reads a credit-opening card's ``-2,704.14`` as positive and refuses every
+    such statement (FIBR-0050 INV-11).
     The single home of the ``-parse if negative else parse`` idiom (FIBR-0069) —
     every family's opening/row balance goes through it."""
     magnitude = _parse_amount(token, fmt)
@@ -309,12 +317,8 @@ def _table_region(page_lines: list[str], family: Family) -> slice:
                 break
         elif (
             "balance" in low
-            and (
-                "debit" in low
-                or "debits" in low
-                or "withdrawals" in low
-                or "date" in low
-            )
+            # Substring tests, not whole words: "debit" also finds "Debits".
+            and ("debit" in low or "withdrawals" in low or "date" in low)
             # not the "Month-end Balance R…" summary line (it carries a money token);
             # tested on the header line itself, not the window (whose next line is the
             # first transaction and does carry money).
@@ -595,22 +599,14 @@ def _capture_opening(region_lines: list[str], fmt: Fmt) -> Decimal:
     per page on a multi-page statement, D12 — the first is the opening). The marker
     is "brought forward" (A/B/D) or E's "statement opening balance" (FIBR-0190 D6).
 
-    For E this is reachable only on a **zero-row** statement: `parse` runs the family
-    parser first, and `_parse_family_e` raises its own suffixed message from inside
-    the per-row loop (FIBR-0190 §4.4)."""
+    Its refusal is reachable only on a **zero-row** statement: `parse` runs the
+    family parser first, and `_balance_rows` raises the same message at the first
+    row (FIBR-0190 §4.4)."""
     for line in region_lines:
         bal = _anchor_balance(line, fmt)
         if bal is not None:
             return bal
-    raise ValueError(
-        UserMessage(
-            QT_TRANSLATE_NOOP(
-                "Refusal",
-                "couldn't find the opening balance on this statement — "
-                "try your bank's CSV or OFX export",
-            )
-        )
-    )
+    raise ValueError(_NO_OPENING_BALANCE)
 
 
 def _capture_closing(full_text: str, family: Family, fmt: Fmt) -> Decimal | None:
@@ -1033,47 +1029,57 @@ def _verify_row(delta: Decimal, amt_tok: str, fmt: Fmt, *, check_sign: bool) -> 
         )
 
 
+def _balance_rows(
+    groups: list[tuple[str, list[str]]],
+    grammar: re.Pattern[str],
+    fmt: Fmt,
+    *,
+    check_sign: bool,
+) -> Iterator[tuple[re.Match[str], list[str], Decimal]]:
+    """The running-balance walk of Families A, B, D and E: each transaction row's
+    match, its continuation lines, and its change to the balance, already checked
+    against the printed amount (INV-7b). ``grammar`` names an ``amount`` and a
+    ``balance`` group. An opening anchor sets the balance and yields nothing; a
+    line the grammar rejects refuses the statement. Lazy, so a caller drafting
+    each row as it comes reports the statement's first fault."""
+    prev_balance: Decimal | None = None
+    for line, continuation in groups:
+        anchor = _anchor_balance(line, fmt)
+        if anchor is not None:
+            prev_balance = _reanchor(prev_balance, anchor)
+            continue
+        # match, not search: a lazy head takes any prefix, so every match starts
+        # at 0, and a search retries from every character — time in the square of
+        # a crafted long line's length (FIBR-0476).
+        m = grammar.match(line)
+        if not m:
+            raise ValueError(_MISPARSE)
+        balance = _signed_balance(m["balance"], fmt)
+        if prev_balance is None:
+            raise ValueError(_NO_OPENING_BALANCE)
+        delta = balance - prev_balance
+        _verify_row(delta, m["amount"], fmt, check_sign=check_sign)
+        yield m, continuation, delta
+        prev_balance = balance
+
+
+_A_ROW = re.compile(
+    r"(?P<description>.*?)\s+(?P<amount>(?:R?-?[\d.,]+-?)\s+)"
+    r"(?P<month>\d{1,2})\s+(?P<day>\d{1,2})\s+(?P<balance>[\d.,]+-?)\s*$"
+)
+
+
 def _parse_family_a(
     lines: list[str], exponent: int, fmt: Fmt, period: tuple[str, str]
 ) -> ParseResult:
     """Family A (transactional) — right-anchored ``…desc… [amount][-] MM DD
     balance[-]``; sign from the running-balance delta, cross-checked per row."""
-    groups = _fold(lines)
-    prev_balance: Decimal | None = None
     md_pairs: list[tuple[int, int]] = []
     staged: list[tuple[str, Decimal]] = []  # desc, signed delta
-    for line, cont in groups:
-        bf = _anchor_balance(line, fmt)
-        if bf is not None:
-            prev_balance = _reanchor(prev_balance, bf)  # page-1 or undated repeat
-            continue
-        # match, not search: the lazy head takes any prefix, so every match starts
-        # at 0, and a search retries from every character — time in the square of
-        # a crafted long line's length (FIBR-0476).
-        m = re.match(
-            r"(.*?)\s+((?:R?-?[\d.,]+-?)\s+)(\d{1,2})\s+(\d{1,2})\s+([\d.,]+-?)\s*$",
-            line,
-        )
-        if not m:
-            raise ValueError(_MISPARSE)
-        desc, amt_tok, mm, dd, bal_tok = m.groups()
-        balance = _signed_balance(bal_tok, fmt)
-        if prev_balance is None:
-            raise ValueError(
-                UserMessage(
-                    QT_TRANSLATE_NOOP(
-                        "Refusal",
-                        "couldn't find the opening balance on this statement — "
-                        "try your bank's CSV or OFX export",
-                    )
-                )
-            )
-        delta = balance - prev_balance
-        _verify_row(delta, amt_tok, fmt, check_sign=True)
-        full_desc = " ".join([_clean_desc(desc)] + cont).strip()
+    for m, cont, delta in _balance_rows(_fold(lines), _A_ROW, fmt, check_sign=True):
+        full_desc = " ".join([_clean_desc(m["description"])] + cont).strip()
         staged.append((full_desc, delta))
-        md_pairs.append((int(mm), int(dd)))
-        prev_balance = balance
+        md_pairs.append((int(m["month"]), int(m["day"])))
     years = _infer_years(md_pairs, period)
     drafts, errors = _split(
         [
@@ -1095,88 +1101,42 @@ def _clean_desc(desc: str) -> str:
     return re.sub(r"\s*\*?##\s*$", "", desc).strip()
 
 
+_B_ROW = re.compile(
+    r"\s*(?P<posting>\d{4}-\d{2}-\d{2})(?:\s+\d{4}-\d{2}-\d{2})?\s+"
+    r"(?P<description>.*?)\s+(?P<amount>(?:[\d.,]+)\s+)(?P<balance>[\d.,]+-?)\s*$"
+)
+
+
 def _parse_family_b(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
     """Family B (Home Loan) — ``PostingDate[ EffectiveDate] desc amount balance``,
     ISO dates, no printed sign (delta is the sole sign source). The balance is the
     amount OWED, so a row's amount is the NEGATED delta: a repayment lowers it and
     is money in (FIBR-0467)."""
-    groups = _fold(lines)
-    prev_balance: Decimal | None = None
     parsed: list[TransactionDraft | RowError] = []
-    row = 0
-    for line, cont in groups:
-        bf = _anchor_balance(line, fmt)
-        if bf is not None:
-            prev_balance = _reanchor(prev_balance, bf)
-            continue
-        m = re.match(
-            r"\s*(\d{4}-\d{2}-\d{2})(?:\s+\d{4}-\d{2}-\d{2})?\s+(.*?)\s+"
-            r"((?:[\d.,]+)\s+)([\d.,]+-?)\s*$",
-            line,
-        )
-        if not m:
-            raise ValueError(_MISPARSE)
-        posting, desc, amt_tok, bal_tok = m.groups()
-        balance = _signed_balance(bal_tok, fmt)
-        if prev_balance is None:
-            raise ValueError(
-                UserMessage(
-                    QT_TRANSLATE_NOOP(
-                        "Refusal",
-                        "couldn't find the opening balance on this statement — "
-                        "try your bank's CSV or OFX export",
-                    )
-                )
-            )
-        delta = balance - prev_balance
-        _verify_row(delta, amt_tok, fmt, check_sign=False)  # B prints no amount sign
-        row += 1
-        full_desc = " ".join([_clean_desc(desc)] + cont).strip()
-        parsed.append(_draft(row, posting, -delta, full_desc, exponent))
-        prev_balance = balance
+    rows = _balance_rows(_fold(lines), _B_ROW, fmt, check_sign=False)
+    for row, (m, cont, delta) in enumerate(rows, start=1):
+        full_desc = " ".join([_clean_desc(m["description"])] + cont).strip()
+        parsed.append(_draft(row, m["posting"], -delta, full_desc, exponent))
     drafts, errors = _split(parsed)
     return ParseResult(drafts, errors, None, None)
 
 
+_D_ROW = re.compile(
+    r"\s*(?P<year>\d{4})\s+(?P<month>\d{1,2})\s+(?P<day>\d{1,2})\s+"
+    # INV-5: D's sign is leading; a trailing one is still read (FIBR-0501).
+    r"(?P<description>.*?)\s+(?P<amount>(?:-?R[\d.,]+)\s+)"
+    r"(?P<balance>-?R[\d.,]+-?)\s*$"
+)
+
+
 def _parse_family_d(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
     """Family D (Money Market) — ``YYYY MM DD desc [±R amount] [-]R balance``."""
-    groups = _fold(lines)
-    prev_balance: Decimal | None = None
     parsed: list[TransactionDraft | RowError] = []
-    row = 0
-    for line, cont in groups:
-        bf = _anchor_balance(line, fmt)
-        if bf is not None:
-            prev_balance = _reanchor(prev_balance, bf)
-            continue
-        m = re.match(
-            r"\s*(\d{4})\s+(\d{1,2})\s+(\d{1,2})\s+(.*?)\s+"
-            # INV-5: D's sign is leading; a trailing one is still read (FIBR-0501).
-            r"((?:-?R[\d.,]+)\s+)(-?R[\d.,]+-?)\s*$",
-            line,
-        )
-        if not m:
-            raise ValueError(_MISPARSE)
-        y, mo, d, desc, amt_tok, bal_tok = m.groups()
-        balance = _signed_balance(bal_tok, fmt)
-        if prev_balance is None:
-            raise ValueError(
-                UserMessage(
-                    QT_TRANSLATE_NOOP(
-                        "Refusal",
-                        "couldn't find the opening balance on this statement — "
-                        "try your bank's CSV or OFX export",
-                    )
-                )
-            )
-        delta = balance - prev_balance
-        _verify_row(delta, amt_tok, fmt, check_sign=True)
-        row += 1
-        full_desc = " ".join([desc.strip()] + cont).strip()
-        parsed.append(
-            _draft(row, _iso(int(y), int(mo), int(d)), delta, full_desc, exponent)
-        )
-        prev_balance = balance
+    rows = _balance_rows(_fold(lines), _D_ROW, fmt, check_sign=True)
+    for row, (m, cont, delta) in enumerate(rows, start=1):
+        full_desc = " ".join([m["description"].strip()] + cont).strip()
+        occurred_on = _iso(int(m["year"]), int(m["month"]), int(m["day"]))
+        parsed.append(_draft(row, occurred_on, delta, full_desc, exponent))
     drafts, errors = _split(parsed)
     return ParseResult(drafts, errors, None, None)
 
@@ -1189,8 +1149,9 @@ def _parse_family_d(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
 # convention, and a trailing minus is deliberately NOT admitted (D3): it does not
 # occur, and refusing the statement beats guessing a sign.
 _E_ROW = re.compile(
-    rf"^\s*(\d{{1,2}}) ({_MON_RE}) (\d{{2}})\s+(.*?)\s+"
-    rf"(-?{_MONEY.pattern})\s+(-?{_MONEY.pattern})\s*$"
+    rf"^\s*(?P<day>\d{{1,2}}) (?P<month>{_MON_RE}) (?P<year>\d{{2}})\s+"
+    rf"(?P<description>.*?)\s+"
+    rf"(?P<amount>-?{_MONEY.pattern})\s+(?P<balance>-?{_MONEY.pattern})\s*$"
 )
 
 
@@ -1206,41 +1167,12 @@ def _parse_family_e(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
 
     Takes no ``period``: E prints no "Statement from … to …" line, and needs none —
     every row carries a 2-digit year, so there is nothing to infer (D7)."""
-    groups = _fold(lines, dmy_lead=True)
-    prev_balance: Decimal | None = None
     parsed: list[TransactionDraft | RowError] = []
-    row = 0
-    for line, cont in groups:
-        bf = _anchor_balance(line, fmt)
-        if bf is not None:
-            prev_balance = _reanchor(prev_balance, bf)
-            continue
-        m = _E_ROW.match(line)
-        if not m:
-            raise ValueError(_MISPARSE)
-        d, mon, yy, desc, amt_tok, bal_tok = m.groups()
-        # _signed_balance, NOT _parse_amount: E's negative balances print a LEADING
-        # minus and _parse_amount strips it, which would read every overdrawn row
-        # as positive.
-        balance = _signed_balance(bal_tok, fmt)
-        if prev_balance is None:
-            raise ValueError(
-                UserMessage(
-                    QT_TRANSLATE_NOOP(
-                        "Refusal",
-                        "couldn't find the opening balance on this statement — "
-                        "try your bank's CSV or OFX export",
-                    )
-                )
-            )
-        delta = balance - prev_balance
-        _verify_row(delta, amt_tok, fmt, check_sign=True)
-        row += 1
-        full_desc = " ".join([desc.strip()] + cont).strip()
-        parsed.append(
-            _draft(row, _dmy_iso(f"{d} {mon} {yy}"), delta, full_desc, exponent)
-        )
-        prev_balance = balance
+    rows = _balance_rows(_fold(lines, dmy_lead=True), _E_ROW, fmt, check_sign=True)
+    for row, (m, cont, delta) in enumerate(rows, start=1):
+        full_desc = " ".join([m["description"].strip()] + cont).strip()
+        occurred_on = _dmy_iso(f"{m['day']} {m['month']} {m['year']}")
+        parsed.append(_draft(row, occurred_on, delta, full_desc, exponent))
     drafts, errors = _split(parsed)
     return ParseResult(drafts, errors, None, None)
 
@@ -1298,6 +1230,8 @@ def _parse_family_c(lines: list[str], exponent: int, fmt: Fmt) -> ParseResult:
                 continue
             date_s, desc, amt_tok = m.groups()
             low = desc.lower()
+            # Not transactions: `_cc_opening` and `_capture_closing` read the two
+            # balances from the whole text.
             if "balance brought forward" in low or "closing balance" in low:
                 continue
             printed = _parse_amount(amt_tok, fmt)
@@ -1353,12 +1287,12 @@ class StandardBankImporter:
 
         def read_lines() -> list[list[str]]:
             lines = []
-            cached = 0
+            letters_read = 0
             for page in pdf.pages:
                 text = page.extract_text() or ""
                 lines.append(text.splitlines())
-                cached += len(text)
-                if cached > _CACHE_PAGES_UP_TO:
+                letters_read += len(text)
+                if letters_read > _MAX_CACHED_LETTERS:
                     page.close()
             return lines
 
@@ -1488,15 +1422,7 @@ def _cc_opening(full_text: str, fmt: Fmt) -> Decimal:
             toks = _money_tokens(line[m.start() :])
             if toks:
                 return _signed_balance(toks[0], fmt)
-    raise ValueError(
-        UserMessage(
-            QT_TRANSLATE_NOOP(
-                "Refusal",
-                "couldn't find the opening balance on this statement — "
-                "try your bank's CSV or OFX export",
-            )
-        )
-    )
+    raise ValueError(_NO_OPENING_BALANCE)
 
 
 def _span(

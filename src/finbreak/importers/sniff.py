@@ -1,11 +1,8 @@
 """Format detection for a picked statement file (FIBR-0085 §4.1).
 
-``looks_like_ofx`` and ``looks_like_pdf`` were ``@staticmethod``s on
-``ImportWizardWidget`` — a ``QWidget`` subclass. Neither touched ``self``, and
-the batch import's classify ladder needs both from a **headless** service, so a
-call from ``services/batch_import.py`` would have made the service import the UI
-layer and inverted the dependency direction ``docs/design.md`` sets. They live
-here instead; the wizard calls them from here too, so there is one definition.
+The one definition of ``looks_like_ofx`` and ``looks_like_pdf``, for the import
+wizard and the batch service both. They are kept out of the UI layer because the
+service is **headless** and may not import it (``docs/design.md``).
 
 Both sniff a **bounded** 512-byte head rather than the whole file, so the
 ``ImportService`` size cap cannot be bypassed by the sniff, and both map an

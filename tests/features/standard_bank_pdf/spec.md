@@ -115,10 +115,9 @@ Coverage map:
   - **FIBR-0190 INV-9:** `_looks_like_row` is unchanged without the keyword — the
     `dmy_lead` widening is opt-in, so no Family-A continuation line starting
     `12 Jan 25` can be promoted to a row (D5).
-  - **FIBR-0190 INV-5:** `family_e_no_opening.pdf` raises `_parse_family_e`'s
-    **suffixed** opening-balance message (asserted verbatim — `parse` runs the
-    family parser before `_capture_opening`, so the un-suffixed one is reachable
-    only on a zero-row statement).
+  - **FIBR-0190 INV-5:** `family_e_no_opening.pdf` raises the opening-balance
+    message, asserted verbatim. It has rows, so `_balance_rows` raises it;
+    `_capture_opening` refuses only a zero-row statement.
   - **FIBR-0190 INV-6/INV-7 (completeness):** each printed column total is verified
     **independently**, on magnitudes in minor units. Red fixtures for **both**
     halves (`family_e_totals_fail.pdf`, `family_e_deposits_fail.pdf`), each

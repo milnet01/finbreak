@@ -1867,7 +1867,7 @@ def test_FIBR0494_each_page_is_released_once_read(monkeypatch, route):
     monkeypatch.setattr(pdfplumber.page.Page, "close", close)
     monkeypatch.setattr(pdfplumber.page.Page, method, read)
     monkeypatch.setattr(
-        "finbreak.importers.standard_bank._CACHE_PAGES_UP_TO", 0, raising=True
+        "finbreak.importers.standard_bank._MAX_CACHED_LETTERS", 0, raising=True
     )
     pdf = _text_pdf([_shows(5)] * 3)
     with suppress(ValueError):

@@ -992,7 +992,7 @@ def test_FIBR0363_a_family_a_continuation_leading_with_a_date_still_folds():
 def test_FIBR0190_INV3_row_grammar_accepts(line, desc, amt, bal):
     m = _E_ROW.match(line)
     assert m is not None
-    assert (m.group(4), m.group(5), m.group(6)) == (desc, amt, bal)
+    assert (m["description"], m["amount"], m["balance"]) == (desc, amt, bal)
 
 
 def test_FIBR0190_INV3_row_grammar_rejects_trailing_minus_balance():
@@ -1018,8 +1018,8 @@ def test_FIBR0190_INV3_folded_line_that_fails_the_grammar_raises_never_skips():
 
 
 def test_FIBR0190_INV5_missing_opening_marker_raises():
-    # §7.5 — the message is `_parse_family_e`'s SUFFIXED one, not `_capture_opening`'s:
-    # `parse` runs the family parser first, and this fixture has rows (§4.4).
+    # §7.5 — a statement with rows and no opening marker is refused, not started
+    # from its first row's balance (§4.4).
     with pytest.raises(ValueError) as exc:
         _parse("family_e_no_opening.pdf")
     assert str(exc.value) == (

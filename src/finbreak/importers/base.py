@@ -2,10 +2,10 @@
 
 ``ParseResult`` and ``RowError`` are the uniform output every importer produces —
 design.md's ``parse(source) -> ParseResult`` interface. They live here (not in
-``csv_importer``) so ``csv_importer`` and ``ofx_importer`` — and the
-``ImportService`` that consumes either — share the exact same types with no
-importer depending on another. ``csv_importer`` re-exports them, so its public
-surface is unchanged (INV-9).
+``csv_importer``) so ``csv_importer``, ``ofx_importer`` and ``standard_bank`` — and
+the ``ImportService`` that consumes them — share the exact same types with no
+importer depending on another for them. ``csv_importer`` re-exports them, so its
+public surface is unchanged (INV-9).
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ class ParseResult:
     their ``row_number`` for file-order interleaving) + the coverage span
     (``None``/``None`` when a CSV has zero drafts; the embedded DTSTART/DTEND for
     OFX, D4). Fills design.md's uniform ``parse(source) -> ParseResult`` importer
-    interface (CSV and OFX both produce this type).
+    interface (the CSV, OFX and Standard Bank importers all produce this type).
 
     ``closing_balance_minor`` (appended **last** at FIBR-0171, default ``None``) is
     the statement's printed closing balance in signed integer minor units — the
