@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from sqlcipher3 import dbapi2
 
 from conftest import _PW, raising_conn, run_migrations_to
 from finbreak.importers.standard_bank import StandardBankImporter
@@ -21,6 +22,7 @@ from finbreak.repositories.transfers import TransferRepository
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
 from finbreak.services.import_ import ImportService
+from finbreak.vault import Vault
 
 pytestmark = pytest.mark.features
 
@@ -250,4 +252,41 @@ def test_FIBR0499_v16_does_nothing_once_another_migrator_has_run_it(v15) -> None
     assert {name: _amount(svc, txn) for name, txn in rows.items()} == after_first, (
         "v16 ran twice and negated the Family B rows back to the wrong sign"
     )
+    assert _version(svc) == 16
+
+
+def test_FIBR0553_v16_takes_the_write_lock_before_it_reads_the_version(v15) -> None:
+    """A second migrator stepping in between the first one's read and its write
+    must be held off, not allowed to run the step underneath it."""
+    from finbreak.migrations import _migrate_to_v16
+
+    svc, rows, _ = v15
+    assert svc._key is not None
+    other = Vault(svc.vault.vault_path, svc.vault.sidecar_path)
+    other.open(bytearray(svc._key), migrate=False)
+    other.connection.execute("PRAGMA busy_timeout = 0")
+    real = svc.vault.connection
+    second: list[str] = []
+
+    class Interleaving:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def execute(self, sql, *args):
+            cursor = real.execute(sql, *args)
+            if sql.startswith("SELECT version"):
+                try:
+                    _migrate_to_v16(other.connection)
+                    second.append("ran")
+                except dbapi2.OperationalError as exc:
+                    second.append(str(exc))
+            return cursor
+
+    try:
+        _migrate_to_v16(Interleaving())  # type: ignore[arg-type]
+    finally:
+        other.close()
+
+    assert second == ["database is locked"]
+    assert _amount(svc, rows["selected"]) == -5_000
     assert _version(svc) == 16

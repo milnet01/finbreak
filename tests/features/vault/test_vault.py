@@ -1997,3 +1997,108 @@ def test_FIBR0591_the_activity_filter_takes_an_object_of_the_wrong_type(qtbot, s
     qtbot.addWidget(window)
     not_a_qobject: Any = QEvent(QEvent.Type.None_)
     assert window.eventFilter(not_a_qobject, QEvent(QEvent.Type.KeyPress)) is False
+
+
+def test_FIBR0553_opening_over_an_open_vault_closes_the_old_connection(paths):
+    vault_path, sidecar_path = paths
+    salt = bytes(range(SALT_LEN))
+    params = _params(salt)
+    key = derive_key(bytearray(_PW), salt, params)
+    vault = Vault(vault_path, sidecar_path)
+    vault.create(bytearray(key), params, "ZAR", 2)
+    first = vault.connection
+
+    vault.open(bytearray(key))
+
+    with pytest.raises(Exception, match="closed"):
+        first.execute("SELECT 1")
+    assert vault.connection.execute("SELECT 1").fetchone() == (1,)
+    vault.close()
+
+
+def test_FIBR0553_unlock_wipes_the_key_when_the_sidecar_will_not_read(
+    service, monkeypatch
+):
+    import finbreak.services.auth as auth_mod
+
+    def unreadable(_path):
+        raise KdfPolicyError("damaged")
+
+    monkeypatch.setattr(auth_mod, "sidecar_version", unreadable)
+    kek = bytearray(b"\x01" * KEY_LEN)
+    with pytest.raises(KdfPolicyError):
+        service.complete_unlock(kek)
+    assert _zeroed(kek), "the derived key survived a refused unlock"
+
+
+def test_FIBR0553_first_run_wipes_the_very_buffer_it_is_handed(service):
+    """A wiped copy would leave the caller's key in memory (INV-3)."""
+    kek = bytearray(b"\x01" * KEY_LEN)
+    service.complete_first_run(kek, service.new_params(), "ZAR")
+    assert _zeroed(kek), "the caller's key buffer was copied, not taken over"
+
+
+def test_FIBR0553_first_run_wipes_a_key_that_nothing_will_take(qtbot, service):
+    from finbreak.ui.first_run import FirstRunDialog
+
+    dialog = FirstRunDialog(service)
+    qtbot.addWidget(dialog)
+    assert dialog._pending_params is None, "precondition: no submit is pending"
+    raw = bytearray(b"\x01" * KEY_LEN)
+
+    dialog._on_derived(raw)
+
+    assert _zeroed(raw), "the key was dropped unwiped"
+
+
+@pytest.mark.parametrize("route", ["first_run", "unlock", "recovery"])
+def test_FIBR0553_a_real_workers_key_is_wiped_by_the_dialog(
+    qtbot, monkeypatch, service, route
+):
+    """INV-3 end to end: the buffer Argon2id filled on the worker thread is the
+    one the dialog's slot passes on to be zeroed."""
+    import finbreak.services.auth as auth_mod
+    from finbreak.ui.first_run import FirstRunDialog
+    from finbreak.ui.unlock import UnlockDialog
+
+    if route != "first_run":
+        code = service.first_run(bytearray(_PW), "ZAR")
+        service.add_recovery_key(code)
+        service.lock()
+    made: list[bytearray] = []
+
+    def capture(password, salt, params):
+        key = derive_key(password, salt, params)
+        made.append(key)
+        return key
+
+    monkeypatch.setattr(auth_mod, "derive_key", capture)
+
+    dialog: Any
+    if route == "first_run":
+        dialog = FirstRunDialog(service)
+        qtbot.addWidget(dialog)
+        dialog._password.setText(_PW.decode())
+        dialog._confirm.setText(_PW.decode())
+        done = dialog.completed
+        submit = dialog._on_submit
+    else:
+        dialog = UnlockDialog(service)
+        qtbot.addWidget(dialog)
+        if route == "unlock":
+            done = dialog.unlocked
+            dialog._password.setText(_PW.decode())
+            submit = dialog._on_unlock
+        else:
+            done = dialog.recovery_unlocked
+            dialog._recovery_code.setText(code)
+            submit = dialog._on_recovery_unlock
+    finished: list[object] = []
+    done.connect(lambda *a: finished.append(a))
+
+    submit()
+
+    # The dialog's own signal first: its slot has then run, wipe and all.
+    qtbot.waitUntil(lambda: bool(finished), timeout=120000)
+    assert made, "precondition: the worker derived a key"
+    assert _zeroed(made[0]), "the derived key survived the dialog's slot"

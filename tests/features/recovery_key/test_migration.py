@@ -132,50 +132,51 @@ def _fresh_v1_vault(root: Path, name: str) -> tuple[Path, Path, bytearray, dict]
 # --------------------------------------------------------------------------- #
 # INV-7 — migration is atomic: at every instant, one of the two pairs opens
 # --------------------------------------------------------------------------- #
-def test_every_crash_point_still_opens(tmp_path: Path) -> None:
-    # Abort after each of S0..S6 in turn. `on_step` fires immediately BEFORE the
+@pytest.mark.parametrize("completed", STEPS)
+def test_every_crash_point_still_opens(tmp_path: Path, completed: str) -> None:
+    # Abort after this step. `on_step` fires immediately BEFORE the
     # named step, so raising at STEPS[i + 1] leaves STEPS[i] complete.
-    for index, completed in enumerate(STEPS):
-        next_step = STEPS[index + 1] if index + 1 < len(STEPS) else None
-        vault_path, sidecar_path, key, digests = _fresh_v1_vault(
-            tmp_path, f"crash-after-{completed}"
-        )
+    index = STEPS.index(completed)
+    next_step = STEPS[index + 1] if index + 1 < len(STEPS) else None
+    vault_path, sidecar_path, key, digests = _fresh_v1_vault(
+        tmp_path, f"crash-after-{completed}"
+    )
 
-        def abort_before(step: str, target: str | None = next_step) -> None:
-            if target is not None and step == target:
-                raise _Abort(f"injected crash before {step}")
+    def abort_before(step: str, target: str | None = next_step) -> None:
+        if target is not None and step == target:
+            raise _Abort(f"injected crash before {step}")
 
-        # A leg whose abort never fires would run the whole migration and pass
-        # on a vault that was never interrupted, so a set target must raise.
-        if next_step is None:
-            migrate_to_v2(vault_path, sidecar_path, bytearray(key))
-        else:
-            with pytest.raises(_Abort):
-                migrate_to_v2(
-                    vault_path, sidecar_path, bytearray(key), on_step=abort_before
-                )
-
-        # A fresh app start: read the sidecar, dispatch on its shape, open.
-        try:
-            reopened = open_after_restart(vault_path, sidecar_path, MASTER_PASSWORD)
-        except Exception as exc:
-            pytest.fail(
-                "INV-7: after a crash immediately following "
-                f"{completed}, a fresh app start could not open the vault with "
-                "the original password. There must be no instant at which "
-                "neither the pre-migration nor the post-migration pair opens.\n"
-                "  expected: the vault opens with the original master password\n"
-                f"  actual:   {type(exc).__name__}: {exc}\n"
-                f"  sidecar on disk: {read_sidecar(sidecar_path)}"
+    # A leg whose abort never fires would run the whole migration and pass
+    # on a vault that was never interrupted, so a set target must raise.
+    if next_step is None:
+        migrate_to_v2(vault_path, sidecar_path, bytearray(key))
+    else:
+        with pytest.raises(_Abort):
+            migrate_to_v2(
+                vault_path, sidecar_path, bytearray(key), on_step=abort_before
             )
 
-        after = row_digests(reopened.connection)
-        reopened.close()
-        assert after == digests, (
-            f"INV-7: the vault opened after a crash following {completed}, but "
-            "its contents moved.\n"
-            f"  expected: {digests}\n  actual:   {after}"
+    # A fresh app start: read the sidecar, dispatch on its shape, open.
+    try:
+        reopened = open_after_restart(vault_path, sidecar_path, MASTER_PASSWORD)
+    except Exception as exc:
+        pytest.fail(
+            "INV-7: after a crash immediately following "
+            f"{completed}, a fresh app start could not open the vault with "
+            "the original password. There must be no instant at which "
+            "neither the pre-migration nor the post-migration pair opens.\n"
+            "  expected: the vault opens with the original master password\n"
+            f"  actual:   {type(exc).__name__}: {exc}\n"
+            f"  sidecar on disk: {read_sidecar(sidecar_path)}"
         )
+
+    after = row_digests(reopened.connection)
+    reopened.close()
+    assert after == digests, (
+        f"INV-7: the vault opened after a crash following {completed}, but "
+        "its contents moved.\n"
+        f"  expected: {digests}\n  actual:   {after}"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -3309,3 +3310,22 @@ def test_FIBR0588_a_disk_that_refuses_the_older_key_record_is_raised(
             *paths, bytearray(32), disk_refusal_raises=True
         )
     assert not vault_migration.rollback_copy_is_usable(*paths, bytearray(32))
+
+
+def test_FIBR0553_a_failed_retake_keeps_the_old_sidecar_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The branch-3 retake supplies the sidecar half itself; a write that fails
+    there must leave the copy already on disk."""
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "retake-kdf")
+    _copy_vault, copy_sidecar = write_rollback_copy(vault_path, sidecar_path)
+    before = copy_sidecar.read_bytes()
+
+    def disk_full(*_args: Any, **_kwargs: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(vault_migration, "write_sidecar_json", disk_full)
+    with pytest.raises(OSError, match="No space left"):
+        write_rollback_copy(vault_path, sidecar_path, sidecar_payload={"new": True})
+
+    assert copy_sidecar.read_bytes() == before

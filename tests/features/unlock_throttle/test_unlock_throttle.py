@@ -425,3 +425,29 @@ def test_FIBR0505_a_refusal_during_the_countdown_is_not_overwritten(
     assert "typo" in dialog._error.text()
     assert not dialog._countdown.isActive()
     assert _submit_controls(dialog) == [True] * 4
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0553 — what an in-session check does to the counter
+# --------------------------------------------------------------------------- #
+def test_FIBR0553_a_passed_check_clears_the_counter() -> None:
+    throttle = UnlockThrottle()
+    throttle.record_failure(_LAST)
+
+    result = throttle.check(lambda: True, lambda: _LAST + timedelta(hours=1))
+
+    assert result == CheckResult(passed=True)
+    assert throttle.load() == ThrottleState(fail_count=0, last_fail=None)
+
+
+def test_FIBR0553_a_check_that_raises_records_nothing() -> None:
+    """A check that could not run says nothing about what was typed."""
+
+    def broken() -> bool:
+        raise MemoryError
+
+    throttle = UnlockThrottle()
+    with pytest.raises(MemoryError):
+        throttle.check(broken, lambda: _LAST)
+
+    assert throttle.load() == ThrottleState(fail_count=0, last_fail=None)
