@@ -251,7 +251,7 @@ every credential, account and transaction here is synthetic
 
 - **INV-18** — `restore_rollback_copy` must leave the directory holding the
   restored pair fsynced, not only the pair's own bytes. `write_rollback_copy`
-  already fsyncs each copy as a file when S0 takes it (INV-13's `_fsync`), so
+  already fsyncs each copy as a file when S0 takes it (INV-13's `fsync_file`), so
   the source halves are already durable by the time this function runs; what
   its three `os.replace` calls (the database, an optional WAL sibling, the
   sidecar) leave undone is the directory ENTRY a rename creates, which POSIX

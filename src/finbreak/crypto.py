@@ -458,9 +458,8 @@ def fsync_dir(directory: Path) -> None:
     it outright, and some filesystems do too), and failing an otherwise complete
     write over it would be worse than the gap it closes.
 
-    ``O_RDONLY``, unlike the file-level fsyncs in ``backup.py`` and
-    ``vault_migration.py`` -- a directory cannot be opened for writing, which is
-    exactly why this one degrades where those raise.
+    ``O_RDONLY``, unlike :func:`fsync_file` -- a directory cannot be opened for
+    writing, which is exactly why this one degrades where that raises.
 
     Lives here rather than in either service because both of them, plus
     ``write_sidecar_json`` below, need it (coding.md § 1.3).
@@ -473,6 +472,27 @@ def fsync_dir(directory: Path) -> None:
         os.fsync(fd)
     except OSError:
         log.debug("directory fsync unsupported here; the rename is not flushed")
+    finally:
+        os.close(fd)
+
+
+def fsync_file(path: Path) -> None:
+    """Flush ``path``'s contents to stable storage. Raises if it cannot.
+
+    A file that cannot be flushed is a vault with no guarantee it survives the
+    next power loss, so unlike :func:`fsync_dir` this does not degrade.
+
+    ``O_RDWR``: Windows refuses to flush a read-only descriptor, with
+    ``OSError(9, 'Bad file descriptor')`` (measured on windows-latest / CPython
+    3.12.10, 2026-08-25).
+
+    ``O_BINARY``: without it Windows opens the file as text, and a writable text
+    open removes a last byte of 0x1A. An encrypted database ends in a random byte,
+    so 1 in 256 lost it and failed its last page (measured 2026-12-23, FIBR-0594).
+    """
+    fd = os.open(path, os.O_RDWR | getattr(os, "O_BINARY", 0))
+    try:
+        os.fsync(fd)
     finally:
         os.close(fd)
 

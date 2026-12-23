@@ -33,6 +33,7 @@ from finbreak.crypto import (
     SlotRecord,
     VaultSidecar,
     fsync_dir,
+    fsync_file,
     load_and_validate_params,
     new_sidecar,
     read_sidecar_v2,
@@ -74,35 +75,6 @@ def _noop(_step: str) -> None:
 
 def _suffixed(path: Path, suffix: str) -> Path:
     return path.with_name(path.name + suffix)
-
-
-def _fsync(path: Path) -> None:
-    """Flush ``path`` to the platter. Raises if it cannot — INV-13 means a copy
-    that is not durable is not a copy.
-
-    ``O_RDWR``, not ``O_RDONLY``. POSIX allows fsync on a read-only descriptor;
-    Windows maps ``os.fsync`` to ``_commit`` and thence to
-    ``FlushFileBuffers``, which wants write access. **Measured on
-    windows-latest / CPython 3.12.10, 2026-08-25**: ``O_RDONLY`` raises
-    ``OSError(9, 'Bad file descriptor')`` and ``O_RDWR`` succeeds.
-
-    The consequence of the old flag was not a crash the user could see. S0
-    calls this on the rollback copy, ``migrate_to_v2`` is wrapped by
-    ``AuthService._unlock_v1``'s ``except Exception``, and the sidecar is still
-    v1 at that point — so the vault opened, the migration was abandoned, and
-    the next unlock did the same. **No Windows vault would ever have reached
-    the v2 envelope, and no Windows user would ever have been offered a
-    recovery key** (FIBR-0310 P1).
-
-    ``crypto.fsync_dir`` keeps ``O_RDONLY``, and that is not an inconsistency: a
-    directory cannot be opened for writing, which is why that one degrades
-    instead of raising.
-    """
-    fd = os.open(path, os.O_RDWR)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
 
 
 def _copy_owner_only(source: Path, dest: Path) -> None:
@@ -551,7 +523,7 @@ def _convert(
     try:
         with file_faults_told_apart(live.connection):
             live.export_to(migrating_db, dek)
-            _fsync(migrating_db)
+            fsync_file(migrating_db)
             expected_counts = row_counts(live.connection)
     finally:
         live.close()
@@ -597,7 +569,7 @@ def _convert(
         cipher_compatibility=SQLCIPHER_COMPAT,
     )
     write_sidecar_v2(migrating_sidecar, pending)
-    _fsync(migrating_sidecar)
+    fsync_file(migrating_sidecar)
 
     step(S4)
     os.replace(migrating_sidecar, sidecar_path)

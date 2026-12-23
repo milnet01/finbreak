@@ -900,7 +900,7 @@ def test_restore_rollback_copy_fsyncs_the_directory(
     """FIBR-0313 M3 — ``restore_rollback_copy``'s three ``os.replace`` calls (the
     database, an optional WAL sibling, the sidecar) never fsync the directory
     holding the result. ``write_rollback_copy`` already fsyncs each COPY as a
-    file when S0 takes it (INV-13's ``_fsync``), so the source halves are
+    file when S0 takes it (INV-13's ``fsync_file``), so the source halves are
     already durable by the time this function runs — what is missing is the
     directory ENTRY a rename creates, which POSIX does not guarantee survives a
     crash. This is § 13.3's last-resort route: the user has just been told
@@ -1243,7 +1243,7 @@ def test_a_symlink_at_the_copy_path_does_not_redirect_the_vault(
 def test_the_migration_completes_with_a_real_fsync(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """``_fsync`` must open O_RDWR: Windows refuses fsync on a read-only
+    """``fsync_file`` must open O_RDWR: Windows refuses fsync on a read-only
     descriptor, which leaves every vault at v1 (FIBR-0310 P1). Linux allows
     either, so the flag itself is what this checks; ``windows-build.yml`` runs
     the platform half.
@@ -1259,7 +1259,7 @@ def test_the_migration_completes_with_a_real_fsync(
 
     with monkeypatch.context() as patch:
         patch.setattr(os, "open", recording_open)
-        vault_migration._fsync(vault_path)
+        vault_migration.fsync_file(vault_path)
     access = os.O_RDONLY | os.O_WRONLY | os.O_RDWR  # Windows has no O_ACCMODE
     assert [flags & access for flags in opened] == [os.O_RDWR]
 
@@ -1281,10 +1281,37 @@ def test_the_migration_completes_with_a_real_fsync(
     )
 
 
+def test_FIBR0594_flushing_a_file_changes_no_byte_of_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows drops a last byte of 0x1A from a file opened for writing as text,
+    and an encrypted database ends in one 1 time in 256. Linux has no such mode,
+    so there a stand-in flag says whether binary was asked for."""
+    path = tmp_path / "vault.db"
+    content = b"x" * 4095 + b"\x1a"
+    path.write_bytes(content)
+    asked: list[bool] = []
+    real_open = os.open
+    if not hasattr(os, "O_BINARY"):
+        stand_in = 1 << 30
+
+        def open_without_it(p: Any, flags: int, *args: Any, **kwargs: Any) -> int:
+            asked.append(bool(flags & stand_in))
+            return real_open(p, flags & ~stand_in, *args, **kwargs)
+
+        monkeypatch.setattr(os, "O_BINARY", stand_in, raising=False)
+        monkeypatch.setattr(os, "open", open_without_it)
+
+    vault_migration.fsync_file(path)
+
+    assert path.read_bytes() == content
+    assert asked in ([], [True]), "the file was opened as text"
+
+
 def test_a_failing_fsync_abandons_the_migration_and_opens_the_v1_vault(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An OSError out of ``_fsync`` at S0 does not stop the unlock: nothing was
+    """An OSError out of ``fsync_file`` at S0 does not stop the unlock: nothing was
     swapped, so the v1 vault opens and the failure is left to be reported.
     """
     vault_path, sidecar_path, key, _digests = _fresh_v1_vault(tmp_path, "fsync-eio")
@@ -1292,7 +1319,7 @@ def test_a_failing_fsync_abandons_the_migration_and_opens_the_v1_vault(
     def refuse(_path: Path) -> None:
         raise OSError(errno.EBADF, "Bad file descriptor")
 
-    monkeypatch.setattr(vault_migration, "_fsync", refuse)
+    monkeypatch.setattr(vault_migration, "fsync_file", refuse)
 
     service = AuthService(vault_path, sidecar_path)
     assert service.unlock(bytearray(MASTER_PASSWORD)) is True, (
@@ -1304,7 +1331,7 @@ def test_a_failing_fsync_abandons_the_migration_and_opens_the_v1_vault(
 
     assert "sidecar_version" not in read_sidecar(sidecar_path), (
         "the migration is supposed to have been abandoned here -- that is the "
-        "state P1 describes. If it migrated anyway, _fsync is no longer on the "
+        "state P1 describes. If it migrated anyway, fsync_file is no longer on the "
         "path this leg is about and the leg is asserting nothing.\n"
         f"  actual:   {read_sidecar(sidecar_path)}"
     )
@@ -1322,7 +1349,7 @@ def test_FIBR0402_an_abandoned_migration_is_reported_once(
     def refuse(_path: Path) -> None:
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(vault_migration, "_fsync", refuse)
+    monkeypatch.setattr(vault_migration, "fsync_file", refuse)
 
     service = AuthService(vault_path, sidecar_path)
     assert service.unlock(bytearray(MASTER_PASSWORD)) is True
@@ -3268,7 +3295,7 @@ def test_FIBR0588_damage_in_the_upgrades_own_copy_is_not_the_vaults(
     """The notice said the vault was damaged and to restore a backup, which would
     replace a whole vault with older data."""
     vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "whole")
-    real = vault_migration._fsync
+    real = vault_migration.fsync_file
 
     def spoils_the_copy(path: Path) -> None:
         real(path)
@@ -3279,7 +3306,7 @@ def test_FIBR0588_damage_in_the_upgrades_own_copy_is_not_the_vaults(
                 handle.seek(-1, 1)
                 handle.write(bytes([byte[0] ^ 0xFF]))
 
-    monkeypatch.setattr(vault_migration, "_fsync", spoils_the_copy)
+    monkeypatch.setattr(vault_migration, "fsync_file", spoils_the_copy)
     met: list[BaseException | None] = []
     convert = vault_migration.migrate_to_v2
 

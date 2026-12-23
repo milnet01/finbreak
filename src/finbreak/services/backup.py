@@ -43,6 +43,7 @@ from finbreak.crypto import (
     SlotRecord,
     derive_key,
     fsync_dir,
+    fsync_file,
     load_and_validate_params,
     new_sidecar,
     validate_untrusted_params,
@@ -159,25 +160,6 @@ def _assembly_dir(parent: Path) -> Iterator[str]:
 
 def _noop_on_key(role: str, buffer: bytearray) -> None:
     return None
-
-
-def _fsync_file(path: Path) -> None:
-    """Flush ``path``'s CONTENTS to stable storage before it is renamed into place.
-
-    ``O_RDWR``, not ``O_RDONLY``: Windows maps ``os.fsync`` to ``_commit`` and
-    thence to ``FlushFileBuffers``, which wants write access. Mirrors
-    ``vault_migration._fsync``, whose docstring carries the measurement.
-
-    Unlike ``crypto.fsync_dir`` this RAISES rather than degrading. A directory fsync is
-    genuinely unportable, so failing an otherwise complete write over it would be
-    worse than the gap; a file that cannot be flushed is a vault installed with no
-    guarantee it survives the next power loss, and there is no partial credit
-    version of that (FIBR-0313 M2)."""
-    fd = os.open(path, os.O_RDWR)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
 
 
 @dataclass(frozen=True)
@@ -826,7 +808,7 @@ class BackupService:
             # second fsync of it changed nothing the suite could see. INV-15 still
             # pins the sidecar's durability as an OUTCOME, so if that writer ever
             # stops flushing the test goes red rather than the guarantee going quiet.
-            _fsync_file(new_db)
+            fsync_file(new_db)
             os.replace(new_db, real_db)
             installed = True
             os.replace(new_sidecar, real_sidecar)

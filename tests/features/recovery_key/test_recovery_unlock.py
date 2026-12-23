@@ -836,7 +836,7 @@ def test_FIBR0402_an_abandoned_migration_is_shown_after_unlock(
         raise OSError(errno.ENOSPC, "No space left on device")
 
     if cause == "disk":
-        monkeypatch.setattr(vault_migration, "_fsync", no_space)
+        monkeypatch.setattr(vault_migration, "fsync_file", no_space)
     else:  # FIBR-0588
         size = paths[0].stat().st_size
         with paths[0].open("r+b") as handle:
@@ -1190,7 +1190,7 @@ def test_FIBR0588_a_resumed_upgrades_own_bad_copy_is_not_the_vaults(
     key = _stalled_upgrade(paths, "S5")
     copy = vault_migration.migrating_copy_path(paths[0])
     copy.unlink()
-    real = vault_migration._fsync
+    real = vault_migration.fsync_file
     spoiled: list[Path] = []
 
     def spoils_the_copy(path: Path) -> None:
@@ -1203,7 +1203,7 @@ def test_FIBR0588_a_resumed_upgrades_own_bad_copy_is_not_the_vaults(
                 handle.seek(-1, 1)
                 handle.write(bytes([byte[0] ^ 0xFF]))
 
-    monkeypatch.setattr(vault_migration, "_fsync", spoils_the_copy)
+    monkeypatch.setattr(vault_migration, "fsync_file", spoils_the_copy)
     asked = _count_offers(monkeypatch)
     dialog = _dialog(qtbot, service)
     dialog._on_derived(bytearray(key))

@@ -60,6 +60,10 @@ signaling per
 
 ### Fixed
 
+- **Windows: a restored backup always opens** (FIBR-0594)
+  About one restore in 256 put back a vault with its last page damaged. The
+  backup itself was fine, so restoring it again worked. The same fault could put
+  off the one-time upgrade of an older vault until the next unlock.
 - **Windows: starting finbreak twice at once opens one window** (FIBR-0590)
   Two copies started at the same moment could both open your vault.
 - **The main screen opens with a screen reader running** (FIBR-0591)
