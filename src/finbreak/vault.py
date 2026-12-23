@@ -592,7 +592,7 @@ class Vault:
         # create()'s O_EXCL 0o600 posture (INV-7).
         os.close(os.open(dest_db, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         prior_temp_store = conn.execute("PRAGMA temp_store").fetchone()[0]
-        attached = False
+        attached = began = False
         try:
             conn.execute("PRAGMA temp_store = MEMORY")
             # The path is BOUND, never interpolated: an apostrophe anywhere in
@@ -614,13 +614,16 @@ class Vault:
             # One transaction for the whole copy. Without it every table and
             # index is its own, each flushed to disk (FIBR-0543).
             conn.execute("BEGIN")
+            began = True
             conn.execute("SELECT sqlcipher_export('backup')")
             conn.execute("COMMIT")
         finally:
             # Always DETACH a successful ATTACH and restore temp_store, even on a
             # mid-export failure — else a dangling `backup` schema / changed
             # temp_store would corrupt the still-open live session.
-            if conn.in_transaction:
+            # Only its own: a caller's open transaction makes the ATTACH refuse,
+            # and that work is not this function's to undo.
+            if began and conn.in_transaction:
                 conn.execute("ROLLBACK")  # an open one refuses the DETACH
             if attached:
                 conn.execute("DETACH DATABASE backup")

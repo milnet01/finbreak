@@ -73,7 +73,7 @@ _MAX_BATCH_DRAFTS = 200_000
 _MAX_BATCH_HELD_BYTES = 256 * 1024 * 1024
 
 # The three `not_attempted` wordings (§ 4.8), carried in `reason`: a record left
-# unread by a cancel, an unexpected error or a cap has the one outcome, and "the
+# unimported by a cancel, an unexpected error or a cap has the one outcome, and "the
 # batch was cancelled" is false for a user who cancelled nothing.
 CANCELLED = UserMessage(
     QT_TRANSLATE_NOOP("Refusal", "Not imported — the batch was cancelled")

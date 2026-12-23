@@ -353,7 +353,7 @@ def test_FIBR0552_lock_forgets_what_names_the_file_and_its_account(
 ):
     """The chosen file's path and fingerprint, its column names and the printed
     account number each identify the statement, so a lock drops all four."""
-    window = _unlocked(qtbot, service)
+    window, _ = _unlocked(qtbot, service)
     window._open_import()
     wizard = window._live
     assert isinstance(wizard, ImportWizardWidget)

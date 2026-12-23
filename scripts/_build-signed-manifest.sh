@@ -38,7 +38,8 @@ if gh release view "$TAG" --json assets --jq '.assets[].name' >"$VIEW_ASSETS" 2>
         # the re-sign below would launder a tampered line into a valid signature.
         [ -f "$SUMS.sig" ] || { echo "release: published SHA256SUMS has no .sig — refusing to merge an unverifiable manifest" >&2; exit 1; }
         echo "== release: verifying the fetched SHA256SUMS against RELEASE_PUBLIC_KEY_B64 =="
-        python3 "$HERE/_verify-signature.py" "$SUMS"
+        python3 "$HERE/_verify-signature.py" "$SUMS" || {
+            echo "release: that is the PUBLISHED manifest, not this build's — it may have been altered; refusing to merge it" >&2; exit 1; }
     else
         # The release exists and lists no manifest. That is a fresh start only
         # when nothing says one was ever published (full audit 2026-09-27 row 42).

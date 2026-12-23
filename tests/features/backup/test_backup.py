@@ -213,6 +213,16 @@ def test_FIBR0543_a_failed_export_leaves_the_session_usable(
     vault.export_to(tmp_path / "b.db", bytearray(secrets.token_bytes(KEY_LEN)))
 
 
+def test_FIBR0543_an_export_leaves_a_callers_open_transaction_alone(paths, tmp_path):
+    vault, _key = _make_vault(paths)
+    vault.connection.execute("BEGIN")
+    vault.connection.execute("UPDATE transactions SET description = 'pending'")
+    with pytest.raises(DatabaseError):
+        vault.export_to(tmp_path / "a.db", bytearray(secrets.token_bytes(KEY_LEN)))
+    kept = vault.connection.execute("SELECT description FROM transactions").fetchone()
+    assert kept == ("pending",)
+
+
 def test_export_to_on_locked_vault_raises(paths, tmp_path):
     vault, _key = _make_vault(paths)
     vault.close()  # now locked

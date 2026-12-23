@@ -65,5 +65,6 @@ def window_settings_path() -> Path:
 
 
 def window_settings() -> QSettings:
-    """A fresh ``QSettings`` on the window INI: the one place its format is named."""
+    """A fresh ``QSettings`` on the window INI. ``UpdateService`` opens the same
+    file from the path it is given, so a change of format is made there too."""
     return QSettings(str(window_settings_path()), QSettings.Format.IniFormat)
