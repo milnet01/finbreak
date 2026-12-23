@@ -13,9 +13,10 @@ Full contract: [`docs/specs/FIBR-0143.md`](../../../docs/specs/FIBR-0143.md).
 - **`build_breakdown_donut` (ui/charts.py, D3).** A column's ≤8-wedge donut from generic
   `(label, amount)` slices, its **own** cap-and-collapse loop (≤ 8 → all kept, no Other;
   > 8 → top 7 + one Other wedge summing the tail), palette-coloured with **no** reserved
-  Uncategorised neutral, empty-safe (no raise). The spending donut `_donut_wedges` /
-  `build_donut_chart` are **byte-for-byte unchanged** (regression, so the PDF export is
-  provably untouched).
+  Uncategorised neutral, empty-safe (no raise). The spending donut's `_donut_wedges` keeps
+  its own wedge set (regression).
+- **The legend names every wedge in full (FIBR-0597).** It is a wrapping label under the
+  pie, not QtCharts' one-line legend, and hides with the pie when there is no data.
 - **Column totals reconcile (INV-1).** Each column header total == its branch
   `drill_down` node `.amount`; Income / Spending nodes == `summary().income` /
   `.expenditure`; each pie's slices are exactly that branch node's direct children and

@@ -81,6 +81,7 @@ from finbreak.ui.charts import (
     ChartTheme,
     build_breakdown_donut,
     build_trend_chart,
+    pie_legend_html,
     replace_chart,
     screen_chart_theme,
 )
@@ -98,11 +99,12 @@ def _net_colour(net: Decimal) -> QColor:
 
 @dataclass
 class _Column:
-    """The five pinned widgets of one dashboard column (FIBR-0143 D1) — a pie with
-    its empty-state placeholder, a two-line header (name + total), and a breakdown
-    tree. Held so ``refresh()`` can re-render each column in place."""
+    """The pinned widgets of one dashboard column (FIBR-0143 D1) — a pie with its
+    legend and empty-state placeholder, a two-line header (name + total), and a
+    breakdown tree. Held so ``refresh()`` can re-render each column in place."""
 
     pie: QChartView
+    legend: QLabel
     empty: QLabel
     name: QLabel
     total: QLabel
@@ -238,10 +240,16 @@ class HomeView(QWidget):
         pie = QChartView()
         pie.setObjectName(f"dashboard_pie_{key}")
         pie.setRenderHint(QPainter.RenderHint.Antialiasing)
+        legend = QLabel("")
+        legend.setObjectName(f"dashboard_legend_{key}")
+        legend.setTextFormat(Qt.TextFormat.RichText)
+        legend.setWordWrap(True)
+        legend.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty = QLabel(self.tr("No data for this period"))
         empty.setObjectName(f"dashboard_pie_empty_{key}")
         empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(pie)
+        v.addWidget(legend)
         v.addWidget(empty)
 
         name = QLabel("")
@@ -259,7 +267,7 @@ class HomeView(QWidget):
         remember_columns(tree)  # widths, persisted per key (FIBR-0192)
         v.addWidget(tree)
 
-        self._columns[key] = _Column(pie, empty, name, total, tree)
+        self._columns[key] = _Column(pie, legend, empty, name, total, tree)
         return col
 
     def _build_recurring_card(self) -> QWidget:
@@ -587,13 +595,14 @@ class HomeView(QWidget):
         if slices:
             col.empty.setVisible(False)
             col.pie.setVisible(True)
-            replace_chart(
-                col.pie,
-                build_breakdown_donut(slices, self.tr("Other"), self._chart_theme()),
-            )
+            chart = build_breakdown_donut(slices, self.tr("Other"), self._chart_theme())
+            replace_chart(col.pie, chart)
+            col.legend.setText(pie_legend_html(chart))
+            col.legend.setVisible(True)
         else:
             # No children — hide the pie (kept present), show the placeholder (D8).
             col.pie.setVisible(False)
+            col.legend.setVisible(False)
             col.empty.setVisible(True)
             replace_chart(col.pie, QChart())  # free the old chart and its series
 

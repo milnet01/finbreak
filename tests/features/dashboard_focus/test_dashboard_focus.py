@@ -567,3 +567,39 @@ def test_FIBR0397_a_refresh_frees_the_charts_it_replaces(qtbot, service):
         view.chart().destroyed.connect(lambda *_: destroyed.append(1))
     home.refresh()
     qtbot.waitUntil(lambda: len(destroyed) == len(views), timeout=30_000)
+
+
+def test_FIBR0597_every_pie_name_shows_in_full_in_a_narrow_window(qtbot, service):
+    """QtCharts' legend keeps to one line, so with eight categories in a window
+    1000 wide it showed the coloured squares and no names at all."""
+    from PySide6.QtCharts import QChartView
+    from PySide6.QtGui import QTextDocumentFragment
+    from PySide6.QtWidgets import QLabel
+
+    account, _ = _two_accounts(service)
+    # The last holds markup: a name is shown as typed, never as formatting.
+    names = [*(f"Household costs & bills {n}" for n in range(7)), "<b>Bold</b>"]
+    for name in names:
+        txn = _add(service, account, -10000, "2026-01-04", "SHOP")
+        _set_cat(service, txn, _expenditure_leaf(service, name))
+    PreferencesService(service.vault).set_report_prefs(_JAN)
+    home = _home(service)
+    qtbot.addWidget(home)
+    home.resize(1000, 700)
+    home.show()
+    qtbot.waitExposed(home)
+
+    legend = home.findChild(QLabel, "dashboard_legend_expenditure")
+    assert legend is not None and legend.isVisible()
+    shown = QTextDocumentFragment.fromHtml(legend.text()).toPlainText()
+    shown = shown.replace("\N{NO-BREAK SPACE}", " ")
+    assert [n for n in names if n not in shown] == []
+    # Nothing is clipped: the text wraps to the column, with room for every line.
+    assert legend.width() >= legend.minimumSizeHint().width()
+    assert legend.height() >= legend.heightForWidth(legend.width()) > 0
+    # One legend, not two.
+    pie = home.findChild(QChartView, "dashboard_pie_expenditure")
+    assert pie is not None and not pie.chart().legend().isVisible()
+
+    empty = home.findChild(QLabel, "dashboard_legend_income")
+    assert empty is not None and not empty.isVisible()

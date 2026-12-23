@@ -51,7 +51,12 @@ from finbreak.ui._amount import (
     format_count,
 )
 from finbreak.ui._widgets import account_label
-from finbreak.ui.charts import ChartTheme, build_donut_chart, build_trend_chart
+from finbreak.ui.charts import (
+    ChartTheme,
+    build_donut_chart,
+    build_trend_chart,
+    pie_legend_html,
+)
 from finbreak.ui.language import ui_locale
 from finbreak.vault import Vault
 
@@ -403,8 +408,10 @@ class PdfExportService:
                 QCoreApplication.translate("PdfExport", "Other"),
                 theme.chart,
             )
+            legend = pie_legend_html(donut)
             images.append(("finbreak://chart/donut", self._rasterise(donut)))
             parts.append('<img src="finbreak://chart/donut" width="500">')
+            parts.append(f"<p>{legend}</p>")
         else:
             # Empty period: the on-screen dashboard shows a placeholder label, not a
             # slice-less blank donut — mirror that per-surface here (INV-13). The

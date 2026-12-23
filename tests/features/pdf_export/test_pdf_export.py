@@ -19,9 +19,12 @@ import pytest
 
 from conftest import _PW, posix_only
 from finbreak.errors import VaultLockedError
+from finbreak.repositories.categories import CategoryRepository
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
+from finbreak.services.categories import CategoryService
+from finbreak.services.categorization import CategorizationService
 from finbreak.services.pdf_export import ExportOptions, PdfExportService
 from finbreak.services.reporting import (
     MODE_SPECIFIC_MONTH,
@@ -983,3 +986,24 @@ def test_FIBR0504_an_uncategorised_row_says_so(qapp, service):
         _options(include_summary=False, include_charts=False), _TODAY
     )
     assert "<td>Uncategorised</td>" in html
+
+
+def test_FIBR0597_the_report_names_every_donut_slice_in_full(qapp, service):
+    """The donut's own legend cut the names to "Re…", and the report has no list
+    beside it to look them up in."""
+    account = _accounts(service)[0].id
+    categories = CategoryService(service.vault)
+    root = next(
+        r
+        for r in CategoryRepository(service.vault.connection).children_of(None)
+        if r.kind == "expenditure"
+    )
+    names = [f"Costs & bills {n}" for n in range(8)]
+    for name in names:
+        txn = _add(service, account, -10000)
+        leaf = categories.add_category(root.id, name).id
+        CategorizationService(service.vault).set_manual_category(txn, leaf)
+    options = _options(include_summary=False, include_transactions=False)
+    pdf = _svc(service).render_pdf_bytes(options, _TODAY)
+    text = " ".join(_pdf_text(pdf).replace("\N{NO-BREAK SPACE}", " ").split())
+    assert [n for n in names if n not in text] == []

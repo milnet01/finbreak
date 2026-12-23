@@ -124,6 +124,27 @@ def _themed_chart(
     return chart
 
 
+def _pie_chart(series: QPieSeries, theme: ChartTheme) -> QChart:
+    """A themed donut without QtCharts' own legend, which keeps to one line and
+    cuts the names off to fit (FIBR-0597). Pair it with ``pie_legend_html``."""
+    chart = _themed_chart(series, theme)
+    chart.legend().setVisible(False)
+    return chart
+
+
+def pie_legend_html(chart: QChart) -> str:
+    """A donut's legend as rich text, a coloured square before each name, so it
+    wraps onto as many lines as it needs."""
+    return "&nbsp;&nbsp; ".join(
+        # label() is escaped already: see build_donut_chart.
+        f'<span style="color: {wedge.color().name()}; font-size: x-large">■</span>'
+        f"&nbsp;{wedge.label()}"
+        for series in chart.series()
+        if isinstance(series, QPieSeries)
+        for wedge in series.slices()
+    )
+
+
 def replace_chart(view: QChartView, chart: QChart) -> None:
     """Show ``chart`` in ``view`` and free the chart it replaces.
     ``QChartView.setChart`` releases the old chart's ownership without deleting
@@ -173,7 +194,7 @@ def build_donut_chart(
 ) -> QChart:
     """The category **donut** for ``spending`` (already sorted by the service):
     one slice per ``_donut_wedges`` entry, coloured from the fixed palette, with a
-    non-zero hole. Themed legend/title text (INV-8/INV-9)."""
+    non-zero hole (INV-8/INV-9)."""
     series = QPieSeries()
     series.setHoleSize(0.4)  # a non-zero hole makes it a donut
     # QtCharts draws slice and legend labels as rich text, and a category name is
@@ -181,7 +202,7 @@ def build_donut_chart(
     for label, amount, colour in _donut_wedges(spending, uncat_label, other_label):
         slice_ = series.append(escape(label), float(amount))
         slice_.setColor(colour)
-    return _themed_chart(series, theme)
+    return _pie_chart(series, theme)
 
 
 def build_breakdown_donut(
@@ -208,7 +229,7 @@ def build_breakdown_donut(
     if tail:
         other_amount = sum((amount for _, amount in tail), Decimal(0))
         series.append(escape(other_label), float(other_amount)).setColor(_OTHER_COLOUR)
-    return _themed_chart(series, theme)
+    return _pie_chart(series, theme)
 
 
 def _month_axis_label(key: str) -> str:

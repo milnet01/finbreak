@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=597 -->
+<!-- ants-roadmap-id-high-water: FIBR=598 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -8555,16 +8555,30 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Kind: accessibility.
   Source: in-session-2026-12-23.
 
-- 📋 [FIBR-0597] **Home chart legends lose their labels in a small window.**
+- ✅ [FIBR-0597] **Home chart legends lose their labels in a small window.**
   With eight categories in a window about 1000 pixels wide, the spending
   chart's legend shows only coloured squares. At 1600 pixels each label is cut
   to two or three letters. Seen 2026-12-23 in both the 1.1.0 and 1.2.0
   AppImages, so it is not new. The legend is QtCharts' own, aligned to the
   bottom in ui/charts.py; the list under the chart still names each category.
   Priority: 3 — the names are still in the list below the chart.
+  Fixed 2026-12-23: QtCharts' legend keeps to one line and elides, so
+  the donuts hide it and ui/charts.py pie_legend_html gives a wrapping
+  legend, on Home and under the PDF report's donut, which had the same
+  fault. docs/specs/FIBR-0143.md D3 amended.
   **Layman:** In a smaller window, the coloured squares under the spending chart lose their names, so you cannot tell which is which.
   Kind: fix.
   Source: in-session-2026-12-23.
+
+- 📋 [FIBR-0598] **PDF report: the Charts heading sits beside its chart and the trend years are cut off.**
+  Seen 2026-12-23 in a charts export of the demo vault. In
+  services/pdf_export.py _charts_html the img follows the h2 with no block of its
+  own, so Qt lays it on the heading's line. The trend is rasterised 500 pixels
+  wide, too narrow for twelve stacked month and year labels.
+  **Layman:** In the PDF report, the word Charts is squeezed next to the first chart, and the years under the bar chart show as "2...".
+  Kind: fix.
+  Source: in-session-2026-12-23.
+  Priority: 4 — the report is readable; this is layout.
 
 ## v1.1.0 — Localisation
 
