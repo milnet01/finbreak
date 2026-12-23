@@ -1914,7 +1914,7 @@ def test_FIBR0481_report_counts_use_the_locales_digits(qtbot, service):
     try:
         assert QLocale().toString(12) != "12", "precondition: own digits"
         line = widget._batch_review.report_line(record)
-        label = import_batch_mod.self_index_label("june.ofx", 1, 3)
+        label = import_batch_mod.statement_index_label("june.ofx", 1, 3)
     finally:
         QLocale.setDefault(previous)
     for shown in (line, label):

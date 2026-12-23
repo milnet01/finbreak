@@ -99,7 +99,7 @@ def file_labels(files: Sequence[BatchFile]) -> list[str]:
         if siblings > 1 and record.statement_index is not None:
             # Escalated first, then indexed: `bank.ofx` in two folders read
             # "bank.ofx [1 of 2]" twice when the index went on the bare name.
-            label = self_index_label(label, record.statement_index, siblings)
+            label = statement_index_label(label, record.statement_index, siblings)
         labels.append(label)
     return labels
 
@@ -108,7 +108,7 @@ def _reason(record: batch.BatchFile) -> str:
     return "" if record.reason is None else user_text(record.reason)
 
 
-def self_index_label(name: str, index: int, total: int) -> str:
+def statement_index_label(name: str, index: int, total: int) -> str:
     # Module level, so QCoreApplication.translate with an explicit context rather
     # than self.tr. One message rather than an f-string, so "of" is translatable
     # at all and the parts can be reordered (coding.md § 5.2).

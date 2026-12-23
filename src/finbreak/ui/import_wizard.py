@@ -104,10 +104,8 @@ from finbreak.ui.modal import show_modal
 from finbreak.ui.password_dialog import PasswordDialog
 from finbreak.ui.user_text import user_text
 
-# `_STEP_BATCH` is APPENDED after the existing three, so indices 0-2 keep their
-# meaning and the 24 absolute `_stack.currentIndex()` assertions across six
-# suites stay true. Appending rather than inserting is what makes that so, and
-# is the reason to append (FIBR-0085 § 7).
+# Append a new step, never insert one: tests assert absolute
+# `_stack.currentIndex()` values, so 0-2 must keep their meaning (FIBR-0085 § 7).
 _STEP_PICK, _STEP_MAP, _STEP_PREVIEW, _STEP_BATCH = 0, 1, 2, 3
 
 # INV-8. "Prompt", never "attempt": the automatic tries against stored passwords
@@ -171,15 +169,16 @@ class ImportWizardWidget(QWidget):
         # The SHA-256 of the picked file's bytes, recorded at commit so a later
         # pick of the same file is recognised (FIBR-0088). None until a read.
         self._source_sha256: str | None = None
-        # The open already-imported question: its Import again callback holds
-        # the file's bytes, so a lock must find it (clear_rows).
+        # The last already-imported question asked: its Import again callback
+        # holds the file's bytes, so a lock must find it (clear_rows). Nothing
+        # resets this when the box closes, so it may be closed or deleted.
         self._import_again_box: QMessageBox | None = None
         # True while the picked file went through the MAP STEP — the CSV path and
         # a generic (non-SB) PDF, which is extracted to a CSV-text table and
         # mapped exactly like one. Only those two can be told to "go back and
         # check the column mapping" (FIBR-0146 D7 / FIBR-0253); OFX and a
         # recognised Standard Bank statement are self-describing and skip it.
-        # Set per pick by `_select_file` / `_continue_after_decrypt`.
+        # Set per pick by `_load_source` / `_show_pdf_tables`.
         self._has_mapping_step: bool = False
         self._preview: ImportPreview | None = None
         # OFX only (FIBR-0008): the parsed statements of the picked file, so the
@@ -452,22 +451,17 @@ class ImportWizardWidget(QWidget):
         self._period_start.setCalendarPopup(True)
         self._period_end = QDateEdit()
         self._period_end.setCalendarPopup(True)
-        # Unambiguous ISO-style YYYY/MM/DD in both period pickers. Date *input*
-        # stays fixed here; the user-configurable *display* format shipped in
-        # FIBR-0083 (Settings), which owns this now (not FIBR-0014).
+        # Date entry is fixed to unambiguous YYYY/MM/DD on purpose: the Settings
+        # date format covers display only (FIBR-0083).
         for _picker in (self._period_start, self._period_end):
             _picker.setDisplayFormat("yyyy/MM/dd")
         self._import_button = QPushButton(self.tr("Import"))
         self._import_button.setEnabled(False)
         cancel = QPushButton(self.tr("Cancel"))
-        # FIBR-0270: D7's all-rows-failed banner tells the user to "go back and
-        # check the column mapping", and until now nothing could — the only
-        # _goto_step(_STEP_PICK) calls were the build and the finish/reset, and no
-        # _goto_step(_STEP_MAP) was reachable from here. The banner sentence was
-        # right; the wizard was wrong, so the control is what changes. Offered only
-        # for a source that HAS a map step — the same _has_mapping_step split
-        # FIBR-0253 drew for the banner text, so the advice and the way to follow
-        # it can never disagree. Visibility is set on arrival, in _show_preview.
+        # Offered only for a source that HAS a map step (_has_mapping_step), the
+        # same rule as the banner's "go back and check the column mapping", so the
+        # advice and the way to follow it never disagree (FIBR-0270). Visibility
+        # is set on arrival, in _show_preview.
         self._back_button = QPushButton(self.tr("Back"))
         self._back_button.setObjectName("import_back")
         self._back_button.clicked.connect(self._on_preview_back)
@@ -1027,7 +1021,7 @@ class ImportWizardWidget(QWidget):
         """The PDF branch's entry (FIBR-0065 D5). First decrypt attempt: no
         password, then each **stored** password once (FIBR-0009 INV-4), then a
         **non-blocking** prompt, so an idle auto-lock can never crash a
-        post-prompt read; the flow continues in ``_continue_after_decrypt``.
+        post-prompt read; the flow continues in ``_start_pdf_read``.
         Trying them only here (entered once per import) structurally guarantees
         each is attempted at most once per import — never re-tried on a
         wrong-password re-prompt, which never re-enters this method."""
@@ -1086,11 +1080,11 @@ class ImportWizardWidget(QWidget):
         commits (``_save_remembered_pw``, FIBR-0465)."""
         if remember and password:
             self._remember_pw = password
-        self._continue_after_decrypt(plaintext)
+        self._start_pdf_read(plaintext)
 
-    def _continue_after_decrypt(self, plaintext: bytes) -> None:
-        """Once plaintext is in hand, read it on a worker thread (FIBR-0104): a
-        big statement takes many seconds, which froze the window. The result
+    def _start_pdf_read(self, plaintext: bytes) -> None:
+        """Read the decrypted PDF on a worker thread (FIBR-0104): a big
+        statement takes many seconds, which froze the window. The result
         arrives in ``_on_pdf_read``. Only Cancel stays live meanwhile: the
         destination was already taken from the account picker. A lock cuts the
         worker off in ``clear_rows``."""
@@ -1320,7 +1314,7 @@ class ImportWizardWidget(QWidget):
         because **the caller** runs auto-detect right after — one owner, no double
         refresh. It matters more than a double refresh would suggest: on D5(a)'s
         CSV pick the re-detect would run under ``_refresh_date_ui``'s ValueError
-        catch instead of ``_select_file``'s, which D8 requires to *refuse* a
+        catch instead of ``_load_source``'s, which D8 requires to *refuse* a
         structurally-broken file rather than show the map step over it.
         """
         guess = guess_columns(self._header)
@@ -1504,14 +1498,14 @@ class ImportWizardWidget(QWidget):
 
         Both halves read the loaded text through ``_date_samples``, so a
         structurally-broken body (D8) raises out of whichever fires first. On the
-        file pick that raise is caught by ``_select_file``, which refuses the
+        CSV pick that raise is caught by ``_load_source``, which refuses the
         file; every other caller is a Qt slot or a batch step with no net of its
         own, and an escaping ``ValueError`` terminates the app. So they come
         through here instead: the message lands on the map-step error label, the
         picker keeps whatever it had, and the preview asserts nothing it can no
         longer read.
 
-        ``_select_file`` deliberately does NOT use this — D5(a) must *refuse* a
+        ``_load_source`` deliberately does NOT use this — D5(a) must *refuse* a
         broken file, not show the map step over it.
         """
         try:
@@ -1541,7 +1535,8 @@ class ImportWizardWidget(QWidget):
         self._refresh_date_ui(detect=False)
 
     def _run_preview(self, mapping: ColumnMapping) -> None:
-        # _run_preview is only reached after _select_file loads the text (CSV).
+        # Only reached with the text loaded: by _load_source for a CSV, by
+        # _apply_pdf_table for a generic PDF's table.
         text = cast(str, self._text)
         try:
             preview = self._imports.preview(text, mapping, self._target_account_id())
@@ -1838,11 +1833,10 @@ class ImportWizardWidget(QWidget):
         self._accounts.set_pdf_password(self._preview.account_id, password)
 
     def clear_rows(self) -> None:
-        """Drop the parsed statement at LOCK time (FIBR-0322): the raw text, the
-        parsed OFX statements, the decrypted PDF table cells, the preview's
-        drafts, the date samples, the account hint, the batch and every
-        password held for it. The shell's item-model clear reaches none of
-        them. The password held for "remember" goes too, unsaved."""
+        """Drop everything held for the picked file or files at LOCK time
+        (FIBR-0322), an open already-imported question and every password
+        included. The shell's item-model clear reaches none of it. The password
+        held for "remember" goes unsaved."""
         self._text = None
         self._date_sample_text = None
         self._date_sample_cache = {}

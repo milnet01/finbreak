@@ -188,8 +188,8 @@ document in front of them, the same reasoning FIBR-0190 D8 used when it gave
   - `services/batch_import.py::_scan_pdf` — the raise leaves it into `scan`'s
     `except (ValueError, OSError, FinbreakError)`, which calls `_fail`, marking the
     file `failed` with the message as its reason and continuing the batch.
-  - `ui/import_wizard.py::_continue_after_decrypt` — its own `try` catches
-    `(PdfError, ValueError, FinbreakError)` and routes to
+  - `ui/import_wizard.py::_on_pdf_read_failed` — takes a
+    `(PdfError, ValueError, OSError, FinbreakError)` from the read and routes to
     `_show_pdf_read_error(exc)`. **Not `_on_import`**, which wraps `commit_import`
     and is downstream of the parse.
 

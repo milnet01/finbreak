@@ -396,7 +396,7 @@ def test_standard_bank_pdf_matches_before_it_previews(qtbot, service):
 
     Families A, B and D are PDF-only; the corpus behind this design contains zero
     OFX files. So locking the ordering on OFX alone leaves the path that actually
-    matters unguarded: reordering `_continue_after_decrypt` so the match runs after
+    matters unguarded: reordering `_show_sb_statement` so the match runs after
     `_show_preview` is the wrong-account commit, and it would ship green.
 
     Asserts the ORDER of the two calls, the property §4.5 makes load-bearing.
@@ -427,7 +427,7 @@ def test_standard_bank_pdf_matches_before_it_previews(qtbot, service):
         / "fixtures"
         / "family_a_current.pdf"
     ).read_bytes()
-    widget._continue_after_decrypt(pdf)
+    widget._start_pdf_read(pdf)
     wait_for_pdf_read(qtbot, widget)
 
     assert calls == ["match", "preview"], (

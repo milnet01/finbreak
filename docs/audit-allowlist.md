@@ -271,7 +271,7 @@ Do not delete revoked entries — the history is the value.
   a **fragment** appended to a sentence (`import_batch.py`
   `_with_unreadable_rows`), and a `tr()` **word interpolated into an f-string**
   beside a value, which leaves the translator unable to move the label
-  (`home.py` `_render_net`, `import_batch.py` `self_index_label`). Searching for
+  (`home.py` `_render_net`, `import_batch.py` `statement_index_label`). Searching for
   `tr(...) +` alone does not find the second shape.
 - **Suppression applied:** none — no rule id to suppress; this entry is the
   record.

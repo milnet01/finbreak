@@ -83,14 +83,14 @@ class AccountPickerDialog(QDialog):
         # there is nothing to prefill a new account from otherwise, and an
         # unprefilled Create here would be a worse Accounts tab.
         if hint is not None:
-            self._create_button = QDialogButtonBox(QDialogButtonBox.StandardButton.Yes)
-            self._create_button.button(QDialogButtonBox.StandardButton.Yes).setText(
+            create_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Yes)
+            create_box.button(QDialogButtonBox.StandardButton.Yes).setText(
                 self.tr("Create a new account…")
             )
-            self._create_button.setObjectName("account_picker_create")
-            self._create_button.accepted.connect(self.create_requested)
-            self._create_button.accepted.connect(self.reject)
-            layout.addWidget(self._create_button)
+            create_box.setObjectName("account_picker_create")
+            create_box.accepted.connect(self.create_requested)
+            create_box.accepted.connect(self.reject)
+            layout.addWidget(create_box)
         layout.addWidget(buttons)
 
     def _gate_ok(self) -> None:
