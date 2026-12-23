@@ -194,7 +194,7 @@ phase cannot run as designed. Filed as **FIBR-0295**; the decision is to adopt
 the substitute rather than configure `act`.
 
 **So Phase 2b here is `./scripts/ci-docker.sh`**, and the session's own
-Phase 2b report names the three uncovered items below. **Not the published
+Phase 2b report names the uncovered items below. **Not the published
 release notes** — those are `release-linux.sh`'s, lifted from the
 `CHANGELOG.md` `[X.Y.Z]` section when it creates the release (FIBR-0275), and
 they are what end users read on the download page, so a CI-coverage caveat does
@@ -209,7 +209,7 @@ definition of the gate that could drift from the first, which is exactly the
 failure the skill's rule protects against, and FIBR-0001 INV-2 locks the
 single definition with `tests/features/harness/` enforcing it.
 
-**Three things it does NOT cover.** State them; do not report a full pipeline
+**What it does NOT cover.** State each; do not report a full pipeline
 run.
 
 1. **`actions/checkout` running at all** — a bad SHA, a network failure, a
@@ -228,6 +228,8 @@ run.
    GitHub. What differs is that an uncommitted edit to a tracked file is
    tested here, while `actions/checkout` tests the commit. Commit first when
    the run is meant to stand for the push.
+4. **The Windows test run** (`windows-tests.yml`), which needs a Windows
+   runner. Read its result on GitHub after the push.
 
 **If `act` is ever configured on this machine this override lapses.**
 *Configured* means `~/.config/act/actrc` exists **and**
