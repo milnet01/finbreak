@@ -92,9 +92,9 @@ here.
 
 | Item | Test | Assertion |
 |---|---|---|
-| FIBR-0489 | `test_the_import_summary_counts_in_the_locales_digits`, `test_the_alerts_button_counts_in_the_locales_digits`, `test_unreconciled_periods_count_in_the_locales_digits` | Under `ar_EG` each count is in Arabic digits |
+| FIBR-0489 | `test_the_import_summary_counts_in_the_locales_digits`, `test_the_alerts_button_counts_in_the_locales_digits`, `test_unreconciled_periods_count_in_the_locales_digits` | Under `ar_EG` these counts are in Arabic digits |
 | FIBR-0489 | `test_the_trend_axis_names_the_month_above_its_year`, `test_the_forecast_axis_follows_the_locales_day_and_month_order` | A trend label is a short month name above its year; a forecast label has the locale's day and month order |
-| FIBR-0489 | `test_the_export_dialog_lists_accounts_alphabetically`, `test_the_report_lists_accounts_alphabetically`, `test_categories_are_listed_alphabetically` | Case and accents do not split the order: apple, Émile, Zebra |
+| FIBR-0489 | `test_the_export_dialog_lists_accounts_alphabetically`, `test_the_report_lists_accounts_alphabetically`, `test_categories_are_listed_alphabetically`, `test_the_account_and_category_lists_are_alphabetical` | Case and accents do not split the order: apple, Émile, Zebra |
 | FIBR-0507 | `test_the_import_summary_uses_plural_forms` | With the French catalog, one new and two duplicate rows take their own word forms |
 | FIBR-0507 | `test_every_refusal_carries_its_own_words` | The refusals for a gone category, a taken period and a decided or already confirmed transfer each carry a `UserMessage` |
 

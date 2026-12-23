@@ -28,6 +28,7 @@ from PySide6.QtCore import QCoreApplication, QSettings
 from finbreak import paths
 from finbreak.errors import KdfPolicyError
 from finbreak.services.unlock_throttle import ThrottleState, remaining_lockout_seconds
+from finbreak.ui._amount import format_count
 
 _FAIL_COUNT_KEY = "unlock/fail_count"
 _LAST_FAIL_KEY = "unlock/last_fail"
@@ -131,7 +132,7 @@ def refused_message(seconds: int) -> str:
     """What an in-session check says while the backoff refuses it."""
     return QCoreApplication.translate(
         "UnlockThrottle", "Too many wrong tries. Try again in {seconds}s."
-    ).format(seconds=seconds)
+    ).format(seconds=format_count(seconds))
 
 
 # What stops an in-session check before it can answer: a security-settings file

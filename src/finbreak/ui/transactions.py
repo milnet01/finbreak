@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from finbreak.collation import name_sort_key
 from finbreak.datetime_format import format_date, today_qdate
 from finbreak.errors import VaultLockedError
 from finbreak.models import CategorySource, NegativeStyle, Transaction
@@ -516,7 +517,8 @@ class TransactionsView(QWidget):
     def _unique_accounts(self) -> list[tuple[int, str]]:
         """The (account_id, name) pairs present in the master list, name-sorted."""
         seen = {t.account_id: name for t, _d, name, _c in self._master}
-        return sorted(seen.items(), key=lambda pair: pair[1].casefold())
+        sort_key = name_sort_key()
+        return sorted(seen.items(), key=lambda pair: sort_key(pair[1]))
 
     def _select_data(self, combo: QComboBox, data: object) -> None:
         index = combo.findData(data)

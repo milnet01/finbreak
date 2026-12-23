@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from typing import cast
 
+from finbreak.collation import name_sort_key
 from finbreak.errors import (
     QT_TRANSLATE_NOOP,
     AccountInUseError,
@@ -61,7 +62,9 @@ class AccountService:
         return AccountRepository(self._vault.connection)
 
     def list_accounts(self) -> list[Account]:
-        return self._accounts().list_all()
+        """Every account, in the locale's alphabetical order (FIBR-0489)."""
+        sort_key = name_sort_key()
+        return sorted(self._accounts().list_all(), key=lambda a: sort_key(a.name))
 
     # The asymmetry below is deliberate (FIBR-0193 D2/D3, FIBR-0283).
     # ``add_account``'s optional fields default to None: an omitted column on an
@@ -173,11 +176,11 @@ class AccountService:
 
     def bank_suggestions(self) -> list[str]:
         """The banks the vault records, then ``KNOWN_BANKS``, each once by
-        ``fold_name`` (the stored spelling wins), sorted by ``fold_name``."""
+        ``fold_name`` (the stored spelling wins), alphabetically."""
         by_key: dict[str, str] = {}
         for bank in [*self._accounts().banks(), *KNOWN_BANKS]:
             by_key.setdefault(fold_name(bank), bank)
-        return [by_key[key] for key in sorted(by_key)]
+        return [by_key[key] for key in sorted(by_key, key=name_sort_key())]
 
     def delete_account(self, account_id: int) -> None:
         self.require_deletable(account_id)

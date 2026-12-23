@@ -31,6 +31,7 @@ from finbreak.models import StatementRow
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import DATETIME_SYSTEM, AuthService, DateTimePrefs
 from finbreak.services.statements import StatementService
+from finbreak.ui._amount import format_count
 from finbreak.ui._table_state import (
     SortableItem,
     enable_sorting,
@@ -292,7 +293,7 @@ class StatementsWidget(QWidget):
         if removed == 0 and kept == 0:
             return self.tr(
                 "Delete {k} statements? They have no transactions linked to them."
-            ).format(k=statements)
+            ).format(k=format_count(statements))
         if kept:
             return self.tr(
                 "Delete {k} statements? %Ln of their transaction(s) will be "
@@ -300,14 +301,14 @@ class StatementsWidget(QWidget):
                 "is staying, and will survive with it. This cannot be undone.",
                 "",
                 removed,
-            ).format(k=statements)
+            ).format(k=format_count(statements))
         return self.tr(
             "Delete {k} statements and every one of their %Ln transaction(s)? "
             "Nothing is shared with a statement that is staying, so all of them "
             "are permanently removed. This cannot be undone.",
             "",
             removed,
-        ).format(k=statements)
+        ).format(k=format_count(statements))
 
     @Slot()
     def _on_delete(self) -> None:

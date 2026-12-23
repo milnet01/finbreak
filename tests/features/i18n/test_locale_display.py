@@ -249,3 +249,24 @@ def test_every_refusal_carries_its_own_words(service):
         "this transfer pair has already been decided",
         "a transaction can belong to at most one confirmed transfer",
     ]
+
+
+def test_the_account_and_category_lists_are_alphabetical(service, set_locale):
+    """The pickers and the category tree show these lists as they come."""
+    set_locale("fr_FR")
+    accounts, categories = (
+        AccountService(service.vault),
+        CategoryService(service.vault),
+    )
+    root = categories.children_of(None)[0]
+    for name in _NAMES:
+        accounts.add_account(name, "current", bank=name)
+        categories.add_category(root.id, name)
+
+    def ours(names: list[str]) -> list[str]:
+        return [name for name in names if name in _NAMES]
+
+    assert ours([a.name for a in accounts.list_accounts()]) == _ORDERED
+    assert ours([c.name for c in categories.list_all()]) == _ORDERED
+    assert ours([c.name for c in categories.children_of(root.id)]) == _ORDERED
+    assert ours(accounts.bank_suggestions()) == _ORDERED

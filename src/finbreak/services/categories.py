@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from typing import cast
 
+from finbreak.collation import name_sort_key
 from finbreak.db import owned_transaction
 from finbreak.errors import (
     QT_TRANSLATE_NOOP,
@@ -31,6 +32,11 @@ from finbreak.vault import Vault
 log = logging.getLogger(__name__)
 
 
+def _alphabetical(categories: list[Category]) -> list[Category]:
+    sort_key = name_sort_key()
+    return sorted(categories, key=lambda c: sort_key(c.name))
+
+
 class CategoryService:
     def __init__(self, vault: Vault):
         self._vault = vault
@@ -39,10 +45,11 @@ class CategoryService:
         return CategoryRepository(self._vault.connection)
 
     def list_all(self) -> list[Category]:
-        return self._categories().list_all()
+        """Every category, in the locale's alphabetical order (FIBR-0489)."""
+        return _alphabetical(self._categories().list_all())
 
     def children_of(self, parent_id: int | None) -> list[Category]:
-        return self._categories().children_of(parent_id)
+        return _alphabetical(self._categories().children_of(parent_id))
 
     def add_category(self, parent_id: int | None, name: str) -> Category:
         repo = self._categories()

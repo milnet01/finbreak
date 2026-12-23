@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from finbreak.services.backup import VerifyResult
+from finbreak.ui._amount import format_count
 
 
 class BackupVerifyDialog(QDialog):
@@ -118,7 +119,9 @@ class BackupVerifyDialog(QDialog):
             # %Ln, so a translation can give one transaction its own form (FIBR-0404).
             lines.append(self.tr("%Ln transaction(s).", "", counts["transactions"]))
         if counts:
-            raw = ", ".join(f"{name}: {n}" for name, n in sorted(counts.items()))
+            raw = ", ".join(
+                f"{name}: {format_count(n)}" for name, n in sorted(counts.items())
+            )
             lines.append(raw)
         return "\n".join(lines)
 

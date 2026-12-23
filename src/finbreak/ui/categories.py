@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from finbreak.collation import name_sort_key
 from finbreak.errors import FinbreakError, VaultLockedError
 from finbreak.models import Category
 from finbreak.services.auth import AuthService
@@ -299,7 +298,6 @@ class CategoriesWidget(QWidget):
         excluded = self._subtree_ids(subject_id, by_children)
         subject_height = self._subtree_height(subject_id, by_children)
 
-        sort_key = name_sort_key()
         roots = by_children[None]
         # A Type sits at depth 1 → the subject lands at depth 2 and its deepest
         # descendant at 2 + subject_height; a Level-2 sits at depth 2 → 3 + height.
@@ -309,7 +307,7 @@ class CategoriesWidget(QWidget):
                 self._move_under.addItem(label, root.id)
         for root in roots:
             type_label = self._type_labels.get(root.kind or "", root.name)
-            for cat in sorted(by_children[root.id], key=lambda c: sort_key(c.name)):
+            for cat in by_children[root.id]:  # list_all's order, by name
                 if cat.id in excluded:
                     continue  # never offer the subject itself or its descendants
                 if 3 + subject_height <= _MAX_DEPTH:
@@ -392,7 +390,7 @@ class CategoriesWidget(QWidget):
 
     def _refresh(self) -> None:
         # One read, grouped in memory, instead of a children_of query per node.
-        # list_all orders siblings exactly as children_of does (name, then id).
+        # list_all orders siblings exactly as children_of does, by name.
         try:
             categories = self._categories.list_all()
         except VaultLockedError:

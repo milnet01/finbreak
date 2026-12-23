@@ -75,7 +75,7 @@ def test_every_translation_keeps_its_placeholders() -> None:
         ("{amount:,} more", "{amount:,} de plus", "{amount} de plus"),
         ("{amount} more", "{amount} de plus", "{amount!r} de plus"),
         ("%n rows", "%n lignes", "des lignes"),
-        ("%Ln rows", "%Ln lignes", "%n lignes"),
+        ("%Ln rows", "%Ln lignes", "des lignes"),
         ("%1 rows", "%1 lignes", "%2 lignes"),
     ],
 )
