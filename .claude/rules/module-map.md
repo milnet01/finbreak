@@ -95,6 +95,9 @@ what finds the symbol-only citations.
   Phase 2b names what a local run does not reach.
 - `.github/workflows/build-smoke.yml` — the dedicated, opt-in build job
   (`workflow_dispatch` + weekly), not run on every push.
+- `.github/workflows/windows-tests.yml` — the test suite on a Windows runner, on
+  every push that changes code. A test of a shell script, a file mode or the
+  AppImage updater is marked `posix_only` (`tests/conftest.py`) and skips there.
 - `.github/workflows/windows-build.yml` — the on-demand Windows `.exe` freeze
   (unsigned; Authenticode signing is FIBR-0133, still blocked).
 - `pyproject.toml` — metadata, pinned runtime deps + `dev`/`build` groups,

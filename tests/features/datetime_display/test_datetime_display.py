@@ -379,7 +379,7 @@ def test_FIBR0327_no_ui_module_reads_the_os_clock_directly():
     offenders = [
         f"{path.name}:{n}"
         for path in sorted(ui_dir.glob("*.py"))
-        for n, line in enumerate(path.read_text().splitlines(), 1)
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
         if pattern.search(line)
     ]
     assert offenders == [], (

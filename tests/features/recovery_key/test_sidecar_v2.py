@@ -32,6 +32,7 @@ from _recovery_helpers import (
     unwrap_slot,
 )
 
+from conftest import posix_only
 from finbreak import crypto
 from finbreak.errors import KdfPolicyError
 from finbreak.keywrap import NONCE_LEN, SLOT_MASTER, SLOT_RECOVERY, WRAPPED_DEK_LEN
@@ -130,7 +131,7 @@ def test_sidecar_holds_no_unwrapped_secret(
         "the recovery code (normalised base32)": normalise(code),
         "the decoded recovery payload (hex)": payload.hex(),
     }
-    haystack = sidecar_path.read_text()
+    haystack = sidecar_path.read_text(encoding="utf-8")
     strings = list(_every_string(data))
 
     for label, needle in forbidden.items():
@@ -603,6 +604,7 @@ def test_a_malformed_sidecar_always_raises_kdf_policy_error(
         getattr(crypto, reader)(sidecar_path)
 
 
+@posix_only
 def test_write_sidecar_json_flushes_the_parent_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -792,6 +794,7 @@ def test_an_infinite_sidecar_number_raises_kdf_policy_error(
         getattr(crypto, reader)(sidecar_path)
 
 
+@posix_only
 def test_a_planted_temp_file_does_not_set_the_sidecars_mode(
     paths: tuple[Path, Path],
 ) -> None:

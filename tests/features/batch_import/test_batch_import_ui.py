@@ -27,7 +27,7 @@ import pytest
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QPushButton
 
-from conftest import _PW, _acct, cell_text
+from conftest import _PW, _acct, cell_text, posix_only
 from finbreak.importers.pdf_importer import PasswordError
 from finbreak.models import AccountType, ColumnMapping
 from finbreak.services.accounts import AccountService
@@ -1628,6 +1628,7 @@ def test_FIBR0465_the_password_is_saved_before_the_balance_warning_shows(
     assert order == ["saved"], order
 
 
+@posix_only
 def test_FIBR0382_row_tooltip_shows_the_path_as_typed(
     qtbot, service, profile, tmp_path
 ):
@@ -1932,7 +1933,9 @@ def test_FIBR0482_after_create_no_row_on_that_number_offers_create_again(
     january = _ofx(tmp_path, "jan.ofx", "447556667")
     february = Path(_ofx(tmp_path, "feb.ofx", "447556667"))
     february.write_text(
-        february.read_text().replace("20260131", "20260228").replace("202601", "202602")
+        february.read_text(encoding="utf-8")
+        .replace("20260131", "20260228")
+        .replace("202601", "202602")
     )
     widget = _wizard(qtbot, service)
     widget._select_files([january, str(february)])

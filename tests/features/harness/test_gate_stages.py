@@ -21,7 +21,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-pytestmark = pytest.mark.features
+from conftest import posix_only
+
+pytestmark = [pytest.mark.features, posix_only]
 
 _ROOT = Path(__file__).resolve().parents[3]
 _GATE = _ROOT / "scripts" / "ci-local.sh"
@@ -767,7 +769,7 @@ def test_INV6_ci_image_is_pinned_by_one_digest_at_every_site() -> None:
     for site in _IMAGE_SITES:
         code = "\n".join(
             line
-            for line in site.read_text().splitlines()
+            for line in site.read_text(encoding="utf-8").splitlines()
             if not line.lstrip().startswith("#")
         )
         refs = [m.group(1) or m.group(2) for m in _PYTHON_IMAGE_REF.finditer(code)]
@@ -804,7 +806,7 @@ def test_ci_setup_trusts_every_repository_only_in_a_throwaway_environment() -> N
     repository-ownership check for EVERY repository the user touches, and adds
     a duplicate line on every run. A CI container needs it (the checkout belongs
     to another uid); a developer running as themselves does not."""
-    lines = _CI_SETUP.read_text().splitlines()
+    lines = _CI_SETUP.read_text(encoding="utf-8").splitlines()
     at = next(i for i, line in enumerate(lines) if "safe.directory '*'" in line)
     guard = "\n".join(lines[max(0, at - 3) : at])
     assert re.search(r"id -u.*-eq 0|\$\{?CI\b", guard), (
@@ -816,7 +818,7 @@ def test_ci_setup_downloads_into_a_private_directory() -> None:
     """Fixed /tmp names let another local user pre-create the extraction
     directory and swap a binary between the checksum check and the root
     `install`. A mktemp -d directory is this run's own."""
-    text = _CI_SETUP.read_text()
+    text = _CI_SETUP.read_text(encoding="utf-8")
     code = "\n".join(
         line for line in text.splitlines() if not line.lstrip().startswith("#")
     )

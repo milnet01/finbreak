@@ -264,7 +264,9 @@ def test_INV7_every_ui_module_is_classified() -> None:
 def test_INV1_no_blocking_dialog_exec_in_content_widgets() -> None:
     offenders: list[str] = []
     for name in _FILES:
-        for lineno, line in enumerate((_UI_DIR / name).read_text().splitlines(), 1):
+        for lineno, line in enumerate(
+            (_UI_DIR / name).read_text(encoding="utf-8").splitlines(), 1
+        ):
             if not _EXEC.search(line):
                 continue
             # Sole exemption: the Transactions right-click context menu (a QMenu,

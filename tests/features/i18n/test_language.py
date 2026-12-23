@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from conftest import _PW, _tool_env, _tracked
+from conftest import _PW, _tool_env, _tracked, posix_only
 from finbreak import paths as finbreak_paths
 from finbreak.models import MonthSummary, MonthVerdict
 from finbreak.services.auth import AuthService
@@ -329,6 +329,7 @@ def _snapshot(directory: Path) -> dict[str, bytes]:
     return {p.name: p.read_bytes() for p in sorted(directory.iterdir())}
 
 
+@posix_only
 def test_INV6_catalogs_are_current(tmp_path):
     shipped = _ROOT / "src/finbreak/data/i18n"
     committed = _snapshot(shipped) if shipped.is_dir() else {}

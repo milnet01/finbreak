@@ -17,7 +17,7 @@ from pathlib import Path
 import pikepdf
 import pytest
 
-from conftest import _PW
+from conftest import _PW, posix_only
 from finbreak.errors import VaultLockedError
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.accounts import AccountService
@@ -667,6 +667,7 @@ def test_rasterise_returns_non_empty_image(qapp):
 # --------------------------------------------------------------------------- #
 # INV-2 — the export temp is owner-only and never follows a symlink
 # --------------------------------------------------------------------------- #
+@posix_only
 def test_export_temp_is_owner_only_and_final_file_inherits_it(qapp, service, tmp_path):
     """An exported report is a full spending profile — dates, descriptions,
     counterparties, amounts, per-account totals — and a blank password produces it
@@ -707,6 +708,7 @@ def test_FIBR0393_export_never_deletes_a_users_part_file(qapp, service, tmp_path
     assert left == ["report.pdf", "report.pdf.part"], "no temp file stays behind"
 
 
+@posix_only
 def test_export_temp_refuses_to_follow_a_symlink(qapp, service, tmp_path):
     """A name derived from the output (`report.pdf.part`) could be pre-planted
     as a symlink to a file an attacker wants overwritten. The temp now has a

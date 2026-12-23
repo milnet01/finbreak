@@ -795,7 +795,11 @@ def test_FIBR0388_every_masked_or_code_field_is_named_for_a_screen_reader(
     assert unnamed == [], "fields a screen reader announces with no name"
 
     ui = Path(__file__).resolve().parents[3] / "src" / "finbreak" / "ui"
-    with_masks = {p.stem for p in ui.glob("*.py") if "setEchoMode" in p.read_text()}
+    with_masks = {
+        p.stem
+        for p in ui.glob("*.py")
+        if "setEchoMode" in p.read_text(encoding="utf-8")
+    }
     opened = {type(s).__module__.rsplit(".", 1)[1] for s in screens}
     assert with_masks <= opened, f"not opened here: {sorted(with_masks - opened)}"
 

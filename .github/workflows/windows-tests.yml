@@ -1,0 +1,50 @@
+name: windows-tests
+
+# FIBR-0518: the test suite on Windows, where users run the .exe but the gate
+# never does. Tests of shell scripts, file modes and the AppImage updater skip
+# there (`posix_only` in tests/conftest.py). The lint and security stages are
+# ci.yml's, and are not repeated.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  windows-tests:
+    name: tests on Windows
+    # Pinned for the reason windows-build.yml gives; keep the two the same.
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      # Windows git turns LF into CRLF on checkout by default, and tests compare
+      # tracked files byte for byte.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      # Pins and options as in ci.yml. Full history: tests read old commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install finbreak and its test tools
+        run: |
+          python -m pip install --upgrade pip  # --group needs pip 25.1
+          python -m pip install . --group dev
+
+      - name: Run the tests
+        run: python -m pytest -m "not perf" -n 4 --timeout 120 -rs

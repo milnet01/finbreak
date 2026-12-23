@@ -47,6 +47,10 @@ if [ "$BUILD" = 1 ]; then
     export FINBREAK_BUILD_SMOKE=1
 fi
 
+# Tells the desktop's job queue how far the gate is; does nothing where that
+# tool is absent, as in CI.
+tasks() { if command -v quiet-machine >/dev/null; then quiet-machine tasks "$1" || true; fi; }
+
 # `--docs`: the checks a push that changes only .md files still owes (FIBR-0373;
 # CLAUDE.md § Doc-only pushes). .githooks/pre-push picks it for such a push.
 # DOCS_SUITES is every suite that reads a tracked doc's contents or requires
@@ -59,10 +63,13 @@ DOCS_SUITES=(
     tests/features/prose_checks/
 )
 if [ "$DOCS" = 1 ]; then
+    tasks 2
     echo "== [docs] pytest: the suites that read prose =="
     pytest -q "${DOCS_SUITES[@]}"
+    tasks +1
     echo "== [docs] gitleaks =="
     gitleaks dir . --no-banner --redact --config .gitleaks.toml
+    tasks +1
     echo "Documentation checks passed."
     exit 0
 fi
@@ -72,6 +79,7 @@ fi
 # their results are read at the end, where each still fails the gate on its own
 # (FIBR-0373). The EXIT trap stops them if an earlier stage fails first.
 AUDIT_DIR=$(mktemp -d)
+tasks 11
 # Nothing in here may fail: a failing command in an EXIT trap replaces the
 # gate's own exit status (a finished job leaves `kill` nothing to kill).
 PYPI_PID=""
@@ -110,9 +118,11 @@ OSV_PID=$!
 # tidying edits that destroy the thing it is kept for (FIBR-0328).
 echo "== ruff check =="
 ruff check src tests scripts
+tasks +1
 
 echo "== ruff format --check =="
 ruff format --check src tests scripts
+tasks +1
 
 # The gate's own delivery machinery was the one part of the repo nothing checked:
 # every shell script plus 3 workflows, none linted. A bug in release-linux.sh or
@@ -129,12 +139,14 @@ ruff format --check src tests scripts
 echo "== shellcheck =="
 mapfile -t SH_FILES < <(git ls-files '*.sh')
 shellcheck "${SH_FILES[@]}" .githooks/pre-push
+tasks +1
 
 # Also pipes every workflow `run:` block through shellcheck (installed above) —
 # shell bugs inside YAML that the stage above never sees, because it is not
 # looking at .yml. Auto-discovers .github/workflows/.
 echo "== actionlint =="
 actionlint
+tasks +1
 
 # The supply-chain half actionlint does not cover: a `uses:` pinned to a mutable
 # tag, `${{ }}` interpolation reaching a `run:` block, over-broad `permissions:`,
@@ -144,9 +156,11 @@ actionlint
 # Default persona, and offline by default: no network, so it cannot flake.
 echo "== zizmor =="
 zizmor .github/workflows/
+tasks +1
 
 echo "== bandit =="
 bandit -c pyproject.toml -r src -q
+tasks +1
 
 # Two pip-audit stages, and the second is not redundant: the default `-s pypi`
 # reads the PyPI Advisory Database, `-s osv` queries OSV.dev. Different
@@ -163,9 +177,11 @@ bandit -c pyproject.toml -r src -q
 
 echo "== gitleaks =="
 gitleaks dir . --no-banner --redact --config .gitleaks.toml
+tasks +1
 
 echo "== mypy =="
 mypy
+tasks +1
 
 # Tests run on several processes (pytest-xdist, FIBR-0373): 193s -> ~45s here.
 # The worker count is sized from MEMORY, not CPUs (local-gate.md § 9): a worker
@@ -195,6 +211,7 @@ fi
 # -rs lists every skip with its reason, so a local log and a GitHub log can be
 # compared test by test rather than by a count.
 pytest -m "not perf" -n "$WORKERS" -rs
+tasks +1
 
 # A non-zero `wait` would end the script under `set -e` before the output
 # printed, so the status is captured first and the output shown either way.
@@ -202,10 +219,12 @@ echo "== pip-audit (pypi) =="
 rc=0; wait "$PYPI_PID" || rc=$?
 cat "$AUDIT_DIR/pypi"
 [ "$rc" -eq 0 ] || exit "$rc"
+tasks +1
 
 echo "== pip-audit (osv) =="
 rc=0; wait "$OSV_PID" || rc=$?
 cat "$AUDIT_DIR/osv"
 [ "$rc" -eq 0 ] || exit "$rc"
+tasks +1
 
 echo "All gates passed."

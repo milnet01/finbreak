@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
+from conftest import posix_only
 from finbreak.errors import (
     FinbreakError,
     UpdateDownloadError,
@@ -339,6 +340,7 @@ def _as_running_appimage(monkeypatch, tmp_path) -> Path:
     return appimage
 
 
+@posix_only
 def test_an_inherited_appimage_variable_does_not_arm_the_updater(monkeypatch, tmp_path):
     """Full audit 2026-09-27 row 39 (code lane 12) — a finbreak that is NOT an
     AppImage (the rpm/deb package, ``python -m finbreak``) started from inside
@@ -359,6 +361,7 @@ def test_an_inherited_appimage_variable_does_not_arm_the_updater(monkeypatch, tm
     assert detect_installer() is None, f"a packaged build adopted {other}"
 
 
+@posix_only
 def test_INV7_real_appimage_env_yields_installer(monkeypatch, tmp_path):
     appimage = _as_running_appimage(monkeypatch, tmp_path)
     installer = detect_installer()
@@ -392,6 +395,7 @@ def _capture_relaunch(monkeypatch) -> dict:
     return record
 
 
+@posix_only
 def test_INV5_apply_swaps_bytes_and_marks_executable(monkeypatch, tmp_path):
     appimage = tmp_path / "app.AppImage"
     appimage.write_bytes(b"OLD-APP")
@@ -406,6 +410,7 @@ def test_INV5_apply_swaps_bytes_and_marks_executable(monkeypatch, tmp_path):
     assert not new_file.exists()  # moved, not copied
 
 
+@posix_only
 def test_INV6_key_wiped_after_replace_before_relaunch(monkeypatch, tmp_path):
     appimage = tmp_path / "app.AppImage"
     appimage.write_bytes(b"OLD-APP")
@@ -420,6 +425,7 @@ def test_INV6_key_wiped_after_replace_before_relaunch(monkeypatch, tmp_path):
     assert appimage.read_bytes() == b"NEW-APP"  # the replace happened first
 
 
+@posix_only
 def test_relaunch_is_detached_new_session_with_pyinstaller_reset(monkeypatch, tmp_path):
     # The relaunch spawns a DETACHED WAITER (in a NEW SESSION) that blocks until
     # this process has fully exited, then execs the swapped $APPIMAGE with a reset
@@ -546,6 +552,7 @@ def test_relaunch_command_waits_for_old_pid_then_execs_the_image():
     assert script.index("kill -0 4242") < script.index("exec ")
 
 
+@posix_only
 def test_FIBR0392_the_relaunch_waits_for_the_old_process_to_exit(tmp_path):
     """The new image must not start while the old one is still tearing down. The
     stand-in image looks for the old process itself, so no timing is asserted."""
@@ -587,6 +594,7 @@ def test_FIBR0099_a_frozen_build_waits_on_itself_not_its_launcher(monkeypatch):
         assert ui._relaunch_pids() == (os.getpid(),)
 
 
+@posix_only
 def test_relaunch_writes_diagnostic_log(monkeypatch, tmp_path):
     # A future silent relaunch failure must leave evidence: apply() appends a
     # timestamped line to the relaunch log naming the pid it waits on and the image.
@@ -601,7 +609,7 @@ def test_relaunch_writes_diagnostic_log(monkeypatch, tmp_path):
     AppImageInstaller(appimage).apply(new_file, lambda: None)
 
     assert record["order"] == ["relaunch", "exit"]  # still relaunched + exited
-    text = log.read_text()
+    text = log.read_text(encoding="utf-8")
     assert str(appimage) in text and str(os.getpid()) in text
 
 
@@ -817,7 +825,8 @@ def test_FIBR0445_removes_stale_staged_files_and_nothing_else(tmp_path):
     outside.write_bytes(b"x")
     link = app_dir / "finbreak-update-o1p2q3r4.sig"
     link.symlink_to(outside)
-    os.utime(link, (_STALE, _STALE), follow_symlinks=False)
+    if os.utime in os.supports_follow_symlinks:  # not on Windows
+        os.utime(link, (_STALE, _STALE), follow_symlinks=False)
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     kept.append(_staged(elsewhere, "finbreak-update-s5t6u7v8.exe", _STALE))
@@ -957,6 +966,7 @@ def test_FIBR0131_windows_apply_spawn_failure_leaves_key_unwiped(monkeypatch, tm
     assert exe.read_bytes() == b"OLD-EXE"
 
 
+@posix_only
 def test_relaunch_spawn_failure_still_exits_no_wiped_key_zombie(monkeypatch, tmp_path):
     # Linux twin: the swap already committed (os.replace) + the key is already wiped,
     # so a Popen failure must still os._exit — never return into a live GUI with a
@@ -988,6 +998,7 @@ def _raising_wipe(order: list[str]):
     return wipe
 
 
+@posix_only
 def test_FIBR0392_a_raising_wipe_after_the_swap_still_relaunches_and_exits(
     monkeypatch, tmp_path
 ):
@@ -1019,6 +1030,7 @@ class _FullDiskLog:
         pass
 
 
+@posix_only
 def test_FIBR0099_a_full_disk_relaunch_log_still_relaunches_and_exits(
     monkeypatch, tmp_path
 ):
@@ -1037,6 +1049,7 @@ def test_FIBR0099_a_full_disk_relaunch_log_still_relaunches_and_exits(
     assert record["order"] == ["wipe", "relaunch", "exit"]
 
 
+@posix_only
 def test_FIBR0568_a_path_that_is_not_utf8_still_relaunches_and_exits(
     monkeypatch, tmp_path
 ):
@@ -1062,6 +1075,7 @@ def test_FIBR0568_a_path_that_is_not_utf8_still_relaunches_and_exits(
     assert "udcff.AppImage" in log.read_text(encoding="utf-8")
 
 
+@posix_only
 def test_FIBR0099_a_full_disk_log_after_a_failed_spawn_still_exits(
     monkeypatch, tmp_path
 ):
@@ -1083,6 +1097,7 @@ def test_FIBR0099_a_full_disk_log_after_a_failed_spawn_still_exits(
     assert order == ["wipe", "exit"]
 
 
+@posix_only
 def test_FIBR0099_the_relaunch_does_not_wait_on_a_zombie(tmp_path):
     # review-code 2026-10-22 finding 2: `kill -0` succeeds on a zombie. The old
     # process is now reaped by whatever launched it, so a slow reaper held the
@@ -1110,6 +1125,7 @@ def test_FIBR0099_the_relaunch_does_not_wait_on_a_zombie(tmp_path):
     assert "REACHED-THE-IMAGE" in out
 
 
+@posix_only
 def test_FIBR0099_the_swap_is_flushed_to_disk_around_the_rename(monkeypatch, tmp_path):
     # review-code 2026-10-22 finding 3: a power cut just after os.replace could
     # leave a truncated $APPIMAGE. The staged bytes are fsynced before the
@@ -1188,18 +1204,18 @@ def test_FIBR0568_the_verified_download_is_flushed_before_the_hand_off(
     svc = _service(
         tmp_path, installer=WindowsInstaller(tmp_path / "finbreak.exe"), fetcher=fetcher
     )
-    flushed: dict[str, int] = {}
+    flushed: dict[int, int] = {}  # file identity -> size when flushed
     real_fsync = os.fsync
 
     def fsync(fd: int) -> None:
-        flushed[os.readlink(f"/proc/self/fd/{fd}")] = os.fstat(fd).st_size
+        flushed[os.fstat(fd).st_ino] = os.fstat(fd).st_size
         real_fsync(fd)
 
     monkeypatch.setattr(os, "fsync", fsync)
     path = svc.download_and_verify(
         _info("0.2.0", "https://dl/app.exe", "https://dl/sig")
     )
-    assert flushed.get(str(path)) == len(blob), flushed
+    assert flushed.get(path.stat().st_ino) == len(blob), flushed
 
 
 def test_FIBR0131_windows_download_stages_exe_extension_temp(monkeypatch, tmp_path):
@@ -1901,7 +1917,7 @@ def test_INV9_update_dialog_never_uses_exec():
 
     import finbreak.ui.update_dialog as module
 
-    source = Path(module.__file__).read_text()
+    source = Path(module.__file__).read_text(encoding="utf-8")
     # Both re-enter the event loop; processEvents carries no .exec( token
     # (the dialog_lifecycle INV-1 pattern, FIBR-0085 INV-6).
     assert not re.search(r"\.exec\(|processEvents", source)
@@ -3829,6 +3845,7 @@ def test_FIBR0054_D6_is_update_supported_consults_can_self_update(monkeypatch):
     assert ui_mod.is_update_supported() is False, "no installer still gates"
 
 
+@posix_only
 def test_FIBR0327_relaunch_actually_execs_an_apostrophe_bearing_path(tmp_path):
     """FIBR-0327 — the image path was ``shlex.quote``-d and spliced into the
     script twice, and the second site put that single-quoted form inside a

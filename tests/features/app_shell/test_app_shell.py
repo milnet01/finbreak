@@ -570,7 +570,7 @@ def test_INV8a_donate_opens_exact_urls(qtbot, service, monkeypatch):
 def test_INV8a_funding_yml_in_sync():
     funding = Path(__file__).resolve().parents[3] / ".github" / "FUNDING.yml"
     values = {}
-    for raw in funding.read_text().splitlines():
+    for raw in funding.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or ":" not in line:
             continue
@@ -787,7 +787,7 @@ def test_INV10_no_fixed_geometry_in_new_ui():
     pattern = re.compile(r"\.(setGeometry|move|resize)\(\s*\d")
     offenders = []
     for py in sorted(ui_dir.glob("*.py")):
-        for lineno, line in enumerate(py.read_text().splitlines(), 1):
+        for lineno, line in enumerate(py.read_text(encoding="utf-8").splitlines(), 1):
             if pattern.search(line):
                 offenders.append(f"{py.name}:{lineno}")
     assert not offenders, f"fixed-geometry calls found: {offenders}"

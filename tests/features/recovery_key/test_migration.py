@@ -41,6 +41,7 @@ from _recovery_helpers import (
 from sqlcipher3 import dbapi2
 from sqlcipher3.dbapi2 import DatabaseError
 
+from conftest import posix_only
 from finbreak import crypto
 from finbreak.crypto import read_sidecar_v2, write_sidecar_v2
 from finbreak.errors import (
@@ -891,6 +892,7 @@ def test_restoring_the_pre_upgrade_copy_gives_back_the_v1_vault(
     )
 
 
+@posix_only
 def test_restore_rollback_copy_fsyncs_the_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2501,6 +2503,7 @@ def test_resume_branch_2_passes_its_callers_keys_through_without_copying(
 # --------------------------------------------------------------------------- #
 # FIBR-0327 — the commit points are durable, and S4 lands before S5
 # --------------------------------------------------------------------------- #
+@posix_only
 def test_commit_points_fsync_each_directory_with_s4_before_s5(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2856,6 +2859,7 @@ def test_only_the_master_slot_enters_the_resume_ladder(
     )
 
 
+@posix_only
 def test_s0_flushes_the_directories_its_copy_landed_in(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

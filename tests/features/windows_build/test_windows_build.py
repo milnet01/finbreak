@@ -188,7 +188,7 @@ def _scrape_linux_freeze():
     freeze, per the D3 contract: scope to the `pyinstaller … \\` invocation block,
     ignore `#` comments, match flags anywhere on a continued line, strip the
     trailing quote off the --add-data target."""
-    lines = _LINUX_FREEZE.read_text().splitlines()
+    lines = _LINUX_FREEZE.read_text(encoding="utf-8").splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.startswith("pyinstaller"))
     block: list[str] = []
     i = start
@@ -358,7 +358,9 @@ def test_FIBR0399_the_windows_release_runner_is_pinned():
     """FIBR-0399: ci.yml pins its runner so an image rollover cannot change the
     build under us. The Windows job builds the .exe users download, and ran on
     windows-latest."""
-    workflow = (_REPO_ROOT / ".github/workflows/windows-build.yml").read_text()
+    workflow = (_REPO_ROOT / ".github/workflows/windows-build.yml").read_text(
+        encoding="utf-8"
+    )
     runners = re.findall(r"^\s*runs-on:\s*(\S+)", workflow, re.MULTILINE)
     assert runners, "no runs-on in windows-build.yml"
     assert all(not r.endswith("-latest") for r in runners), runners

@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QStackedWidget, QTabWidget
 
-from conftest import _PW
+from conftest import _PW, posix_only
 from finbreak.errors import VaultStateError
 from finbreak.services.auth import AuthService
 from finbreak.services.backup import (
@@ -1784,6 +1784,7 @@ def test_a_blocked_recovery_tells_the_user_why_and_not_to_delete(
     assert "remove" not in message.lower(), message
 
 
+@posix_only
 def test_the_recovered_original_pair_is_made_durable(qtbot, tmp_path, monkeypatch):
     """FIBR-0314 — the interrupted-restore recovery must fsync its directory.
 

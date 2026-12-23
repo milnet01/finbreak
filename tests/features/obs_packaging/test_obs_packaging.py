@@ -23,7 +23,9 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.features
+from conftest import posix_only
+
+pytestmark = [pytest.mark.features, posix_only]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _OBS = _REPO_ROOT / "packaging" / "obs"
@@ -626,14 +628,16 @@ def test_obs_builds_the_release_tag_not_main() -> None:
     from finbreak import __version__
 
     revision = re.search(
-        r'<param name="revision">([^<]+)</param>', _SERVICE.read_text()
+        r'<param name="revision">([^<]+)</param>', _SERVICE.read_text(encoding="utf-8")
     )
     assert revision is not None
     assert revision.group(1) == f"v{__version__}", (
         f"_service builds {revision.group(1)!r}, not the release v{__version__}"
     )
 
-    bump = json.loads((_REPO_ROOT / ".claude" / "bump.json").read_text())
+    bump = json.loads(
+        (_REPO_ROOT / ".claude" / "bump.json").read_text(encoding="utf-8")
+    )
     patterns = {f["path"]: f["pattern"] for f in bump["files"]}
     assert patterns.get("packaging/obs/_service") == (
         '<param name="revision">v{OLD}</param>'
@@ -750,7 +754,9 @@ def _tagged_repo(tmp_path: Path) -> Path:
     _git(root, "init", "-q")
     _git(root, "add", ".")
     _git(root, "commit", "-q", "-m", "release")
-    tag = re.search(r'<param name="revision">([^<]+)</param>', _SERVICE.read_text())
+    tag = re.search(
+        r'<param name="revision">([^<]+)</param>', _SERVICE.read_text(encoding="utf-8")
+    )
     assert tag is not None
     _git(root, "tag", tag.group(1))
     vendor = root / "vendor.tar.gz"
@@ -773,7 +779,7 @@ def _submit(root: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]
 
 def _osc_calls(tmp_path: Path) -> list[str]:
     log = tmp_path / "osc.log"
-    return log.read_text().splitlines() if log.exists() else []
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
 
 def test_FIBR0400_a_failed_osc_add_stops_the_submit(tmp_path):
@@ -802,7 +808,9 @@ def _obs_listing(tmp_path: Path, *tarballs: str) -> str:
 
 
 def _release_tarball() -> str:
-    tag = re.search(r'<param name="revision">v([^<]+)</param>', _SERVICE.read_text())
+    tag = re.search(
+        r'<param name="revision">v([^<]+)</param>', _SERVICE.read_text(encoding="utf-8")
+    )
     assert tag is not None
     return f"finbreak-{tag.group(1)}.tar.gz"
 
@@ -936,7 +944,9 @@ def test_FIBR0462_the_remote_tag_must_be_the_local_one(tmp_path, remote):
     """The drift check read the LOCAL tag, while obs_scm fetches it from
     GitHub. A tag moved or never pushed meant OBS built something else."""
     root = _tagged_repo(tmp_path)
-    tag = re.search(r'<param name="revision">([^<]+)</param>', _SERVICE.read_text())
+    tag = re.search(
+        r'<param name="revision">([^<]+)</param>', _SERVICE.read_text(encoding="utf-8")
+    )
     assert tag is not None
     other = tmp_path / "other"
     # A developer's own git config (hooks) must not run in the clone.
@@ -978,7 +988,9 @@ def test_FIBR0385_a_recipe_unlike_the_tag_refuses(tmp_path, changed, committed):
     tree, so an edit made since the release shipped under the release's name."""
     root = _tagged_repo(tmp_path)
     path = root / "packaging" / "obs" / changed
-    path.write_text((path.read_text() if path.exists() else "") + "# after\n")
+    path.write_text(
+        (path.read_text(encoding="utf-8") if path.exists() else "") + "# after\n"
+    )
     if committed:
         _git(root, "commit", "-q", "-am", "later")
     env = _osc_env(tmp_path, OBS_WORKDIR=str(tmp_path / "co"))
@@ -994,7 +1006,9 @@ def test_FIBR0385_a_missing_release_tag_refuses(tmp_path):
     """With no tag to compare against, `git diff` fails inside a command
     substitution that still succeeds — so the drift check would pass empty."""
     root = _tagged_repo(tmp_path)
-    tag = re.search(r'<param name="revision">([^<]+)</param>', _SERVICE.read_text())
+    tag = re.search(
+        r'<param name="revision">([^<]+)</param>', _SERVICE.read_text(encoding="utf-8")
+    )
     assert tag is not None
     _git(root, "tag", "-d", tag.group(1))
     env = _osc_env(tmp_path, OBS_WORKDIR=str(tmp_path / "co"))

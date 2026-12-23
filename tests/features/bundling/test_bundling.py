@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import REPO_LOCATING_GIT
+from conftest import REPO_LOCATING_GIT, posix_only
 
 # Anchored to this file, not the cwd: pytest run from another directory must
 # still test THIS project.
@@ -442,18 +442,20 @@ def test_FIBR0188_appimage_desktop_basename_matches_the_apps_desktop_file_name()
     a .desktop of the same name, or the running window cannot be associated with
     its launcher and the panel shows a second icon."""
     root = Path(__file__).resolve().parents[3]
-    app_py = (root / "src" / "finbreak" / "app.py").read_text()
+    app_py = (root / "src" / "finbreak" / "app.py").read_text(encoding="utf-8")
     match = re.search(r'setDesktopFileName\(\s*"([^"]+)"', app_py)
     assert match, "app.py no longer calls setDesktopFileName — app_id is unset"
     app_id = match.group(1)
 
-    build = (root / "scripts" / "build-smoke.sh").read_text()
+    build = (root / "scripts" / "build-smoke.sh").read_text(encoding="utf-8")
     assert f'export APP_ID="{app_id}"' in build, (
         f"build-smoke.sh must export APP_ID={app_id} so the AppImage's .desktop "
         "basename equals the window's app_id (FIBR-0188)"
     )
 
-    container = (root / "scripts" / "_build-smoke-in-container.sh").read_text()
+    container = (root / "scripts" / "_build-smoke-in-container.sh").read_text(
+        encoding="utf-8"
+    )
     assert '"$APPDIR/$APP_ID.desktop"' in container, (
         "the AppImage .desktop must be named for APP_ID, not the versioned binary"
     )
@@ -469,17 +471,17 @@ def test_FIBR0188_appimage_wm_class_matches_the_application_name():
     """X11 WM_CLASS comes from applicationName(), which is the bare "finbreak" —
     NOT the versioned binary name — and the RPM/deb launcher already says so."""
     root = Path(__file__).resolve().parents[3]
-    app_py = (root / "src" / "finbreak" / "app.py").read_text()
+    app_py = (root / "src" / "finbreak" / "app.py").read_text(encoding="utf-8")
     match = re.search(r'setApplicationName\(\s*"([^"]+)"', app_py)
     assert match, "app.py no longer sets applicationName — WM_CLASS is undefined"
     wm_class = match.group(1)
 
-    build = (root / "scripts" / "build-smoke.sh").read_text()
+    build = (root / "scripts" / "build-smoke.sh").read_text(encoding="utf-8")
     assert f'export APP_WM_CLASS="{wm_class}"' in build
 
     obs = (
         root / "packaging" / "obs" / "io.github.milnet01.finbreak.desktop"
-    ).read_text()
+    ).read_text(encoding="utf-8")
     assert f"StartupWMClass={wm_class}" in obs, (
         "the AppImage and the RPM/deb launchers must claim the same WM_CLASS"
     )
@@ -700,7 +702,9 @@ def test_FIBR0208_the_freeze_container_does_not_provide_libxkbcommon():
     PyInstaller collects what it can SEE, so the control is the container's
     package list: the library must not be installed there at all.
     """
-    script = (_PROJECT_ROOT / "scripts" / "_build-smoke-in-container.sh").read_text()
+    script = (_PROJECT_ROOT / "scripts" / "_build-smoke-in-container.sh").read_text(
+        encoding="utf-8"
+    )
     installed = _apt_install_command(script)
     # Precondition: this really is the freeze container's install command. Without
     # it an empty or mis-parsed string would satisfy the assertion below while
@@ -723,7 +727,7 @@ def test_FIBR0208_the_clean_room_supplies_libxkbcommon_from_the_host():
     baseline has to install it, exactly as it already does for libGL/libEGL, or
     the INV-3 proof fails for a reason that has nothing to do with the bundle.
     """
-    script = (_PROJECT_ROOT / "scripts" / "build-smoke.sh").read_text()
+    script = (_PROJECT_ROOT / "scripts" / "build-smoke.sh").read_text(encoding="utf-8")
     baseline = _apt_install_command(script)
     # Precondition: the baseline is the libGL/libEGL line, not something else.
     assert "libgl1" in baseline and "libegl1" in baseline, (
@@ -786,7 +790,9 @@ def test_FIBR0399_a_cached_appimagetool_is_rechecked_on_every_use():
     """FIBR-0399: the checksum ran only on a fresh download, so a tool poisoned
     in the cache persisted into every later release — the hazard the script's
     own comment names."""
-    text = (_PROJECT_ROOT / "scripts/_build-smoke-in-container.sh").read_text()
+    text = (_PROJECT_ROOT / "scripts/_build-smoke-in-container.sh").read_text(
+        encoding="utf-8"
+    )
     download = text.index('if [ ! -x "$TOOL" ]; then')
     close = text.index("\nfi\n", download)
     after = text[close : text.index("-- assembling AppDir --")]
@@ -798,7 +804,7 @@ def test_FIBR0399_a_cached_appimagetool_is_rechecked_on_every_use():
 def test_FIBR0399_a_failed_clean_room_image_build_shows_its_output():
     """FIBR-0399: the clean-room image build sent its output to /dev/null, so a
     failure exited with nothing to read."""
-    text = (_PROJECT_ROOT / "scripts/build-smoke.sh").read_text()
+    text = (_PROJECT_ROOT / "scripts/build-smoke.sh").read_text(encoding="utf-8")
     joined = re.sub(r"\\\s*\n\s*", " ", text)
     marker = '"$RUNNER" build -t "$CLEANROOM_IMAGE"'
     build = next(line for line in joined.splitlines() if marker in line)
@@ -851,6 +857,7 @@ def test_FIBR0510_a_sandbox_leaves_the_repository_a_hook_names_alone(
 
 
 @pytest.mark.features
+@posix_only
 def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
     """The build container runs third-party code with network access, and
     PyInstaller's --add-data copies whole directories into the AppImage. So
@@ -903,6 +910,7 @@ def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
     [[], ["repo"], ["repo", "out", "extra"], ["repo", "missing"], ["repo", "a-file"]],
     ids=["none", "one", "three", "no-such-dest", "dest-is-a-file"],
 )
+@posix_only
 def test_FIBR0495_the_export_refuses_a_bad_call_with_exit_2(tmp_path, args):
     """A caller's mistake is told apart from a failed copy, and nothing runs."""
     (tmp_path / "repo").mkdir()
@@ -921,6 +929,7 @@ def test_FIBR0495_the_export_refuses_a_bad_call_with_exit_2(tmp_path, args):
 
 
 @pytest.mark.features
+@posix_only
 def test_FIBR0508_a_relative_destination_is_the_callers(tmp_path):
     """It passed the directory check, then was looked up inside the repo."""
     repo = tmp_path / "repo"
@@ -941,6 +950,7 @@ def test_FIBR0508_a_relative_destination_is_the_callers(tmp_path):
 
 
 @pytest.mark.features
+@posix_only
 def test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up(tmp_path):
     """build-smoke.sh, EXECUTED with a `podman` that records the /src folder and
     fails. The copy was 0700, unreadable to a container root mapped to another

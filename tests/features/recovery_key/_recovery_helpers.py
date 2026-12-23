@@ -164,7 +164,7 @@ def faulty_vault(sql: str, fault: Exception | str, page_check: str = "") -> type
 # Sidecar reading
 # --------------------------------------------------------------------------- #
 def read_sidecar(sidecar_path: Path) -> dict[str, Any]:
-    data = json.loads(sidecar_path.read_text())
+    data = json.loads(sidecar_path.read_text(encoding="utf-8"))
     assert isinstance(data, dict), (
         f"the sidecar must parse to a JSON object\n"
         f"  expected: dict\n  actual:   {type(data).__name__}"

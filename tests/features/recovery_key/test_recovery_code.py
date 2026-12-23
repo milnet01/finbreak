@@ -554,7 +554,7 @@ def test_a_damaged_recovery_slot_fails_open_with_a_warning(
     keep_recovery_key(service, code)
     service.lock()
 
-    data = json.loads(sidecar_path.read_text())
+    data = json.loads(sidecar_path.read_text(encoding="utf-8"))
     sidecar_path.write_text(json.dumps(damage(data)))
 
     # No relation to the damaged slot's real payload -- the check must never

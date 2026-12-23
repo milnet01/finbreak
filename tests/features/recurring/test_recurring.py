@@ -565,7 +565,7 @@ def test_INV11_recurring_ui_strings_are_tr_wrapped() -> None:
 
     import finbreak.ui.recurring as mod
 
-    src = pathlib.Path(mod.__file__).read_text()
+    src = pathlib.Path(mod.__file__).read_text(encoding="utf-8")
     assert 'QPushButton("' not in src, "buttons must use self.tr(...)"
     assert 'QLabel("' not in src, "labels must use self.tr(...)"
     assert not re.search(r'setText\("[^"]', src), "status text must use self.tr(...)"

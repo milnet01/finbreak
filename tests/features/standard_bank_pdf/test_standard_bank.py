@@ -477,7 +477,7 @@ def test_FIBR0255_the_rule_is_stated_once_in_draft():
     """FIBR-0255 INV-4 — the rule lives in `_draft` and nowhere else. A future family
     parser reaching `parse_transaction` around `_draft` would reintroduce the hole
     for that family alone, and nothing else would notice."""
-    source = Path(standard_bank.__file__).read_text()
+    source = Path(standard_bank.__file__).read_text(encoding="utf-8")
     assert source.count("parse_transaction(") == 1, (
         "one call site, inside _draft; the import line carries no parenthesis"
     )

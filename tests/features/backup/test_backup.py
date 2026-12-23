@@ -26,7 +26,7 @@ import sqlcipher3
 from sqlcipher3.dbapi2 import DatabaseError
 
 import finbreak
-from conftest import _PW, default_cipher_level, raising_conn
+from conftest import _PW, default_cipher_level, posix_only, raising_conn
 from finbreak.crypto import (
     ARGON2_PARALLELISM_CEILING,
     SALT_LEN,
@@ -616,6 +616,7 @@ def test_FIBR0570_a_lone_journal_that_cannot_go_back_is_no_old_vault(
     assert dest.state() == "first_run"
 
 
+@posix_only
 def test_INV15_install_fsyncs_files_and_each_distinct_parent_dir(tmp_path, monkeypatch):
     """FIBR-0313 M2 — ``_install``'s final ``os.replace(new_db, real_db)`` /
     ``os.replace(new_sidecar, real_sidecar)`` fsync NEITHER the source files nor
@@ -688,6 +689,7 @@ def test_INV15_install_fsyncs_files_and_each_distinct_parent_dir(tmp_path, monke
     )
 
 
+@posix_only
 def test_INV15_move_aside_dir_fsynced_before_post_move_aside_seam(
     tmp_path, monkeypatch
 ):
@@ -1240,6 +1242,7 @@ def test_INV12_deflate_bomb_refused_on_the_ratio(tmp_path, monkeypatch):
     _assert_unchanged(d, vb, sb)
 
 
+@posix_only
 def test_INV7_export_temp_refuses_a_pre_planted_file(tmp_path):
     """FIBR-0212 — ``_write_fbk`` opened its temp O_TRUNC, so an attacker who
     pre-creates ``dest.fbk.tmp`` (mode 0666) in a shared export dir has it filled
@@ -1264,6 +1267,7 @@ def test_INV7_export_temp_refuses_a_pre_planted_file(tmp_path):
     assert mode == 0o600, f"the backup is owner-only, not {oct(mode)}"
 
 
+@posix_only
 def test_INV7_export_fsyncs_the_destination_directory(tmp_path, monkeypatch):
     """FIBR-0212 — ``_write_fbk`` fsyncs the FILE, then ``os.replace``s it. POSIX
     does not guarantee the directory ENTRY reaches stable storage, so a power loss
@@ -1590,7 +1594,8 @@ def test_FIBR0436_export_leaves_a_users_dest_tmp_alone(tmp_path):
         users.write_text("someone else's file\n", encoding="utf-8")
         BackupService(auth.vault, auth).export_backup(dest, _BACKUP_PW)
         assert users.read_text(encoding="utf-8") == "someone else's file\n"
-        assert dest.stat().st_mode & 0o777 == 0o600
+        if os.name == "posix":
+            assert dest.stat().st_mode & 0o777 == 0o600
     finally:
         auth.lock()
 
@@ -2004,11 +2009,13 @@ def test_FIBR0388_apostrophe_path_v1_vault_upgrades(tmp_path):
     old.mkdir()
     sidecar = old / "vault.kdf.json"
     build_v1_vault(old / "vault.db", sidecar, secrets.token_bytes(16), [])
-    assert json.loads(sidecar.read_text()).get("sidecar_version", 1) == 1
+    assert (
+        json.loads(sidecar.read_text(encoding="utf-8")).get("sidecar_version", 1) == 1
+    )
     upgraded = AuthService(old / "vault.db", sidecar)
     upgraded.unlock(bytearray(_PW))
     upgraded.lock()
-    assert json.loads(sidecar.read_text())["sidecar_version"] == 2
+    assert json.loads(sidecar.read_text(encoding="utf-8"))["sidecar_version"] == 2
 
 
 # --------------------------------------------------------------------------- #

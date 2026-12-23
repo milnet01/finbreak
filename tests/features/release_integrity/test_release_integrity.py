@@ -30,7 +30,9 @@ import pytest
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-pytestmark = pytest.mark.features
+from conftest import posix_only
+
+pytestmark = [pytest.mark.features, posix_only]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCRIPTS = _REPO_ROOT / "scripts"
@@ -74,7 +76,7 @@ def _run_gen(sumsfile: Path, *artifacts: Path) -> subprocess.CompletedProcess[st
 def _parse_manifest(path: Path) -> dict[str, str]:
     """basename -> hex, asserting every line is exactly ``<64-hex>␠␠<basename>``."""
     out: dict[str, str] = {}
-    for ln in path.read_text().splitlines():
+    for ln in path.read_text(encoding="utf-8").splitlines():
         m = re.fullmatch(r"([0-9a-f]{64})  (\S+)", ln)
         assert m, f"manifest line not `<64-lc-hex>  <basename>`: {ln!r}"
         assert "/" not in m.group(2), f"basename must be bare, got path: {m.group(2)}"
@@ -165,7 +167,9 @@ def test_INV1_manifest_format_and_c_verify(tmp_path):
     assert parsed == {appimage.name: _sha256(appimage), exe.name: _sha256(exe)}
 
     # deterministic order: sorted by basename
-    basenames = [ln.split("  ", 1)[1] for ln in sums.read_text().splitlines()]
+    basenames = [
+        ln.split("  ", 1)[1] for ln in sums.read_text(encoding="utf-8").splitlines()
+    ]
     assert basenames == sorted(basenames)
 
     # both present -> -c passes
@@ -260,7 +264,7 @@ def test_INV3b_nothing_is_published_before_both_signature_gates(
 ):
     """The artifact's signature, then the manifest, then the upload. The glob
     names the OTHER platform: with this one's own, a lost manifest goes unseen."""
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     steps = [
         f'\npython3 scripts/_verify-signature.py "{artifact}"\n',
         f'\nscripts/_build-signed-manifest.sh "$TAG" "{artifact}" \'{other}\'\n',
@@ -276,7 +280,7 @@ def test_INV3b_nothing_is_published_before_both_signature_gates(
 # INV-4 — both release scripts publish the new artifacts
 # --------------------------------------------------------------------------- #
 def test_INV4_release_scripts_publish_new_artifacts():
-    linux_blocks = _gh_release_blocks(_RELEASE_LINUX.read_text())
+    linux_blocks = _gh_release_blocks(_RELEASE_LINUX.read_text(encoding="utf-8"))
     assert linux_blocks, "release-linux.sh: no gh release command found"
     for block in linux_blocks:  # both the create and the upload --clobber branch
         assert "SHA256SUMS.sig" in block, (
@@ -287,7 +291,7 @@ def test_INV4_release_scripts_publish_new_artifacts():
             "release-linux.sh: linux SBOM not in asset list"
         )
 
-    windows_blocks = _gh_release_blocks(_RELEASE_WINDOWS.read_text())
+    windows_blocks = _gh_release_blocks(_RELEASE_WINDOWS.read_text(encoding="utf-8"))
     assert windows_blocks, "release-windows.sh: no gh release command found"
     for block in windows_blocks:
         assert "SHA256SUMS.sig" in block, (
@@ -303,7 +307,7 @@ def test_INV4_release_scripts_publish_new_artifacts():
 # INV-5 — SBOM generated in-build, per platform, over the installed closure
 # --------------------------------------------------------------------------- #
 def test_INV5_linux_sbom_generated_in_build():
-    src = _LINUX_FREEZE.read_text()
+    src = _LINUX_FREEZE.read_text(encoding="utf-8")
     assert "pip-audit==2.10.1" in src, "linux freeze must install the pinned pip-audit"
     assert "pip-audit -r" in src and "--no-deps" in src, (
         "must audit the frozen closure as-is"
@@ -315,7 +319,7 @@ def test_INV5_linux_sbom_generated_in_build():
 
 def test_INV5_windows_sbom_generated_across_two_files():
     # File 1: the driver captures the runtime closure to a fixed handoff path.
-    driver = _WIN_DRIVER.read_text()
+    driver = _WIN_DRIVER.read_text(encoding="utf-8")
     assert "runtime-frozen.txt" in driver, (
         "build-windows-exe.py must write the frozen closure"
     )
@@ -327,7 +331,7 @@ def test_INV5_windows_sbom_generated_across_two_files():
     )
 
     # File 2: the workflow audits it into a CycloneDX SBOM (bash for `|| true`).
-    wf = _WIN_WORKFLOW.read_text()
+    wf = _WIN_WORKFLOW.read_text(encoding="utf-8")
     assert "pip-audit==2.10.1" in wf, (
         "windows SBOM step must install the pinned pip-audit"
     )
@@ -346,7 +350,7 @@ def test_INV5_windows_sbom_generated_across_two_files():
 # INV-6 — SBOM names version-stamped off the single source, never hardcoded
 # --------------------------------------------------------------------------- #
 def test_INV6_sbom_names_stamped_off_version_env_not_literal():
-    linux = _LINUX_FREEZE.read_text()
+    linux = _LINUX_FREEZE.read_text(encoding="utf-8")
     assert "finbreak-$VERSION-linux.cdx.json" in linux, (
         "linux SBOM name must embed $VERSION"
     )
@@ -354,12 +358,12 @@ def test_INV6_sbom_names_stamped_off_version_env_not_literal():
         "linux SBOM name must not hardcode a version"
     )
 
-    smoke = _BUILD_SMOKE.read_text()
+    smoke = _BUILD_SMOKE.read_text(encoding="utf-8")
     assert re.search(r'-e\s+"?VERSION=\$\{VERSION:-\}"?', smoke), (
         "build-smoke.sh must pass a guarded `-e VERSION=${VERSION:-}` to the container"
     )
 
-    windows = _RELEASE_WINDOWS.read_text()
+    windows = _RELEASE_WINDOWS.read_text(encoding="utf-8")
     assert "finbreak-windows.cdx.json" in windows, (
         "must reference the unversioned in-workflow SBOM"
     )
@@ -375,7 +379,7 @@ def test_INV6_sbom_names_stamped_off_version_env_not_literal():
 # INV-7 — the signed manifest earns a security-model note + INV-13 definition
 # --------------------------------------------------------------------------- #
 def test_INV7_security_model_records_signed_manifest_inv13():
-    doc = _SECURITY_MODEL.read_text()
+    doc = _SECURITY_MODEL.read_text(encoding="utf-8")
     assert "SHA256SUMS" in doc, (
         "security-model.md is missing the signed-SHA256SUMS note"
     )
@@ -401,7 +405,7 @@ def test_FIBR0184_release_linux_fetches_the_tag_it_published():
     # script's explanatory comments — scan the executable lines only.
     text = "\n".join(
         line
-        for line in _RELEASE_LINUX.read_text().splitlines()
+        for line in _RELEASE_LINUX.read_text(encoding="utf-8").splitlines()
         if not line.lstrip().startswith("#")
     )
     assert "git tag" not in text, (
@@ -456,7 +460,7 @@ def test_INV8_post_publish_readback_present_and_positioned(
     strictly after the script's publish command — this is what v0.1.20 (0
     assets, unnoticed 10 days) and v0.1.21 (a silently partial --clobber) had
     neither of."""
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     found = _post_publish_readback(text)
     assert found is not None, (
         f"{script.name}: no post-publish asset read-back found (expected a "
@@ -474,7 +478,7 @@ def test_INV8_readback_checks_the_phase_correct_asset_count(
     """Check 2 (§ INV-8): the guard compares the read-back to ITS OWN phase's
     total — 5 after release-linux.sh, 8 after release-windows.sh (never 8
     after the Linux phase, which would leave that phase permanently red)."""
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     found = _post_publish_readback(text)
     assert found is not None, (
         f"{script.name}: no post-publish read-back (see INV-8 check 1)"
@@ -503,7 +507,7 @@ def test_INV8_readback_checks_every_sig_has_its_subject(
     left 5 assets on the release (SHA256SUMS.sig without SHA256SUMS, .exe.sig
     without .exe, plus 3 others), a count a naive `-eq` guard would have
     accepted outright."""
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     found = _post_publish_readback(text)
     assert found is not None, (
         f"{script.name}: no post-publish read-back (see INV-8 check 1)"
@@ -533,7 +537,7 @@ def test_INV8_readback_checks_names_the_updater_actually_greps_for(
     (src/finbreak/services/update_installer.py): `-x86_64.AppImage` and
     `-x86_64.exe`. `.claude/bump.json` already warns in prose that a
     mis-named `.exe` is invisible to the updater with "no automated guard"."""
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     found = _post_publish_readback(text)
     assert found is not None, (
         f"{script.name}: no post-publish read-back (see INV-8 check 1)"
@@ -560,7 +564,7 @@ def test_INV8_readback_failure_actually_aborts_not_swallowed(
     indistinguishable from no check at all — which is what let v0.1.20 and
     v0.1.21 both ship unnoticed even though nothing here was hidden from a
     human who thought to look."""
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     found = _post_publish_readback(text)
     assert found is not None, (
         f"{script.name}: no post-publish read-back (see INV-8 check 1)"
@@ -613,7 +617,7 @@ def test_FIBR0327_a_failed_publish_still_reaches_the_readback_gate(script):
     property the bug violated -- EVERY publish command captures its exit status
     rather than being allowed to end the script.
     """
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     # Fold the two continuation forms so each publish command is one logical line.
     joined = re.sub(r"\\\s*\n\s*", " ", text)
     joined = re.sub(r"\|\|\s*\n\s*", "|| ", joined)
@@ -646,7 +650,7 @@ def test_FIBR0327_release_linux_requires_the_bump_to_be_pushed():
     The fetch is part of the contract: without it ``@{u}`` is whatever this clone
     last saw, so the comparison answers a stale question.
     """
-    text = _RELEASE_LINUX.read_text()
+    text = _RELEASE_LINUX.read_text(encoding="utf-8")
     assert "git fetch --quiet origin" in text, (
         "release-linux.sh must refresh the upstream ref before comparing "
         "against it, or the unpushed check reads a stale @{u}"
@@ -727,7 +731,9 @@ def _build_release_sandbox(root: Path) -> None:
         ),
         "packaging/obs/debian/changelog": "finbreak (1.2.3) unstable\n",
         "packaging/obs/_service": '<param name="revision">v1.2.3</param>\n',
-        ".claude/bump.json": (_REPO_ROOT / ".claude" / "bump.json").read_text(),
+        ".claude/bump.json": (_REPO_ROOT / ".claude" / "bump.json").read_text(
+            encoding="utf-8"
+        ),
         ".gitignore": "build-started\n",
         "scripts/build-release-appimage.sh": "#!/bin/sh\ntouch build-started\nexit 3\n",
     }.items():
@@ -879,7 +885,7 @@ def test_release_linux_refuses_while_another_release_run_holds_the_lock(tmp_path
 
 
 def test_release_windows_takes_the_same_lock():
-    text = _RELEASE_WINDOWS.read_text()
+    text = _RELEASE_WINDOWS.read_text(encoding="utf-8")
     assert 'finbreak-release.lock"' in text and "flock -n" in text
 
 
@@ -946,7 +952,7 @@ def _run_windows(
         text=True,
         timeout=60,
     )
-    calls = log.read_text().splitlines() if log.exists() else []
+    calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     return result, calls
 
 
@@ -981,7 +987,7 @@ def test_release_windows_resumes_a_run_and_retries_its_calls(tmp_path):
 def test_release_windows_readback_checks_the_exact_eight_names():
     """FIBR-0399: the gate counted eight without naming them, so a stray extra
     asset failed it and a stand-in with the right count passed."""
-    found = _post_publish_readback(_RELEASE_WINDOWS.read_text())
+    found = _post_publish_readback(_RELEASE_WINDOWS.read_text(encoding="utf-8"))
     assert found is not None
     _, guard = found
     for name in (
@@ -1001,7 +1007,7 @@ def test_release_windows_readback_checks_the_exact_eight_names():
 def test_release_linux_creates_the_release_on_the_commit_it_built():
     """The create branch: without --target, GitHub tags the default branch's
     head, which need not be the commit the AppImage came from."""
-    text = _RELEASE_LINUX.read_text()
+    text = _RELEASE_LINUX.read_text(encoding="utf-8")
     joined = re.sub(r"\\\s*\n\s*", " ", text)
     create = re.search(r"^\s*gh release create [^\n]*", joined, re.MULTILINE)
     assert create is not None
@@ -1056,7 +1062,7 @@ def test_build_smoke_prints_no_hand_publish_recipe():
     recipe for the short release FIBR-0203 and FIBR-0275 record. An operator who
     followed it after a later gate refused published a broken --latest release.
     The build now names the script that publishes, and nothing to type."""
-    text = (_SCRIPTS / "build-smoke.sh").read_text()
+    text = (_SCRIPTS / "build-smoke.sh").read_text(encoding="utf-8")
     echoes = [line for line in text.splitlines() if line.lstrip().startswith("echo")]
     assert not any("gh release" in line for line in echoes), [
         line for line in echoes if "gh release" in line
@@ -1137,7 +1143,7 @@ def _publish_sandbox(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _add_manifest_line(manifest: Path, name: str, key: Path) -> None:
-    manifest.write_text(manifest.read_text() + f"{'0' * 64}  {name}\n")
+    manifest.write_text(manifest.read_text(encoding="utf-8") + f"{'0' * 64}  {name}\n")
     _load_script("sign-release.py").sign_artifact(key, manifest)
 
 
@@ -1182,7 +1188,7 @@ def test_FIBR0508_a_failed_probe_is_not_read_as_no_release(tmp_path):
 
     result = _run_release(work, str(key))
 
-    calls = (tmp_path / "gh.log").read_text().splitlines()
+    calls = (tmp_path / "gh.log").read_text(encoding="utf-8").splitlines()
     assert calls.count("release view") == 2, calls
     assert "release create" not in calls, calls
     assert result.returncode != 0
@@ -1213,14 +1219,14 @@ def test_FIBR0508_a_version_that_is_not_x_y_z_is_refused(tmp_path, version):
     "script", [_BUILD_SMOKE, _RELEASE_LINUX, _RELEASE_WINDOWS], ids=lambda p: p.name
 )
 def test_FIBR0508_every_script_reads_the_version_one_way(script):
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     assert "/_read-version.sh" in text
     assert "__version__ =" not in text, f"{script.name} parses the version itself"
 
 
 def test_FIBR0508_both_readbacks_compare_the_manifest_with_the_assets():
     for script in (_RELEASE_LINUX, _RELEASE_WINDOWS):
-        found = _post_publish_readback(script.read_text())
+        found = _post_publish_readback(script.read_text(encoding="utf-8"))
         assert found is not None
         assert 'scripts/_manifest-names-published.sh "$DIST/SHA256SUMS"' in found[1]
 
@@ -1246,7 +1252,10 @@ def test_FIBR0537_an_unverifiable_published_manifest_is_never_re_signed(
     release = tmp_path / "release"
     sums, sig = release / "SHA256SUMS", release / "SHA256SUMS.sig"
     if damage == "edit the manifest":
-        sums.write_text(sums.read_text() + f"{'0' * 64}  finbreak-1.2.3-x86_64.exe\n")
+        sums.write_text(
+            sums.read_text(encoding="utf-8")
+            + f"{'0' * 64}  finbreak-1.2.3-x86_64.exe\n"
+        )
     else:
         (sig if damage == "drop its signature" else sums).unlink()
     before = {p.name: p.read_bytes() for p in release.iterdir()}

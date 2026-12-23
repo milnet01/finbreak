@@ -15,6 +15,9 @@ copy (coding.md § 1.3 — a second call-site is the trigger).
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.name == "nt":
+    # Qt's offscreen platform finds no fonts on Windows, and draws no text at all.
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ["WINDIR"], "Fonts"))
 
 import json
 import shutil
@@ -28,7 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QLocale, QStandardPaths
 from PySide6.QtWidgets import QDialog, QTableView
 from sqlcipher3 import dbapi2
 
@@ -62,6 +65,14 @@ from finbreak.ui import language
 # redirecting XDG_* instead would also move podman's storage under the
 # build-smoke test's subprocesses. Locked by tests/test_test_isolation.py.
 QStandardPaths.setTestModeEnabled(True)
+
+# One number format whatever the machine's region: a test reads "R 500.00", and
+# South Africa writes "R 500,00".
+QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
+
+# For a test of a shell script, a file mode, a directory flush or the AppImage
+# updater, none of which Windows has.
+posix_only = pytest.mark.skipif(os.name != "posix", reason="tests a POSIX-only path")
 
 # What a git hook sets to point git at its own repository. The pre-push hook runs
 # this suite, and a test's sandbox git would otherwise write into the real one.
@@ -639,7 +650,7 @@ _PSEUDO_LANGS = ("fr", "pt", "zh_CN", "ar")
 # --------------------------------------------------------------------------- #
 def _qt_tool(name: str) -> str:
     """A PySide6 tool beside the running interpreter, else on PATH."""
-    sibling = Path(sys.executable).parent / name
+    sibling = Path(sys.executable).parent / (name + (".exe" if os.name == "nt" else ""))
     if sibling.is_file():
         return str(sibling)
     found = shutil.which(name)
