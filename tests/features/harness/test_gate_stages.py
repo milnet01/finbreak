@@ -874,6 +874,57 @@ def test_FIBR0400_ci_docker_refuses_build(tmp_path: Path) -> None:
     assert "ci-local.sh --build" in result.stderr, result.stderr
 
 
+def test_FIBR0508_ci_docker_survives_a_deleted_tracked_file(tmp_path: Path) -> None:
+    """tar failed on the missing name, so the run failed after the whole gate had
+    passed in the container."""
+    work = tmp_path / "work"
+    (work / "scripts").mkdir(parents=True)
+    for name in ("ci-docker.sh", "_tracked-files.sh"):
+        target = work / "scripts" / name
+        target.write_bytes((_ROOT / "scripts" / name).read_bytes())
+        target.chmod(0o755)
+    (work / "gone.txt").write_text("x\n", encoding="utf-8")
+    _git(work, "init", "-q")
+    _git(work, "add", ".")
+    (work / "gone.txt").unlink()
+    listing = tmp_path / "listing"
+    stubs = _stub_bin(tmp_path, "podman", f'tar -t > "{listing}"\n')
+    result = subprocess.run(
+        [str(work / "scripts" / "ci-docker.sh")],
+        env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    sent = listing.read_text(encoding="utf-8").splitlines()
+    assert "scripts/ci-docker.sh" in sent
+    assert ".git/HEAD" in sent
+    assert "gone.txt" not in sent
+
+
+@pytest.mark.parametrize(
+    "args", [["--docs", "--build"], ["--build", "--docs"], ["--docs", "--bulid"]]
+)
+def test_FIBR0508_the_gate_reads_every_argument(
+    tmp_path: Path, args: list[str]
+) -> None:
+    """Only the first was read, so the second was ignored without a word."""
+    marker = tmp_path / "ran"
+    stubs = _stub_bin(tmp_path, "pytest", f'touch "{marker}"\nexit 9\n')
+    _stub_bin(tmp_path, "ruff", f'touch "{marker}"\nexit 9\n')
+    _stub_bin(tmp_path, "pip-audit", "exit 9\n")
+    result = subprocess.run(
+        [str(_GATE), *args],
+        env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 2, result.stderr
+    assert not marker.exists(), "a stage ran before the arguments were read"
+
+
 def test_FIBR0400_ci_setup_refuses_a_host_its_binaries_do_not_fit(
     tmp_path: Path,
 ) -> None:

@@ -100,4 +100,6 @@ no ignored file under `src/finbreak/data` or `ui/icons` can ship.
 | Guard | Asserts |
 |-------|---------|
 | `test_FIBR0495_the_export_holds_tracked_files_only` | `scripts/_export-tracked-tree.sh`, run on a throwaway repo, copies the tracked files as they stand in the tree and leaves out an ignored key, an ignored vault, an untracked file and a deleted tracked file |
+| `test_FIBR0508_a_relative_destination_is_the_callers` | a relative destination is read from the caller's folder, not the repo |
+| `test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up` | `build-smoke.sh`, run with a stub `podman`: the copy is readable to a container root mapped to another user, and a day-old copy left by a killed run is removed while a recent one stays |
 | `test_FIBR0495_build_smoke_mounts_the_export_not_the_working_tree` | the build container's one `/src` mount is not `$ROOT`, and `build-smoke.sh` calls the export helper |

@@ -34,8 +34,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="$(sed -n 's/^__version__ = "\([0-9.]*\)"/\1/p' src/finbreak/__init__.py)"
-[ -n "$VERSION" ] || { echo "release-linux: could not read __version__ from src/finbreak/__init__.py" >&2; exit 1; }
+VERSION="$(scripts/_read-version.sh)"
 TAG="v$VERSION"
 DIST="$ROOT/dist"
 APPIMAGE="finbreak-$VERSION-x86_64.AppImage"
@@ -234,11 +233,17 @@ PY
 # failure it was written for: measured on 0.1.21, a 503 mid-list left the release
 # carrying SHA256SUMS.sig without SHA256SUMS (FIBR-0327).
 UPLOAD_RC=0
-if gh release view "$TAG" >/dev/null 2>&1; then
+if gh release view "$TAG" >/dev/null 2>"$VIEW_ERR"; then
     echo "== release-linux: release $TAG already exists — uploading AppImage assets (clobber) =="
     gh release upload "$TAG" "$DIST/$APPIMAGE" "$DIST/$APPIMAGE.sig" \
         "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig" "$DIST/finbreak-$VERSION-linux.cdx.json" --clobber ||
         UPLOAD_RC=$?
+elif ! grep -qi "release not found" "$VIEW_ERR"; then
+    # Any other failure says nothing about whether the release exists, so
+    # creating one is a guess (FIBR-0508).
+    echo "release-linux: 'gh release view' failed (not a release-not-found) — nothing was published; re-run:" >&2
+    cat "$VIEW_ERR" >&2
+    exit 1
 else
     echo "== release-linux: creating release $TAG =="
     gh release create "$TAG" "$DIST/$APPIMAGE" "$DIST/$APPIMAGE.sig" \
@@ -332,6 +337,12 @@ for name in "${PUBLISHED[@]}"; do
         ;;
     esac
 done
+
+# Check 2b — every file the signed manifest lists is on the release (INV-13).
+if ! scripts/_manifest-names-published.sh "$DIST/SHA256SUMS" <(printf '%s\n' "${PUBLISHED[@]}"); then
+    echo "release-linux: PUBLISH INCOMPLETE — SHA256SUMS on $TAG lists a file the release does not carry (above)" >&2
+    exit 1
+fi
 
 # Check 3 — the AppImage carries the exact name the in-app updater greps for
 # (AppImageInstaller.asset_suffix() in src/finbreak/services/update_installer.py).

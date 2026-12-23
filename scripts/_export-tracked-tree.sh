@@ -19,13 +19,12 @@ if [ "$#" -ne 2 ]; then
     exit 2
 fi
 root="$1"
-dest="$2"
-[ -d "$dest" ] || { echo "$0: $dest is not a directory" >&2; exit 2; }
+[ -d "$2" ] || { echo "$0: $2 is not a directory" >&2; exit 2; }
+# Absolute before the cd below, or a relative one is looked up inside the repo.
+dest="$(cd "$2" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
 
 cd "$root"
-git ls-files -z \
-    | while IFS= read -r -d '' f; do
-        if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
-    done \
+"$here/_tracked-files.sh" . \
     | tar -c --null --no-recursion -T - \
     | tar -x -C "$dest"

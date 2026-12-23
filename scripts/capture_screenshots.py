@@ -19,6 +19,7 @@ all other app state lives in a throwaway temp dir, so the real config is untouch
 from __future__ import annotations
 
 import argparse
+import atexit
 import os
 import shutil
 import sys
@@ -28,6 +29,7 @@ from pathlib import Path
 # Isolate ALL app state to a throwaway dir and force offscreen rendering BEFORE
 # anything imports Qt (QStandardPaths / the platform plugin read these at import).
 _TMP = Path(tempfile.mkdtemp(prefix="finbreak-shots-"))
+atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
 # Assigned, not setdefault: an inherited xcb or wayland would put the window on
 # the real display, against the no-display promise above (FIBR-0399).
 os.environ["QT_QPA_PLATFORM"] = "offscreen"

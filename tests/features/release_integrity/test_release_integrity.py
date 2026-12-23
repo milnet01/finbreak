@@ -747,9 +747,17 @@ def _release_sandbox(tmp_path: Path) -> Path:
     }.items():
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
         (work / rel).write_text(text)
-    (work / "scripts" / "release-linux.sh").write_bytes(_RELEASE_LINUX.read_bytes())
-    for name in ("release-linux.sh", "build-release-appimage.sh"):
-        (work / "scripts" / name).chmod(0o755)
+    for name in (
+        "release-linux.sh",
+        "gen-checksums.sh",
+        "sign-release.py",
+        "_read-version.sh",
+        "_manifest-may-start-fresh.sh",
+        "_manifest-names-published.sh",
+    ):
+        (work / "scripts" / name).write_bytes((_SCRIPTS / name).read_bytes())
+    for script in (work / "scripts").iterdir():
+        script.chmod(0o755)
     stubs = tmp_path / "bin"
     stubs.mkdir()
     (stubs / "gh").write_text("#!/bin/sh\nexit 1\n")  # every release: not found
@@ -770,7 +778,7 @@ def _tag_head(work: Path) -> None:
     _git(work, "push", "-q", "origin", "v1.2.3")
 
 
-def _run_release(work: Path) -> subprocess.CompletedProcess[str]:
+def _run_release(work: Path, key: str = "unused") -> subprocess.CompletedProcess[str]:
     import os
     import sys
 
@@ -781,7 +789,7 @@ def _run_release(work: Path) -> subprocess.CompletedProcess[str]:
         # The venv's interpreter first: the script's precondition imports
         # cryptography through a bare `python3`.
         "PATH": f"{stubs}:{Path(sys.executable).parent}:{os.environ['PATH']}",
-        "FINBREAK_SIGNING_KEY": "unused",
+        "FINBREAK_SIGNING_KEY": key,
     }
     return subprocess.run(
         ["scripts/release-linux.sh"],
@@ -911,9 +919,10 @@ def _windows_sandbox(tmp_path: Path, *, tagged: bool) -> Path:
     (work / "src/finbreak").mkdir(parents=True)
     (work / "src/finbreak/__init__.py").write_text('__version__ = "1.2.3"\n')
     (work / "scripts").mkdir()
-    script = work / "scripts" / "release-windows.sh"
-    script.write_bytes(_RELEASE_WINDOWS.read_bytes())
-    script.chmod(0o755)
+    for name in ("release-windows.sh", "_read-version.sh"):
+        script = work / "scripts" / name
+        script.write_bytes((_SCRIPTS / name).read_bytes())
+        script.chmod(0o755)
     _git(work, "add", "-A")
     _git(work, "commit", "-q", "-m", "one")
     if tagged:
@@ -1099,3 +1108,129 @@ def test_FIBR0384_missing_key_never_advises_minting_a_new_one():
                 assert "no committed" in line or "never" in line.lower(), (
                     f"{name}: {line.strip()!r} advises minting a key unconditionally"
                 )
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0508 — release-linux.sh past its build, EXECUTED: a throwaway key, a build
+# stub that signs a fake AppImage, and a `gh` that keeps the release as a folder.
+# --------------------------------------------------------------------------- #
+_BUILD_STUB = """#!/bin/sh
+set -e
+mkdir -p dist
+echo appimage > dist/finbreak-1.2.3-x86_64.AppImage
+echo sbom > dist/finbreak-1.2.3-linux.cdx.json
+python3 scripts/sign-release.py dist/finbreak-1.2.3-x86_64.AppImage
+"""
+
+# FLAKY_VIEW: the n-th `release view` fails with a server error.
+_RELEASE_GH_STUB = """#!/bin/bash
+state="$(dirname "$0")/../release"
+echo "$1 $2" >> "$(dirname "$0")/../gh.log"
+views="$(grep -c '^release view$' "$(dirname "$0")/../gh.log")"
+case "$1 $2" in
+  "release view")
+    if [ "$views" = "$(cat "$(dirname "$0")/../flaky-view" 2>/dev/null)" ]; then
+      echo "HTTP 503: Service Unavailable" >&2; exit 1
+    fi
+    [ -d "$state" ] || { echo "release not found" >&2; exit 1; }
+    ls "$state" ;;
+  "release create"|"release upload")
+    mkdir -p "$state"
+    for arg in "${@:4}"; do case "$arg" in
+      */dist/*) cp "$arg" "$state/" ;; --target) break ;;
+    esac; done ;;
+  "release download") cp "$state"/SHA256SUMS* "${@: -1}/" ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+def _publish_sandbox(tmp_path: Path) -> tuple[Path, Path]:
+    work = _release_sandbox(tmp_path)
+    key = tmp_path / "test.key"
+    public = _load_script("gen-signing-key.py").generate_keypair(key)
+    services = work / "src/finbreak/services"
+    services.mkdir()
+    (services / "__init__.py").write_text("")
+    (services / "update_key.py").write_text(f'RELEASE_PUBLIC_KEY_B64 = "{public}"\n')
+    (work / ".gitignore").write_text("dist/\n__pycache__/\n")
+    (work / "scripts/build-release-appimage.sh").write_text(_BUILD_STUB)
+    (tmp_path / "bin" / "gh").write_text(_RELEASE_GH_STUB)
+    _commit_and_push(work, "two")
+    return work, key
+
+
+def test_FIBR0508_a_whole_release_publishes(tmp_path):
+    """The control for the two refusals below."""
+    work, key = _publish_sandbox(tmp_path)
+    result = _run_release(work, str(key))
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "release" / "SHA256SUMS").is_file()
+
+
+def test_FIBR0508_a_manifest_line_with_no_asset_is_refused(tmp_path):
+    """The read-back never compared SHA256SUMS with the assets, so the signed
+    manifest could vouch for a file nobody can download (INV-13)."""
+    work, key = _publish_sandbox(tmp_path)
+    assert _run_release(work, str(key)).returncode == 0, "precondition"
+    release = tmp_path / "release"
+    manifest = release / "SHA256SUMS"
+    ghost = "finbreak-1.2.3-x86_64.exe"
+    manifest.write_text(manifest.read_text() + f"{'0' * 64}  {ghost}\n")
+    _load_script("sign-release.py").sign_artifact(key, manifest)
+
+    result = _run_release(work, str(key))
+
+    assert result.returncode != 0, result.stdout
+    assert ghost in result.stderr, result.stderr
+
+
+def test_FIBR0508_a_failed_probe_is_not_read_as_no_release(tmp_path):
+    """Any failure of the last `gh release view` before publishing fell through to
+    creating the release."""
+    work, key = _publish_sandbox(tmp_path)
+    (tmp_path / "flaky-view").write_text("2")  # the first one guides the manifest
+
+    result = _run_release(work, str(key))
+
+    calls = (tmp_path / "gh.log").read_text().splitlines()
+    assert calls.count("release view") == 2, calls
+    assert "release create" not in calls, calls
+    assert result.returncode != 0
+    assert "503" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("version", ["1.2.3rc1", "1.2", ""])
+def test_FIBR0508_a_version_that_is_not_x_y_z_is_refused(tmp_path, version):
+    """The build script took any text and the release scripts refused some of it,
+    so the same tree had a version in one and none in the other."""
+    init = tmp_path / "src/finbreak/__init__.py"
+    init.parent.mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    reader = tmp_path / "scripts" / "_read-version.sh"
+    reader.write_bytes((_SCRIPTS / "_read-version.sh").read_bytes())
+
+    def read() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["bash", str(reader)], capture_output=True, text=True)
+
+    init.write_text('__version__ = "1.2.3"\n')
+    assert read().stdout == "1.2.3\n", "precondition: a good one is read"
+    init.write_text(f'__version__ = "{version}"\n')
+    result = read()
+    assert (result.returncode != 0, result.stdout) == (True, ""), result
+
+
+@pytest.mark.parametrize(
+    "script", [_BUILD_SMOKE, _RELEASE_LINUX, _RELEASE_WINDOWS], ids=lambda p: p.name
+)
+def test_FIBR0508_every_script_reads_the_version_one_way(script):
+    text = script.read_text()
+    assert "/_read-version.sh" in text
+    assert "__version__ =" not in text, f"{script.name} parses the version itself"
+
+
+def test_FIBR0508_both_readbacks_compare_the_manifest_with_the_assets():
+    for script in (_RELEASE_LINUX, _RELEASE_WINDOWS):
+        found = _post_publish_readback(script.read_text())
+        assert found is not None
+        assert 'scripts/_manifest-names-published.sh "$DIST/SHA256SUMS"' in found[1]

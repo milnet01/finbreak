@@ -128,6 +128,13 @@ non-swallowed failure path, is present in the right position. That is the same
 limit INV-3b/INV-4 already accept for the double-verify gate and the asset
 list.
 
+**FIBR-0508, executed rather than scraped:** `release-linux.sh` runs whole against
+a stub `gh`, a stub build and a throwaway key. It refuses a release whose
+`SHA256SUMS` lists a file that is not an asset (security-model INV-13), and it
+creates a release only where `gh` says there is none. `release-windows.sh` makes
+the same manifest check, which is scraped. Both, and `build-smoke.sh`, read the
+version through `scripts/_read-version.sh`, which takes only `X.Y.Z`.
+
 ## Out of scope for these tests
 
 The real release build (opt-in behind `FINBREAK_BUILD_SMOKE=1`), reproducible

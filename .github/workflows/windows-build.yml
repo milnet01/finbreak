@@ -140,10 +140,18 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          # Written to the mounted workspace: inside the container it went with
+          # the container, and nothing read it (FIBR-0508).
           docker run --rm -v "${{ github.workspace }}:C:\ws" `
-            -e FINBREAK_SELFTEST_OUT=C:\selftest.txt `
+            -e FINBREAK_SELFTEST_OUT=C:\ws\selftest-container.txt `
             mcr.microsoft.com/windows/servercore:ltsc2022 `
             C:\ws\dist\finbreak.exe --self-test
+          $code = $LASTEXITCODE
+          $sentinel = Join-Path $PWD 'selftest-container.txt'
+          $out = if (Test-Path $sentinel) { Get-Content $sentinel -Raw } else { '' }
+          Write-Host $out
+          if ($code -ne 0) { throw "container self-test exited $code" }
+          if ($out -notmatch 'FINBREAK_SELFTEST_OK') { throw 'FINBREAK_SELFTEST_OK sentinel missing' }
 
       - name: Upload finbreak.exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

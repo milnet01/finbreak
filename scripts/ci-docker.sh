@@ -43,7 +43,7 @@ runtime="$(command -v podman || command -v docker || true)"
 #
 # The image is python:3.12-slim-bookworm, pinned by digest to match ci.yml
 # (FIBR-0345; harness INV-6). podman refuses tag+digest together.
-git ls-files -z | tar -c --null -T - .git | "$runtime" run --rm -i \
+scripts/_tracked-files.sh . | tar -c --null -T - .git | "$runtime" run --rm -i \
     -e FINBREAK_TEST_WORKERS="${FINBREAK_TEST_WORKERS:-4}" \
     docker.io/library/python@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e \
     bash -c 'mkdir /work && tar -x -C /work && chown -R 1001:1001 /work && cd /work && ./scripts/ci-setup.sh && ./scripts/ci-local.sh "$@"' _ "$@"

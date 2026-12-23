@@ -48,8 +48,7 @@ retry() {
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="$(sed -n 's/^__version__ = "\([0-9.]*\)"/\1/p' src/finbreak/__init__.py)"
-[ -n "$VERSION" ] || { echo "release-windows: could not read __version__ from src/finbreak/__init__.py" >&2; exit 1; }
+VERSION="$(scripts/_read-version.sh)"
 TAG="v$VERSION"
 DIST="$ROOT/dist"
 EXE="finbreak-$VERSION-x86_64.exe"
@@ -354,6 +353,12 @@ for name in "${PUBLISHED[@]}"; do
         ;;
     esac
 done
+
+# Check 2b — every file the signed manifest lists is on the release (INV-13).
+if ! scripts/_manifest-names-published.sh "$DIST/SHA256SUMS" <(printf '%s\n' "${PUBLISHED[@]}"); then
+    echo "release-windows: PUBLISH INCOMPLETE — SHA256SUMS on $TAG lists a file the release does not carry (above)" >&2
+    exit 1
+fi
 
 # Check 3 — both platform artifacts carry the exact names the in-app updater
 # greps for: AppImageInstaller.asset_suffix() and WindowsInstaller

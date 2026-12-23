@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -861,6 +862,78 @@ def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
     # The working-tree copy, so a smoke run tests uncommitted edits.
     tracked = dest / "src" / "finbreak" / "data" / "tracked.txt"
     assert tracked.read_text(encoding="utf-8") == "edited, not committed\n"
+
+
+@pytest.mark.features
+def test_FIBR0508_a_relative_destination_is_the_callers(tmp_path):
+    """It passed the directory check, then was looked up inside the repo."""
+    repo = tmp_path / "repo"
+    (repo / "out").mkdir(parents=True)
+    (repo / "a.txt").write_text("a\n", encoding="utf-8")
+    _sandbox_git(repo, "init", "-q")
+    _sandbox_git(repo, "add", ".")
+    (tmp_path / "out").mkdir()
+    subprocess.run(
+        ["bash", str(_EXPORT), "repo", "out"],
+        cwd=tmp_path,
+        check=True,
+        env={**os.environ, **_HERMETIC_GIT},
+        timeout=60,
+    )
+    assert (tmp_path / "out" / "a.txt").is_file()
+    assert list((repo / "out").iterdir()) == []
+
+
+@pytest.mark.features
+def test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up(tmp_path):
+    """build-smoke.sh, EXECUTED with a `podman` that records the /src folder and
+    fails. The copy was 0700, unreadable to a container root mapped to another
+    user, and one left by a killed run stayed for good."""
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    for name in ("build-smoke.sh", "_export-tracked-tree.sh", "_tracked-files.sh"):
+        source = _PROJECT_ROOT / "scripts" / name
+        (repo / "scripts" / name).write_bytes(source.read_bytes())
+        (repo / "scripts" / name).chmod(0o755)
+    private = repo / "private.txt"
+    private.write_text("x\n", encoding="utf-8")
+    private.chmod(0o600)
+    _sandbox_git(repo, "init", "-q")
+    _sandbox_git(repo, "add", ".")
+    old, fresh = (repo / "build" / f"smoke-src.{n}" for n in ("killed", "running"))
+    for left in (old, fresh):
+        left.mkdir(parents=True)
+    two_days_ago = time.time() - 2 * 86400
+    os.utime(old, (two_days_ago, two_days_ago))
+    seen = tmp_path / "seen"
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "podman").write_text(
+        "#!/bin/bash\n"
+        'for arg in "$@"; do\n'
+        '  case "$arg" in *:/src:ro) src="${arg%:/src:ro}" ;; esac\ndone\n'
+        f'stat -c %a "$src" "$src/private.txt" > "{seen}"\nexit 7\n',
+        encoding="utf-8",
+    )
+    (stubs / "podman").chmod(0o755)
+
+    result = subprocess.run(
+        [str(repo / "scripts" / "build-smoke.sh")],
+        env={
+            **os.environ,
+            **_HERMETIC_GIT,
+            "PATH": f"{stubs}:{os.environ['PATH']}",
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 7, result.stderr
+    assert seen.read_text(encoding="utf-8").split() == ["755", "644"]
+    assert [p.name for p in (repo / "build").iterdir()] == ["smoke-src.running"], (
+        "only another run's recent copy stays"
+    )
 
 
 @pytest.mark.features

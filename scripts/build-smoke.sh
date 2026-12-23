@@ -37,8 +37,7 @@ if [ "${1:-}" = "--release" ]; then
 fi
 
 if [ "$MODE" = "release" ]; then
-    # The path arrives as an argument, never spliced into the Python source.
-    VERSION="$(python3 -c 'import re, pathlib, sys; print(re.search(r"__version__ = \"([^\"]+)\"", pathlib.Path(sys.argv[1]).read_text()).group(1))' "$ROOT/src/finbreak/__init__.py")"
+    VERSION="$("$ROOT/scripts/_read-version.sh")"
     FREEZE_NAME="finbreak-$VERSION"
     APPIMAGE="finbreak-$VERSION-x86_64.AppImage"
     export APP_DISPLAY_NAME="finbreak"
@@ -84,9 +83,14 @@ echo "== build-smoke: freezing in $BUILD_IMAGE (this takes a few minutes) =="
 # include the signing key and .corpus-numbers. The copy is also what the freeze
 # bundles, so no ignored file can reach the AppImage (FIBR-0495).
 mkdir -p "$ROOT/build"
+# A killed run cannot remove its copy. A day old, so never a running build's.
+find "$ROOT/build" -maxdepth 1 -type d -name 'smoke-src.*' -mmin +1440 -exec rm -rf {} +
 SRC_EXPORT="$(mktemp -d "$ROOT/build/smoke-src.XXXXXX")"
 trap 'rm -rf "$SRC_EXPORT"' EXIT
 bash "$ROOT/scripts/_export-tracked-tree.sh" "$ROOT" "$SRC_EXPORT"
+# mktemp makes the folder 0700, which a container root mapped to another user
+# (docker's userns-remap) cannot read. It holds tracked files only.
+chmod -R a+rX "$SRC_EXPORT"
 # label=disable: this host labels bind mounts (container-selinux present) so a
 # plain :ro mount is unreadable inside the container; disabling per-container
 # labeling fixes the read without relabelling the host tree. No-op under Docker.

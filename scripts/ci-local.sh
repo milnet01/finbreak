@@ -22,12 +22,28 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Every argument is read: a second flag used to be ignored without a word, so
+# `--docs --build` looked as if it had built (FIBR-0508).
+BUILD=0
+DOCS=0
+for arg in "$@"; do
+    case "$arg" in
+    --build) BUILD=1 ;;
+    --docs) DOCS=1 ;;
+    *) echo "ci-local.sh: unknown argument $arg (usage: $0 [--build | --docs])" >&2; exit 2 ;;
+    esac
+done
+if [ "$BUILD" = 1 ] && [ "$DOCS" = 1 ]; then
+    echo "ci-local.sh: --docs runs only the documentation checks, so it cannot be combined with --build" >&2
+    exit 2
+fi
+
 # FIBR-0003: opt in the slow build + clean-room integration test. Off by default
 # so the everyday gate stays fast; `--build` (or FINBREAK_BUILD_SMOKE=1 in the
 # environment) turns it on, and the dedicated build-smoke CI job passes --build.
 # The test lives in tests/features/bundling/ and self-skips unless the flag is
 # set, so the normal `pytest` stage below runs it only when opted in.
-if [ "${1:-}" = "--build" ]; then
+if [ "$BUILD" = 1 ]; then
     export FINBREAK_BUILD_SMOKE=1
 fi
 
@@ -42,7 +58,7 @@ DOCS_SUITES=(
     tests/features/release_integrity/
     tests/features/prose_checks/
 )
-if [ "${1:-}" = "--docs" ]; then
+if [ "$DOCS" = 1 ]; then
     echo "== [docs] pytest: the suites that read prose =="
     pytest -q "${DOCS_SUITES[@]}"
     echo "== [docs] gitleaks =="

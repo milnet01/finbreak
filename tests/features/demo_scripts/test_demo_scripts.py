@@ -60,6 +60,17 @@ def test_INV2_capture_screenshots_forces_offscreen(tmp_path):
     assert result.stdout.strip().splitlines()[-1] == "offscreen"
 
 
+def test_FIBR0508_the_throwaway_state_folder_is_removed(tmp_path):
+    result = _python(
+        _IMPORT_CAPTURE + "print(capture_screenshots._TMP.is_dir())",
+        tmp_path,
+        QT_QPA_PLATFORM="offscreen",
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines()[-1] == "True", "precondition"
+    assert list(tmp_path.glob("finbreak-shots-*")) == []
+
+
 def test_INV3_a_missing_site_shot_is_reported(tmp_path):
     out = tmp_path / "shots"
     (out / "midnight").mkdir(parents=True)
