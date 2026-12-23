@@ -10,7 +10,10 @@ that, and forbid the ``undo()`` call that caused the first route.
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QStandardPaths
@@ -60,3 +63,25 @@ def test_no_test_calls_monkeypatch_undo() -> None:
         "monkeypatch.undo() lifts the suite-wide redirects too; use "
         f"monkeypatch.context() instead: {offenders}"
     )
+
+
+def test_a_git_hooks_repository_does_not_reach_the_suite(tmp_path) -> None:
+    """The pre-push hook runs the suite; git points a hook at the real repository."""
+    probe = (
+        "import os, conftest; "
+        "print([n for n in conftest.REPO_LOCATING_GIT if n in os.environ])"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=_TESTS,
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join([str(_TESTS), str(_TESTS.parent / "src")]),
+            "GIT_DIR": str(tmp_path),
+            "GIT_INDEX_FILE": str(tmp_path / "index"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.stdout.strip() == "[]", result.stdout + result.stderr

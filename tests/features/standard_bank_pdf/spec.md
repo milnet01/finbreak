@@ -93,7 +93,7 @@ Coverage map:
   except where a leg needs a red one:
   - **FIBR-0190 INV-1/INV-2:** the header block
     `Date Description Payments Deposits Balance` + the legal marker detects as
-    `Family.E`; every one of the **14 pre-E fixtures** still detects as the family
+    `Family.E`; every pre-E fixture still detects as the family
     it detected as before (parametrised, one leg per fixture). That leg reads a
     **hand-written** `(filename, expected_family)` list, which no glob touches —
     so its 14 stays 14, and its "as before" stays true of exactly those. The
@@ -130,8 +130,8 @@ Coverage map:
     when **both** totals printed and verified; `None` when neither prints, and
     `None` on `family_e_one_total.pdf` — a lone total that *matches*, which imports
     but corroborates only half the sum (D10).
-  - **FIBR-0190 D6:** a text-**extraction** leg asserts none of the 15 pre-E
-    fixtures contains `statement opening balance` — the premise that makes widening
+  - **FIBR-0190 D6:** a text-**extraction** leg asserts no pre-E
+    fixture contains `statement opening balance` — the premise that makes widening
     `_anchor_balance` / `_capture_opening` globally safe. It must extract, not grep:
     a repo search cannot read a binary PDF's text stream. This leg is parametrised
     over a **glob**, so it picked up `family_a_zero_fee.pdf` on its own: 14 → 15.

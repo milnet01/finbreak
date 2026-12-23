@@ -362,7 +362,7 @@ def test_INV9d_backfill_overlap_stays_null(paths):
 # --------------------------------------------------------------------------- #
 # INV-1 / INV-2 / INV-2a — the four-tab workspace + tab-switching navigation
 # --------------------------------------------------------------------------- #
-def test_INV1_workspace_has_eight_tabs_in_order(qtbot, service):
+def test_INV1_workspace_has_nine_tabs_in_order(qtbot, service):
     window = _shell(qtbot, service)
     workspace = _workspace(window)
     assert workspace.objectName() == "workspace"

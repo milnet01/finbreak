@@ -63,6 +63,20 @@ from finbreak.ui import language
 # build-smoke test's subprocesses. Locked by tests/test_test_isolation.py.
 QStandardPaths.setTestModeEnabled(True)
 
+# What a git hook sets to point git at its own repository. The pre-push hook runs
+# this suite, and a test's sandbox git would otherwise write into the real one.
+REPO_LOCATING_GIT = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+)
+for _name in REPO_LOCATING_GIT:
+    os.environ.pop(_name, None)
+
 _CIPHER_DEFAULTS = (
     "kdf_iter",
     "kdf_algorithm",

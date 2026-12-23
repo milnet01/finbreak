@@ -586,7 +586,7 @@ this contract.
 | INV-9 | `tests/features/batch_import/test_batch_import.py::test_INV9_stored_passwords_tried_once_each` |
 | INV-10 | `tests/features/batch_import/test_batch_import.py::test_INV10_already_imported_is_recomputed_both_ways` |
 | INV-11 | `tests/features/batch_import/test_batch_import.py::test_INV11_batch_caps` — the two caps only |
-| INV-12 | `tests/features/account_detect/test_no_real_data.py` — **but only for files git tracks, and only when `FINBREAK_CORPUS_NUMBERS` is set**; the guard skips silently otherwise (FIBR-0248) and cannot see git history (FIBR-0247) |
+| INV-12 | `tests/features/account_detect/test_no_real_data.py` — **but only for files git tracks, and only where the numbers are supplied, by `.corpus-numbers` or `FINBREAK_CORPUS_NUMBERS`**; the guard skips otherwise (FIBR-0248) and cannot see git history (FIBR-0247) |
 | INV-13 | `tests/features/batch_import/test_batch_import.py::test_INV13_undated_file_fails_before_commit` |
 | INV-14 | `tests/features/batch_import/test_batch_import_ui.py::test_INV14_done_waits_for_the_report` |
 | INV-15 | `tests/features/batch_import/test_batch_import.py::test_INV15_multi_statement_ofx_fans_out` |

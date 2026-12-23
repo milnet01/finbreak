@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import REPO_LOCATING_GIT
+
 # Anchored to this file, not the cwd: pytest run from another directory must
 # still test THIS project.
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -811,21 +813,9 @@ _EXPORT = _PROJECT_ROOT / "scripts" / "_export-tracked-tree.sh"
 _HERMETIC_GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
 
 
-# What a git hook sets to point git at its own repository.
-_REPO_LOCATING_GIT = (
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_COMMON_DIR",
-    "GIT_NAMESPACE",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-)
-
-
 def _git_env() -> dict[str, str]:
     """The environment for a sandbox: the outer repository cannot be reached."""
-    kept = {k: v for k, v in os.environ.items() if k not in _REPO_LOCATING_GIT}
+    kept = {k: v for k, v in os.environ.items() if k not in REPO_LOCATING_GIT}
     return {**kept, **_HERMETIC_GIT}
 
 
@@ -978,7 +968,8 @@ def test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up(tmp_p
         "#!/bin/bash\n"
         'for arg in "$@"; do\n'
         '  case "$arg" in *:/src:ro) src="${arg%:/src:ro}" ;; esac\ndone\n'
-        f'stat -c %a "$src" "$src/private.txt" > "{seen}"\nexit 7\n',
+        f'stat -c %a "$src" "$src/private.txt" > "{seen}"\n'
+        f'printf "%s\\n" "$@" | grep "^VERSION=" >> "{seen}"\nexit 7\n',
         encoding="utf-8",
     )
     (stubs / "podman").chmod(0o755)
@@ -988,6 +979,7 @@ def test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up(tmp_p
         env={
             **_git_env(),
             "PATH": f"{stubs}:{os.environ['PATH']}",
+            "VERSION": "9.9.9",  # a caller's, which must not switch to release mode
         },
         capture_output=True,
         text=True,
@@ -995,7 +987,7 @@ def test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up(tmp_p
     )
 
     assert result.returncode == 7, result.stderr
-    assert seen.read_text(encoding="utf-8").split() == ["755", "644"]
+    assert seen.read_text(encoding="utf-8").split() == ["755", "644", "VERSION="]
     assert [p.name for p in (repo / "build").iterdir()] == ["smoke-src.running"], (
         "only another run's recent copy stays"
     )

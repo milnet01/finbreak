@@ -94,7 +94,7 @@ if [ -n "$TAG_SHA" ]; then
     [ "$TAG_SHA" = "$HEAD_SHA" ] || { echo "release-linux: tag $TAG names $TAG_SHA but HEAD is $HEAD_SHA — the AppImage must be built from the tagged commit. Run: git checkout $TAG" >&2; exit 1; }
 else
     UNPUSHED="$(git rev-list --count '@{u}..HEAD')"
-    [ "$UNPUSHED" -eq 0 ] || { echo "release-linux: $UNPUSHED commit(s) not pushed — the tag is created on the REMOTE, so it would point at the pre-bump commit. Push first." >&2; exit 1; }
+    [ "$UNPUSHED" -eq 0 ] || { echo "release-linux: $UNPUSHED commit(s) not pushed — the tag is created on the REMOTE, which does not have this commit. Push first." >&2; exit 1; }
     [ "$HEAD_SHA" = "$(git rev-parse '@{u}')" ] || { echo "release-linux: HEAD is not the pushed branch tip (behind it, or on another branch) — the release would be tagged on a commit this build did not come from." >&2; exit 1; }
 fi
 

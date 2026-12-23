@@ -37,6 +37,9 @@ if [ "${1:-}" = "--release" ]; then
     MODE="release"
 fi
 
+# Release mode's switch in the container: a VERSION the caller exports must not
+# turn a smoke run into a release build.
+VERSION=""
 if [ "$MODE" = "release" ]; then
     VERSION="$("$ROOT/scripts/_read-version.sh")"
     FREEZE_NAME="finbreak-$VERSION"

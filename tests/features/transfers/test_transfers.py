@@ -573,7 +573,7 @@ def test_INV10_transfers_toolbar_action_has_a_rendering_icon(qtbot, service):
     assert not action.icon().pixmap(QSize(24, 24)).isNull(), "Transfers needs an icon"
 
 
-def test_INV10_workspace_has_eight_tabs(qtbot, service):
+def test_INV10_workspace_has_nine_tabs(qtbot, service):
     from finbreak.ui.main_window import MainWindow
 
     window = MainWindow(service)
