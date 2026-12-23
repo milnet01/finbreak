@@ -1168,8 +1168,51 @@ def test_FIBR0581_damage_met_by_a_resumed_upgrade_is_answered(
 
     assert len(asked) == (1 if copy_is_there else 0)
     assert "damaged" in dialog._error.text(), dialog._error.text()
+    assert "belong together" not in dialog._error.text(), "the key fitted (INV-35)"
     assert UnlockThrottle().load().fail_count == 0
     assert key == bytearray(32), "security-model INV-3"
+
+
+def test_FIBR0588_a_resumed_upgrades_own_bad_copy_is_not_the_vaults(
+    qtbot: Any,
+    paths: tuple[Path, Path],
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The vault is whole and the new copy went bad. The user was told the vault
+    is damaged and to restore a backup, over newer data."""
+    from finbreak.services import vault_migration
+
+    key = _stalled_upgrade(paths, "S5")
+    copy = vault_migration.migrating_copy_path(paths[0])
+    copy.unlink()
+    real = vault_migration._fsync
+    spoiled: list[Path] = []
+
+    def spoils_the_copy(path: Path) -> None:
+        real(path)
+        if path == copy and not spoiled:
+            spoiled.append(path)
+            with path.open("r+b") as handle:
+                handle.seek(-100, 2)
+                byte = handle.read(1)
+                handle.seek(-1, 1)
+                handle.write(bytes([byte[0] ^ 0xFF]))
+
+    monkeypatch.setattr(vault_migration, "_fsync", spoils_the_copy)
+    asked = _count_offers(monkeypatch)
+    dialog = _dialog(qtbot, service)
+    dialog._on_derived(bytearray(key))
+
+    assert spoiled, "precondition: the new copy was damaged"
+    assert asked == [], "an older copy was offered over an intact vault"
+    assert "damaged" not in dialog._error.text(), dialog._error.text()
+    assert "the disk may be" in dialog._error.text(), dialog._error.text()
+
+    unlocked: list[int] = []
+    dialog.unlocked.connect(lambda: unlocked.append(1))
+    dialog._on_derived(bytearray(key))
+    assert unlocked == [1], "with a good copy the upgrade finishes"
 
 
 def test_FIBR0588_a_damaged_old_vault_does_not_blame_the_password(

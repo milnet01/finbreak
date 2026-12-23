@@ -64,7 +64,7 @@ from finbreak.services.vault_migration import (
     verify_rollback_copy,
     write_rollback_copy,
 )
-from finbreak.vault import Vault
+from finbreak.vault import DamagedDatabaseError, Vault
 
 pytestmark = pytest.mark.features
 
@@ -3278,8 +3278,20 @@ def test_FIBR0588_damage_in_the_upgrades_own_copy_is_not_the_vaults(
                 handle.write(bytes([byte[0] ^ 0xFF]))
 
     monkeypatch.setattr(vault_migration, "_fsync", spoils_the_copy)
+    met: list[BaseException | None] = []
+    convert = vault_migration.migrate_to_v2
+
+    def recorded(*args: Any) -> None:
+        try:
+            convert(*args)
+        except VaultStateError as exc:
+            met.append(exc.__cause__)
+            raise
+
+    monkeypatch.setattr(vault_migration, "migrate_to_v2", recorded)
     service = AuthService(vault_path, sidecar_path)
     assert service.unlock(bytearray(MASTER_PASSWORD)) is True, "precondition"
+    assert [type(cause) for cause in met] == [DamagedDatabaseError], "precondition"
     assert service.consume_migration_failure() == "machine"
     service.lock()
 

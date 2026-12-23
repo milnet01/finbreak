@@ -14,6 +14,7 @@ is that contract, INV-13 the rollback copy that backs it, and INV-8 the rows.
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import re
@@ -759,9 +760,11 @@ def rollback_copy_is_usable(
         verify_rollback_copy(copy_vault, copy_sidecar, key)
     except (VaultStateError, KdfPolicyError, DatabaseError, OSError) as exc:
         # The key-record reader wraps what the machine refused.
-        fault = exc if isinstance(exc, OSError) else exc.__cause__
-        if disk_refusal_raises and isinstance(fault, OSError | MemoryError):
-            raise fault from exc
+        if disk_refusal_raises:
+            if isinstance(exc, OSError):
+                raise
+            if isinstance(exc.__cause__, OSError | MemoryError):
+                raise exc.__cause__ from exc
         log.info("no usable pre-upgrade copy beside the vault: %s", exc)
         return False
     return True
@@ -1040,6 +1043,7 @@ def resume(
         migrating_db.unlink(missing_ok=True)
         _drop_wal_siblings(migrating_db)
 
+    damage: DatabaseError | None = None
     # 3 — KEK-master itself opens it, so the database is still the v1 one and
     # the crash was at or before S4. § 13.1's inheritance is what makes this
     # reachable with no separate legacy salt: KEK-master IS the v1 key.
@@ -1056,7 +1060,12 @@ def resume(
                 _noop,
             )
             return
-        except DatabaseError:
+        except VaultStateError as exc:
+            # The new copy failed its check and the vault is whole. Named as the
+            # disk's, or the answer is "restore a backup" (FIBR-0588).
+            raise OSError(errno.EIO, os.strerror(errno.EIO)) from exc
+        except DatabaseError as exc:
+            damage = exc
             # The live vault opens and cannot be read through, so no restart can
             # succeed: on to the offer below, not out of the ladder (FIBR-0581).
             log.warning(
@@ -1081,8 +1090,8 @@ def resume(
             "the vault cannot be opened or upgraded with its key record, and a "
             "copy taken before the upgrade is beside them",
             taken_at=rollback_copy_taken_at(vault_path, sidecar_path),
-        )
+        ) from damage
     raise VaultStateError(
         "the vault cannot be opened or upgraded with its key record: no "
         "database this sidecar names opens and reads with the key it holds"
-    )
+    ) from damage

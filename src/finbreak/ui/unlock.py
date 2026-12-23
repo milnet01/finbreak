@@ -600,7 +600,7 @@ class UnlockDialog(QDialog):
             # BEFORE the VaultStateError arm below, which is its base class:
             # this is the same broken pairing plus a pre-upgrade copy that
             # opens, and § 13.3 says the app offers it rather than hiding it.
-            self._offer_rollback(offer.taken_at)
+            self._offer_rollback(offer)
             return
         except KdfPolicyError as exc:
             # A failed key-envelope migration can leave the sidecar unreadable,
@@ -653,7 +653,7 @@ class UnlockDialog(QDialog):
         else:
             self._show_failure()
 
-    def _offer_rollback(self, taken_at: str | None) -> None:
+    def _offer_rollback(self, offer: RollbackAvailableError) -> None:
         """§ 13.3's terminal branch, made offerable (FIBR-0307 finding 7).
 
         Reachable from the PASSWORD route only, and not by omission:
@@ -676,12 +676,12 @@ class UnlockDialog(QDialog):
         answer = QMessageBox.question(
             self,
             _rollback_title(),
-            _rollback_offer(taken_at),
+            _rollback_offer(offer.taken_at),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.Yes,
         )
         if answer != QMessageBox.StandardButton.Yes:
-            self._error.setText(_pairing_broken())
+            self._error.setText(_state_error_text(offer))
             self.unlock_failed.emit()
             return
         try:

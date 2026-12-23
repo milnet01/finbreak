@@ -611,7 +611,7 @@ every credential, account and transaction here is synthetic
   will not give is the disk's, wherever it is met. A damaged page, or a file cut
   short, under a key that fits is damage, never a wrong password. An upgrade it
   stops says so only when the damage is in the vault itself, not in the upgrade's
-  own copy. A settings file the machine could not read is not called damaged, and
+  own copy, whether it is a first run or a resumed one. A settings file the machine could not read is not called damaged, and
   one it may not read is named as such. Where nothing opens, a disk that refuses
   the older copy is named.
   *Test:* the `test_FIBR0588_` tests in `test_migration.py` and
