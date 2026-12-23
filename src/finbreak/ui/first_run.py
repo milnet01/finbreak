@@ -7,9 +7,8 @@ success the vault is created, the app is left unlocked, and ``completed`` fires.
 Re-homed from a full-screen ``QWidget`` into a non-blocking application-modal
 ``QDialog`` shown over the window (FIBR-0051 D2). Cancel / window-close fires
 ``reject()`` (the shell then quits — no vault can exist). While a derivation is in
-flight (``self._worker is not None``) **all three dismissal routes no-op** — Cancel
-is disabled and ``reject()`` / ``closeEvent`` return early — so the parented
-``DeriveWorker`` ``QThread`` is never deleted mid-run (INV-2f).
+flight **all three dismissal routes no-op** — Cancel is disabled here, and
+``DerivingDialog`` refuses the other two (INV-2f).
 """
 
 from __future__ import annotations
@@ -17,11 +16,9 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import Signal, Slot
-from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QFormLayout,
     QLabel,
@@ -47,13 +44,14 @@ from finbreak.ui._datetime_prefs import (
     system_time_sample_label,
     timezone_field_names_a_zone,
 )
+from finbreak.ui._deriving_dialog import DerivingDialog
 from finbreak.ui._widgets import PasswordStrengthLabel
-from finbreak.ui._worker import DeriveWorker, settle
+from finbreak.ui._worker import DeriveWorker
 
 log = logging.getLogger(__name__)
 
 
-class FirstRunDialog(QDialog):
+class FirstRunDialog(DerivingDialog):
     completed = Signal()
     # The freshly generated recovery code, handed to the shell for § 4.5 step
     # 8's one-time display. Emitted immediately BEFORE `completed`, and only
@@ -70,7 +68,6 @@ class FirstRunDialog(QDialog):
     def __init__(self, service: AuthService, parent: QWidget | None = None):
         super().__init__(parent)
         self._service = service
-        self._worker: DeriveWorker | None = None
         self._pending_params: KdfParams | None = None
         self._pending_currency = ""
         self.setWindowTitle(self.tr("Create your vault"))
@@ -160,32 +157,13 @@ class FirstRunDialog(QDialog):
         self._restore_button.clicked.connect(self.restore_requested)
 
     def _set_busy(self, busy: bool) -> None:
-        # Disabling Cancel (with the reject()/closeEvent guards below) is what
-        # keeps a dismissal from deleting the parented worker mid-run (INV-2f).
         self._submit.setEnabled(not busy)
         self._cancel.setEnabled(not busy)
         self._restore_button.setEnabled(not busy)  # dismissal-like route (INV-2f)
 
-    def is_deriving(self) -> bool:
-        """True while a derivation runs, when no dismissal may delete the
-        dialog (INV-2f). The shell's Quit and window close ask before tearing it
-        down."""
-        return self._worker is not None
-
-    def reject(self) -> None:
-        if self._worker is not None:
-            return  # a derivation is in flight — Escape / Cancel no-op (INV-2f)
-        super().reject()
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        if self._worker is not None:
-            event.ignore()  # the window [X] mid-derivation is a no-op too (INV-2f)
-            return
-        super().closeEvent(event)
-
     @Slot()
     def _on_submit(self) -> None:
-        if self._worker is not None:
+        if self.is_deriving():
             return  # a derivation is already in flight — ignore repeat submits
         self._error.clear()
         currency = self._currency.currentText()
@@ -224,17 +202,13 @@ class FirstRunDialog(QDialog):
         self._set_busy(True)
 
         worker = DeriveWorker(derive_password, self._pending_params, self)  # Qt owns it
-        worker.done.connect(self._on_derived)
-        worker.failed.connect(self._on_failure)
-        worker.finished.connect(worker.deleteLater)  # no leaked QThread per attempt
-        self._worker = worker
-        worker.start()
+        self._start_derivation(worker, self._on_derived, self._on_failure)
 
     @Slot(object)
     def _on_derived(self, raw: bytearray) -> None:
-        settle(self._worker)
-        self._worker = None
-        self._set_busy(False)  # every worker-clearing path re-enables Cancel (D2)
+        # From here `raw` is the only copy of the key: every path wipes it or
+        # hands it to the service, which does.
+        self._end_derivation()
         params = self._pending_params
         currency = self._pending_currency
         self._pending_params = None  # consumed — don't leave stale state on a retry
@@ -294,9 +268,7 @@ class FirstRunDialog(QDialog):
 
     @Slot(object)
     def _on_failure(self, exc: object) -> None:
-        settle(self._worker)
-        self._worker = None
-        self._set_busy(False)
+        self._end_derivation()
         log.warning("first-run key derivation failed: %s", exc)
         self._error.setText(self._creation_failed_text())
 

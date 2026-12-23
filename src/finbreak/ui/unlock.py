@@ -9,9 +9,8 @@ Re-homed from a full-screen ``QWidget`` into a non-blocking application-modal
 ``unlock_failed``; the shell connects ``unlocked`` → the unlocked shell, and on
 ``unlock_failed`` the dialog stays open for a retry. Cancel / window-close fires
 ``reject()`` (the shell leaves the locked shell on screen). While a derivation is
-in flight **all three dismissal routes no-op** (Cancel disabled, ``reject()`` /
-``closeEvent`` return early) so the parented ``DeriveWorker`` ``QThread`` is never
-deleted mid-run (INV-2f).
+in flight **all three dismissal routes no-op** — Cancel is disabled here, and
+``DerivingDialog`` refuses the other two (INV-2f).
 """
 
 from __future__ import annotations
@@ -21,9 +20,7 @@ import math
 from datetime import UTC, datetime
 
 from PySide6.QtCore import QCoreApplication, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -46,24 +43,24 @@ from finbreak.errors import (
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import decode, normalise, verify_check_symbol
 from finbreak.ui._amount import format_count
+from finbreak.ui._deriving_dialog import DerivingDialog
 from finbreak.ui._password_hint import read_hint
 from finbreak.ui._unlock_throttle import (
     UnlockThrottle,
     derivation_failed_message,
 )
-from finbreak.ui._worker import DeriveWorker, settle
+from finbreak.ui._worker import DeriveWorker
 from finbreak.ui.icons import icon
 from finbreak.ui.recovery_key import RecoveryCodeField
 from finbreak.vault import DamagedDatabaseError
 
 log = logging.getLogger(__name__)
 
-# These four are FUNCTIONS rather than string constants, and that is what makes
-# them translatable. `self.tr(SOME_CONSTANT)` extracts to nothing — measured
-# 2026-08-25, pyside6-lupdate reads only literal arguments — so as constants
-# these four shipped as permanently untranslatable text (FIBR-0310 R3). A
-# function keeps the single copy the sharing needs while putting a literal where
-# lupdate can see it; the context is spelled to match `UnlockDialog.tr`.
+# The messages are FUNCTIONS rather than string constants, and that is what makes
+# them translatable: `self.tr(SOME_CONSTANT)` extracts to nothing, because
+# pyside6-lupdate reads only literal arguments (measured 2026-08-25, FIBR-0310
+# R3). A function keeps the single copy the sharing needs while putting a literal
+# where lupdate can see it; the context is spelled to match `UnlockDialog.tr`.
 
 
 def _pairing_broken() -> str:
@@ -92,9 +89,6 @@ def _state_error_text(fault: VaultStateError) -> str:
     return _pairing_broken()
 
 
-# § 13.3's terminal branch, where a verified pre-upgrade copy is beside the
-# vault. Offering it is "the whole return on D8" — the alternative is the
-# refusal above, with the user's own vault sitting in the same folder.
 def _recovery_slot_damaged() -> str:
     """The recovery slot is malformed — NOT "you have no recovery code".
 
@@ -120,6 +114,9 @@ def _no_recovery_code() -> str:
     )
 
 
+# § 13.3's terminal branch, where a verified pre-upgrade copy is beside the
+# vault. Offering it is "the whole return on D8" — the alternative is a bare
+# refusal, with the user's own vault sitting in the same folder.
 def _rollback_title() -> str:
     return QCoreApplication.translate(
         "UnlockDialog", "Restore the copy from before the update?"
@@ -223,7 +220,7 @@ def _rollback_restored() -> str:
     )
 
 
-class UnlockDialog(QDialog):
+class UnlockDialog(DerivingDialog):
     unlocked = Signal()
     # A RECOVERY unlock — deliberately distinct from `unlocked` so the shell
     # routes to the forced new-password step instead of the main window
@@ -236,11 +233,9 @@ class UnlockDialog(QDialog):
     # dialog's business — it sets the error text and stays open for a retry —
     # so a shell slot would have no work to do. It is emitted on every branch
     # that refused an ATTEMPT, each one beside the message it pairs with, which
-    # is what lets a test assert the branch it drove. The recovery route's
-    # check-symbol branch is the one exclusion, and a deliberate one: § 4.6 does
-    # not count a typo as an attempt, so a consumer counting this signal must
-    # not see one. Kept deliberately rather than
-    # deleted (FIBR-0310 P10); FIBR-0051 D2 says the re-homed dialog keeps it.
+    # is what lets a test assert the branch it drove. Two refusals are no attempt
+    # and emit nothing: a submit during the backoff wait, and a recovery code
+    # whose check symbol shows a typo (§ 4.6). FIBR-0051 D2 keeps the signal.
     unlock_failed = Signal()
     # "Forgot password? Restore from a backup" — the shell owns the pre-login
     # restore flow (FIBR-0014 INV-8/D5).
@@ -261,7 +256,6 @@ class UnlockDialog(QDialog):
         self._notice.setWordWrap(True)
         self._notice.setTextFormat(Qt.TextFormat.PlainText)
         self._notice.setVisible(bool(notice))
-        self._worker: DeriveWorker | None = None
         # Failed-unlock backoff (FIBR-0095). The count/last-fail live in the
         # plaintext window.ini; the 1-Hz timer only drives the label — every real
         # submit re-reads remaining() from the file (D4, the file is authoritative).
@@ -395,26 +389,9 @@ class UnlockDialog(QDialog):
         self._show_code.setToolTip(label)
         self._show_code.setAccessibleName(label)
 
-    def is_deriving(self) -> bool:
-        """True while a derivation runs, when no dismissal may delete the
-        dialog (INV-2f). The shell's Quit and window close ask before tearing it
-        down."""
-        return self._worker is not None
-
-    def reject(self) -> None:
-        if self._worker is not None:
-            return  # a derivation is in flight — Escape / Cancel no-op (INV-2f)
-        super().reject()
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        if self._worker is not None:
-            event.ignore()  # the window [X] mid-derivation is a no-op too (INV-2f)
-            return
-        super().closeEvent(event)
-
     @Slot()
     def _on_unlock(self) -> None:
-        if self._worker is not None:
+        if self.is_deriving():
             return  # a derivation is already in flight — ignore repeat submits
         self._attempted = self._password
         # Authoritative backoff gate (FIBR-0095 D3): recomputed from window.ini on
@@ -445,11 +422,7 @@ class UnlockDialog(QDialog):
         self._set_busy(True)
 
         worker = DeriveWorker(password, params, self)  # parented — Qt owns it
-        worker.done.connect(self._on_derived)
-        worker.failed.connect(self._on_failure)
-        worker.finished.connect(worker.deleteLater)  # no leaked QThread per attempt
-        self._worker = worker
-        worker.start()
+        self._start_derivation(worker, self._on_derived, self._derivation_failed)
 
     def _set_busy(self, busy: bool) -> None:
         # Disable the field + Cancel too (not just the submit button): a second
@@ -482,7 +455,7 @@ class UnlockDialog(QDialog):
         failure recording — is shared, because a recovery route outside
         FIBR-0095's throttle would be an unthrottled guessing oracle (INV-10).
         """
-        if self._worker is not None:
+        if self.is_deriving():
             return  # a derivation is already in flight — ignore repeat submits
         self._attempted = self._recovery_code
         remaining = self._throttle.remaining(datetime.now(UTC))
@@ -529,18 +502,16 @@ class UnlockDialog(QDialog):
         self._set_busy(True)
 
         worker = DeriveWorker(secret, params, self)  # parented — Qt owns it
-        worker.done.connect(self._on_recovery_derived)
-        worker.failed.connect(self._on_recovery_failure)
-        worker.finished.connect(worker.deleteLater)
-        self._worker = worker
-        worker.start()
+        self._start_derivation(
+            worker, self._on_recovery_derived, self._derivation_failed
+        )
 
     @Slot(object)
     def _on_recovery_derived(self, raw: bytearray) -> None:
-        settle(self._worker)
-        self._worker = None
-        self._set_busy(False)
+        self._end_derivation()
         try:
+            # First, with nothing between: `raw` is the only copy of the key, and
+            # this call takes it over and wipes it on every exit.
             unlocked = self._service.complete_recovery_unlock(raw)
         except KdfPolicyError as exc:
             # `recovery_params` above already refuses a malformed slot, so this
@@ -591,10 +562,10 @@ class UnlockDialog(QDialog):
 
     @Slot(object)
     def _on_derived(self, raw: bytearray) -> None:
-        settle(self._worker)
-        self._worker = None
-        self._set_busy(False)
+        self._end_derivation()
         try:
+            # First, with nothing between: `raw` is the only copy of the key, and
+            # this call takes it over and wipes it, or keeps it, on every exit.
             unlocked = self._service.complete_unlock(raw)
         except RollbackAvailableError as offer:
             # BEFORE the VaultStateError arm below, which is its base class:
@@ -701,31 +672,14 @@ class UnlockDialog(QDialog):
         self.unlock_failed.emit()
 
     @Slot(object)
-    def _on_failure(self, exc: object) -> None:
-        self._derivation_failed(exc)
-
-    @Slot(object)
-    def _on_recovery_failure(self, exc: object) -> None:
-        """:meth:`_on_failure`'s counterpart for the recovery route.
-
-        A separate slot rather than a remembered flag: the worker knows which
-        credential it derived, and the connection is made where that is still
-        in scope, so nothing has to survive between starting the worker and its
-        failure (FIBR-0313 M5). Both now say the same thing, which names no
-        credential (INV-20).
-        """
-        self._derivation_failed(exc)
-
     def _derivation_failed(self, exc: object) -> None:
-        """The derivation itself raised — never a wrong credential, since a
-        wrong one derives a key that simply does not open the vault. Out of
-        memory for Argon2id, or cost parameters it refuses. So it is logged,
-        reported as what it is, and NOT charged to the throttle: charging it
-        told a user with the correct password to re-check it, with a growing
-        lockout and nothing logged (FIBR-0367 audit row 32)."""
-        settle(self._worker)
-        self._worker = None
-        self._set_busy(False)
+        """The derivation itself raised, on either route — never a wrong
+        credential, since a wrong one derives a key that simply does not open the
+        vault. Out of memory for Argon2id, or cost parameters it refuses. So it is
+        logged, reported in words that name no credential (INV-20), and NOT charged
+        to the throttle: a user with the correct password must not be sent to
+        re-check it (FIBR-0367 audit row 32)."""
+        self._end_derivation()
         log.error(
             "key derivation failed",
             exc_info=exc if isinstance(exc, BaseException) else None,

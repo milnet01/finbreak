@@ -1439,10 +1439,7 @@ def test_unlock_reports_a_security_settings_file_left_unreadable(
     )
 
 
-@pytest.mark.parametrize("route", ["_on_failure", "_on_recovery_failure"])
-def test_a_derivation_that_raises_is_not_a_wrong_credential(
-    qtbot, service, caplog, route
-):
+def test_a_derivation_that_raises_is_not_a_wrong_credential(qtbot, service, caplog):
     """FIBR-0367 audit row 32 — Argon2id never fails on a wrong credential: a
     wrong one derives a key that simply does not open the vault. So the worker's
     ``failed`` signal means the derivation itself could not run — out of memory
@@ -1462,7 +1459,7 @@ def test_a_derivation_that_raises_is_not_a_wrong_credential(
     before = dialog._throttle.load().fail_count
 
     with caplog.at_level("ERROR"):
-        getattr(dialog, route)(MemoryError("argon2 could not allocate"))
+        dialog._derivation_failed(MemoryError("argon2 could not allocate"))
 
     assert dialog._throttle.load().fail_count == before, (
         "a derivation that could not run is not a wrong credential, so it must "

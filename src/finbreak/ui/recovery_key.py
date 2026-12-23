@@ -1,9 +1,10 @@
-"""The two dialogs the recovery key needs (FIBR-0019 § 4.5 step 8, § 4.6 step 4).
+"""The recovery key's screens (FIBR-0019): showing a new code once and writing its
+slot (§ 4.5 steps 8 and 9), the field a code is typed into, the new password asked
+for after a recovery unlock (§ 4.6 step 4), and Settings' Add, Replace and Remove
+(§ 4.7).
 
-Both are here rather than in ``first_run.py`` because neither belongs to first
-run alone: the code display is shown at vault creation, after a migration (D7)
-and by Settings' **Add** / **Replace** (§ 4.7), and the new-password step is
-reached only from a recovery unlock (D6) — which is not first run either.
+They are here rather than in ``first_run.py`` because none belongs to first run
+alone: the code display is also shown after a migration (D7) and by Settings.
 
 ``RecoveryCodeDialog`` shows the code **once**. Nothing retains it — INV-5
 forbids the app persisting it of its own accord, and the single exception is the
@@ -126,13 +127,12 @@ class RecoveryCodeDialog(QDialog):
         # keeps the owner its caller gave it; one built here is owned by our
         # parent, never by the dialog (FIBR-0310 R1, INV-21).
         if clipboard is None:
-            self._clipboard = system_clipboard_guard(parent)
-            # Retired with the dialog, as build_recovery_offer retires the one
-            # it injects; otherwise each dialog leaves a QObject and a QTimer
-            # under the owner for the session (FIBR-0497).
-            self.destroyed.connect(self._clipboard.retire)
-        else:
-            self._clipboard = clipboard
+            clipboard = system_clipboard_guard(parent)
+        self._clipboard = clipboard
+        # Outlive the dialog, but not the guard's own last job: otherwise each
+        # dialog leaves a QObject and a QTimer under the owner for the session
+        # (FIBR-0313 L9, FIBR-0497).
+        self.destroyed.connect(self._clipboard.retire)
         self.setWindowTitle(self.tr("Your recovery code"))
 
         explanation = QLabel(
@@ -588,18 +588,12 @@ def build_recovery_offer(
             return DEFAULT_CLIPBOARD_CLEAR_SECONDS
         return chosen
 
-    # The guard outlives the dialog on purpose. Both callers deleteLater() the
-    # dialog as soon as the user answers, which is well inside the clear
-    # timeout, so a guard owned by the dialog would be destroyed with its timer
-    # still pending and never clear (FIBR-0310 R1).
-    guard = system_clipboard_guard(parent, clear_seconds)
     dialog = RecoveryCodeDialog(
-        code, parent, clipboard=guard, replacing=service.has_recovery_key()
+        code,
+        parent,
+        clipboard=system_clipboard_guard(parent, clear_seconds),
+        replacing=service.has_recovery_key(),
     )
-    # Outlive the dialog, but not the guard's own last job: Settings' Add /
-    # Replace builds one of these per invocation, and an owner that lasts the
-    # session then accumulates a QObject + QTimer each time (FIBR-0313 L9).
-    dialog.destroyed.connect(guard.retire)
 
     def keep() -> None:
         # `saved` only where the write actually happened: `keep_recovery_code`

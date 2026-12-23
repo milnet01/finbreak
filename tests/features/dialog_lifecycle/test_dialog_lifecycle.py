@@ -126,6 +126,11 @@ _NOT_CONTENT_WIDGETS: dict[str, str] = {
         "SettingsDialog: a QDialog; its own docstring says it is 'Shown "
         "non-blocking (setModal(True) + show())'. No banned token here."
     ),
+    "_deriving_dialog.py": (
+        "DerivingDialog: the QDialog base of UnlockDialog and FirstRunDialog, "
+        "both shown non-blocking via main_window's tracked _open_dialog. It "
+        "shows nothing itself. No banned token here."
+    ),
     "unlock.py": (
         "UnlockDialog: a QDialog; its own docstring calls it a 'non-blocking "
         "application-modal QDialog' shown via main_window's tracked "
