@@ -2,7 +2,7 @@
 
 The pure `OfxImporter` (OFX bytes -> a `ParseResult` per statement, reusing
 `parse_transaction`), the `ImportService` reuse seam (`_preview_from_result` /
-`preview_result` / `read_file_bytes`), the shared `importers/base.py` value
+`preview_result` / `read_source`), the shared `importers/base.py` value
 objects, and the wizard's OFX branch. Headless layers tested directly; the
 wizard round-trips (INV-7) use the pytest-qt `qtbot` fixture. Every on-disk
 vault uses `tmp_path`; OFX fixtures are tiny in-repo SGML strings — no real
@@ -753,12 +753,12 @@ def test_INV10_oversized_file_refused_before_read(service, tmp_path, monkeypatch
     path = _write(tmp_path, "big.ofx", b"x" * 5000)
     monkeypatch.setattr(import_mod, "_MAX_IMPORT_BYTES", 1000)
     with pytest.raises(ValueError):
-        ImportService(service.vault).read_file_bytes(str(path))
+        ImportService(service.vault).read_source(str(path))
 
 
-def test_INV10_read_file_bytes_returns_bytes_under_cap(service, tmp_path):
+def test_INV10_read_source_returns_bytes_under_cap(service, tmp_path):
     path = _write(tmp_path, "ok.ofx", b"hello")
-    assert ImportService(service.vault).read_file_bytes(str(path)) == b"hello"
+    assert ImportService(service.vault).read_source(str(path)).data == b"hello"
 
 
 def test_INV10_too_many_transactions_refused(service, monkeypatch):

@@ -210,17 +210,6 @@ class ImportService:
         return cast(ImportProfile, repo.get_by_signature(signature))
 
     # -- preview + commit -----------------------------------------------------
-    def read_file(self, path: str) -> str:
-        """Decode a picked CSV file as ``utf-8-sig`` so a BOM is tolerated (D11).
-
-        Refuses an oversized file **before** loading it into memory — the CSV
-        counterpart to ``read_file_bytes``' cap (FIBR-0041 / security-model
-        INV-5b: the CSV path previously loaded an arbitrarily large file whole).
-        Any OS read error (missing / permission-denied / removed mid-read) is
-        mapped to the friendly ``ValueError`` the wizard catches, matching this
-        module's ValueError-only boundary (indie-review H-F/H-G)."""
-        return self.decode_csv(self._read_capped(path))
-
     def read_source(self, path: str) -> ImportSource:
         """Read a picked file once, with ``_read_capped``'s cap and refusals,
         and fingerprint the bytes as read — before any CSV decode or PDF
@@ -252,18 +241,12 @@ class ImportService:
                 )
             ) from exc
 
-    def read_file_bytes(self, path: str) -> bytes:
-        """Read a picked file as raw bytes, refusing an oversized file **before**
-        loading it into memory (FIBR-0008 D13/INV-10) — the bytes counterpart to
-        ``read_file``. Format-neutral (FIBR-0009 D10)."""
-        return self._read_capped(path)
-
     @staticmethod
     def _read_capped(path: str) -> bytes:
         """Read a picked file as bytes with an **enforced** size ceiling, mapping
         any ``OSError`` to a friendly ``ValueError`` (the module's boundary
-        convention). Shared by the text (CSV) and bytes (OFX/PDF) read paths so the
-        cap + error mapping have one definition.
+        convention). Every format is read through here, so the cap and the error
+        mapping have one definition.
 
         Reads ``cap + 1`` bytes rather than trusting ``stat().st_size``: a file
         that grows between the stat and the read would slip an unbounded read

@@ -1063,26 +1063,23 @@ def test_INV11_import_cycle_logs_no_secret(service, caplog):
     assert bytes(key).hex() not in joined, "the derived key (hex) must never be logged"
 
 
-def test_read_file_maps_os_error_to_value_error(service, tmp_path):
+def test_read_source_maps_os_error_to_value_error(service, tmp_path):
     """A missing/unreadable file surfaces as the friendly ValueError the wizard
     catches, not a raw OSError. (indie-review H-F)"""
     missing = str(tmp_path / "nope.csv")
     with pytest.raises(ValueError):
-        ImportService(service.vault).read_file(missing)
-    with pytest.raises(ValueError):
-        ImportService(service.vault).read_file_bytes(missing)
+        ImportService(service.vault).read_source(missing)
 
 
-def test_read_file_refuses_oversized_csv(service, tmp_path, monkeypatch):
-    """The CSV read path enforces the same size cap as the bytes path, so a
-    multi-GB mis-pick can't be loaded whole into memory (FIBR-0041). (H-G)"""
+def test_read_source_refuses_oversized_csv(service, tmp_path, monkeypatch):
+    """A multi-GB mis-pick can't be loaded whole into memory (FIBR-0041). (H-G)"""
     import finbreak.services.import_ as import_mod
 
     big = tmp_path / "big.csv"
     big.write_text("Date,Details,Amount\n" + "x,y,1.00\n" * 500)
     monkeypatch.setattr(import_mod, "_MAX_IMPORT_BYTES", 100)
     with pytest.raises(ValueError):
-        ImportService(service.vault).read_file(str(big))
+        ImportService(service.vault).read_source(str(big))
 
 
 def test_validate_mapping_rejects_duplicate_column_roles():
@@ -1128,7 +1125,7 @@ def test_read_capped_bounds_read_against_endless_symlink(
         import_module, "open", lambda *a, **k: _Endless(), raising=False
     )
     with pytest.raises(ValueError, match="too large"):
-        ImportService(service.vault).read_file_bytes(str(path))
+        ImportService(service.vault).read_source(str(path))
 
 
 # --------------------------------------------------------------------------- #
@@ -1594,7 +1591,7 @@ def test_FIBR0406_a_non_utf8_file_is_refused_in_plain_words(service, tmp_path):
         "Date,Details,Amount\n2026-01-05,Caf\u00e9,-1.00\n".encode("latin-1")
     )
     with pytest.raises(ValueError) as excinfo:
-        ImportService(service.vault).read_file(str(path))
+        ImportService.decode_csv(path.read_bytes())
     message = str(excinfo.value)
     assert "codec" not in message and "0xe9" not in message, message
     assert "UTF-8" in message, message
@@ -1626,7 +1623,7 @@ def test_FIBR0494_a_picked_named_pipe_is_refused_not_waited_on(service, tmp_path
 
     def read() -> None:
         try:
-            outcome.append(ImportService(service.vault).read_file_bytes(str(fifo)))
+            outcome.append(ImportService(service.vault).read_source(str(fifo)).data)
         except BaseException as exc:  # handed to the assertion below
             outcome.append(exc)
 

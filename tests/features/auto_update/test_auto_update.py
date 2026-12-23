@@ -542,7 +542,7 @@ def test_relaunch_command_waits_for_old_pid_then_execs_the_image():
     # The waiter: poll `kill -0 <pid>` until the old process is gone (its FUSE
     # mount unmounted + PyInstaller _MEI dir cleaned), THEN exec the image. The
     # path rides in as an ARGV positional, so no quoting of it reaches the script.
-    cmd = _relaunch_command("/opt/My Apps/finbreak.AppImage", (4242,))
+    cmd = _relaunch_command("/opt/My Apps/finbreak.AppImage", 4242)
     assert cmd[:2] == ["/bin/sh", "-c"]
     script = cmd[2]
     assert "kill -0 4242" in script  # blocks on the OLD pid
@@ -568,7 +568,7 @@ def test_FIBR0392_the_relaunch_waits_for_the_old_process_to_exit(tmp_path):
     waiter = None
     try:
         waiter = subprocess.Popen(  # nosec B603 - fixed /bin/sh, our own argv
-            _relaunch_command(str(target), (old.pid,)),
+            _relaunch_command(str(target), old.pid),
             stdout=subprocess.PIPE,
             text=True,
         )
@@ -583,15 +583,21 @@ def test_FIBR0392_the_relaunch_waits_for_the_old_process_to_exit(tmp_path):
     assert "OLD-STILL-ALIVE" not in out, "the image started before the old one exited"
 
 
-def test_FIBR0099_a_frozen_build_waits_on_itself_not_its_launcher(monkeypatch):
+@posix_only
+def test_FIBR0099_the_relaunch_waits_on_itself_not_its_launcher(monkeypatch, tmp_path):
     """The onedir AppImage (FIBR-0099) runs as ONE process, and its parent is
     whatever launched it: a shell, or the desktop. Waiting on that parent would
     hold the relaunch until the user's terminal or desktop session exits."""
-    from finbreak.services import update_installer as ui
+    appimage = tmp_path / "app.AppImage"
+    appimage.write_bytes(b"OLD-APP")
+    new_file = tmp_path / "new.AppImage"
+    new_file.write_bytes(b"NEW-APP")
+    record = _capture_relaunch(monkeypatch)
 
-    for frozen in (True, False):
-        monkeypatch.setattr(ui.sys, "frozen", frozen, raising=False)
-        assert ui._relaunch_pids() == (os.getpid(),)
+    AppImageInstaller(appimage).apply(new_file, lambda: None)
+
+    waited = re.findall(r"kill -0 (\d+)", record["argv"][2])
+    assert waited == [str(os.getpid())]
 
 
 @posix_only
@@ -1112,7 +1118,7 @@ def test_FIBR0099_the_relaunch_does_not_wait_on_a_zombie(tmp_path):
     waiter = None
     try:
         waiter = subprocess.Popen(  # nosec B603 - fixed /bin/sh, our own argv
-            _relaunch_command(str(target), (zombie.pid,)),
+            _relaunch_command(str(target), zombie.pid),
             stdout=subprocess.PIPE,
             text=True,
         )
@@ -3367,18 +3373,26 @@ def test_INV14_no_private_key_material_is_tracked():
     signing key must never enter the repo). Every PEM flavour counts — PKCS8,
     OpenSSH, EC, RSA — not only the PKCS8 header (FIBR-0355). Marker assembled
     at runtime so this test file itself doesn't trip the scan."""
-    tracked = subprocess.run(
-        ["git", "ls-files"],
+    keys = subprocess.run(
+        ["git", "ls-files", "*.key"],
         cwd=_REPO_ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout.splitlines()
-    pem_marker = re.compile(("-----BEGIN [A-Z ]*" + "PRIVATE KEY-----").encode())
-    for rel in tracked:
-        assert not rel.endswith(".key"), f"private-key file is tracked: {rel}"
-        data = (_REPO_ROOT / rel).read_bytes()
-        assert not pem_marker.search(data), f"PEM private-key block tracked in: {rel}"
+    assert keys == [], "private-key files are tracked"
+    # git searches the tracked files itself, in parallel: reading each one here
+    # neared the time limit on a busy disk (FIBR-0592).
+    pem_marker = "-----BEGIN [A-Z ]*" + "PRIVATE KEY-----"
+    found = subprocess.run(
+        ["git", "grep", "--text", "-l", "-E", "-e", pem_marker],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert found.returncode == 1, (  # 0 is a hit, above 1 a failed search
+        f"PEM private-key block tracked in: {found.stdout}{found.stderr}"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -3876,7 +3890,7 @@ def test_FIBR0327_relaunch_actually_execs_an_apostrophe_bearing_path(tmp_path):
         dead -= 1
 
     done = subprocess.run(  # nosec B603 - fixed /bin/sh, our own argv
-        _relaunch_command(str(target), (dead,)),
+        _relaunch_command(str(target), dead),
         capture_output=True,
         text=True,
         timeout=30,

@@ -24,7 +24,7 @@ import shutil
 import subprocess  # nosec B404
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import NoReturn, Protocol, TextIO, runtime_checkable
 
@@ -68,10 +68,14 @@ def _relaunch_env() -> dict[str, str]:
     return env
 
 
-def _relaunch_command(appimage: str, pids: Sequence[int]) -> list[str]:
-    """A detached ``/bin/sh`` waiter: block until every OLD process in *pids* has
-    fully exited, THEN ``exec`` the swapped image.
-    ``_relaunch_pids`` says which processes those are.
+def _relaunch_command(appimage: str, pid: int) -> list[str]:
+    """A detached ``/bin/sh`` waiter: block until the OLD process *pid* has fully
+    exited, THEN ``exec`` the swapped image.
+
+    *pid* is this process alone. The onedir AppImage (FIBR-0099) runs as ONE
+    process, whose parent is whatever launched it — a shell, or the desktop — so
+    waiting on the parent would hold the relaunch until that exits. (The onefile
+    build ran as two, and FIBR-0392 waited on its bootloader parent too.)
 
     Launched before the old one has torn down, the new image can collide with the
     still-mounted old one and die: the app closes and does not reopen. A hard
@@ -85,15 +89,13 @@ def _relaunch_command(appimage: str, pids: Sequence[int]) -> list[str]:
     # `kill -0` succeeds on a zombie, and the old process is reaped by whatever
     # launched it, so a pid whose /proc state is Z counts as exited. The state is
     # the field after the LAST ')' — the command name before it may hold any byte.
-    alive = " || ".join(
-        f"{{ kill -0 {int(pid)} 2>/dev/null && "
-        f"[ \"$(sed 's/.*) //' /proc/{int(pid)}/stat 2>/dev/null | cut -c1)\" "
-        "!= Z ]; }"
-        for pid in pids
+    pid = int(pid)
+    alive = (
+        f"kill -0 {pid} 2>/dev/null && "
+        f"[ \"$(sed 's/.*) //' /proc/{pid}/stat 2>/dev/null | cut -c1)\" != Z ]"
     )
-    waited = " ".join(str(int(pid)) for pid in pids)
     script = (
-        f'echo "[finbreak] waiting for pid {waited} to exit before relaunch"; '
+        f'echo "[finbreak] waiting for pid {pid} to exit before relaunch"; '
         "i=0; "
         f"while {alive}; do "
         'i=$((i+1)); [ "$i" -ge 600 ] && break; sleep 0.1; '
@@ -104,15 +106,6 @@ def _relaunch_command(appimage: str, pids: Sequence[int]) -> list[str]:
     # argv after the script is $0, $1, ...: "sh" names the shell for its own error
     # messages, and the image path arrives as $1.
     return ["/bin/sh", "-c", script, "sh", appimage]
-
-
-def _relaunch_pids() -> tuple[int, ...]:
-    """The processes the relaunch must outlive: this one alone. The onedir
-    AppImage (FIBR-0099) runs as ONE process, whose parent is whatever launched
-    it — a shell, or the desktop — so waiting on the parent would hold the
-    relaunch until that exits. (The onefile build ran as two, and FIBR-0392
-    waited on its bootloader parent too.)"""
-    return (os.getpid(),)
 
 
 def _relaunch_log_path() -> Path | None:
@@ -358,18 +351,18 @@ class AppImageInstaller:
         # which says why it waits). A NEW SESSION lets the waiter outlive this
         # process's exit. Any output is captured to the relaunch log so a future silent
         # failure leaves evidence.
-        pids = _relaunch_pids()
+        pid = os.getpid()
         log = _relaunch_log_handle()
         _log_line(
             log,
             f"{time.strftime('%Y-%m-%d %H:%M:%S')} relaunch: swapped in "
-            f"{self._appimage_path}; waiting on pid {pids} then exec\n",
+            f"{self._appimage_path}; waiting on pid {pid} then exec\n",
         )
         stdio: TextIO | int = log if log is not None else subprocess.DEVNULL
         try:
             # B603: fixed /bin/sh waiter, our own argv.
             subprocess.Popen(  # nosec B603
-                _relaunch_command(str(self._appimage_path), pids),
+                _relaunch_command(str(self._appimage_path), pid),
                 env=_relaunch_env(),
                 stdin=subprocess.DEVNULL,
                 stdout=stdio,
