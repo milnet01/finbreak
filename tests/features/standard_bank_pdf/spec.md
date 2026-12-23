@@ -34,7 +34,9 @@ rejected for its *date* and still degrades.
 
 **Fixtures are 100% SYNTHETIC** — `tests/features/standard_bank_pdf/fixtures/*.pdf`
 are `reportlab`-generated blobs with invented merchants/amounts and a fake account
-number (`00 000 000 0`); `reportlab` stays a probe/authoring tool, never a project
+number (`00 000 000 0`); `family_a_numbered.pdf` alone prints an invented non-zero one
+(`11 111 111 1`), a `pikepdf` copy of `family_a_current.pdf`, so a test can follow
+an account match. `reportlab` stays a probe/authoring tool, never a project
 or test dependency. Encrypted variants are produced in-test with `pikepdf`. No real
 statement, account number, or ID number appears anywhere.
 

@@ -399,10 +399,9 @@ def test_standard_bank_pdf_matches_before_it_previews(qtbot, service):
     matters unguarded: reordering `_continue_after_decrypt` so the match runs after
     `_show_preview` is the wrong-account commit, and it would ship green.
 
-    Asserts the ORDER of the two calls rather than a resulting account id, because
-    the committed synthetic fixtures all print an all-zeros number (which
-    normalises to empty and so cannot produce a `matched`). The order is the
-    property §4.5 makes load-bearing; a fixture-specific id would not be.
+    Asserts the ORDER of the two calls, the property §4.5 makes load-bearing.
+    This fixture's all-zeros number normalises to empty, so it matches nothing;
+    the numbered fixture's test below follows a match through to Import.
     """
     calls: list[str] = []
     svc = _accounts(service)
@@ -439,6 +438,29 @@ def test_standard_bank_pdf_matches_before_it_previews(qtbot, service):
     # ...and the preview really was built for whatever the combo ended up showing.
     assert widget._preview is not None
     assert widget._preview.account_id == widget._confirm_account_combo.currentData()
+
+
+def test_standard_bank_pdf_imports_into_the_account_it_names(qtbot, service):
+    """A Standard Bank PDF's printed number reaches the account holding it: the
+    wizard selects that account over the picked one, and Import files its rows."""
+    svc = _accounts(service)
+    picked = svc.list_accounts()[0].id
+    target = svc.add_account("Savings", "savings", account_number="111111111").id
+    widget = _wizard(qtbot, service, picked)
+    pdf = (
+        Path(__file__).resolve().parents[1]
+        / "standard_bank_pdf"
+        / "fixtures"
+        / "family_a_numbered.pdf"
+    ).read_bytes()
+
+    widget._continue_after_decrypt(pdf)
+    wait_for_pdf_read(qtbot, widget)
+    assert widget._confirm_account_combo.currentData() == target
+    widget._import_button.click()
+
+    rows = TransactionRepository(service.vault.connection).list_all()
+    assert [row.account_id for row in rows] == [target] * 3
 
 
 def test_a_second_ofx_statement_does_not_inherit_the_first_ones_match(

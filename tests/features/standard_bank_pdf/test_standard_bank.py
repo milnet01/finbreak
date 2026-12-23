@@ -829,6 +829,8 @@ _PRE_E_EXPECTED = [
     ("checksum_fail_a.pdf", Family.A),
     ("completeness_fail_a.pdf", Family.A),
     ("family_a_current.pdf", Family.A),
+    # family_a_current with an invented account number, for the match path.
+    ("family_a_numbered.pdf", Family.A),
     ("family_a_rcp_euro.pdf", Family.A),
     # A post-E addition (FIBR-0252), so it has no "as before" — but detection
     # is exactly what breaks if its column header or legal marker is ever
@@ -1183,6 +1185,12 @@ def test_FIBR0252_fixture_is_synthetic():
     assert "PRESTIGE CURRENT ACCOUNT Account Number 00 000 000 0" in extracted, (
         "the account number must stay the suite's fake 00 000 000 0"
     )
+
+
+def test_the_numbered_fixture_differs_only_in_its_fake_number():
+    # The repo-wide corpus guard skips .pdf bytes, so the text layer is pinned here.
+    expected = _text("family_a_current.pdf").replace("00 000 000 0", "11 111 111 1")
+    assert _text("family_a_numbered.pdf") == expected
 
 
 # --------------------------------------------------------------------------- #
