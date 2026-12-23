@@ -20,7 +20,7 @@ Two error regimes, per the spec's D15 split:
 
 Untrusted input, so bounded: the whole-file transaction count is capped
 (``_MAX_OFX_TRANSACTIONS``, D13/INV-10). The file-size cap lives on the read
-path (``ImportService.read_file_bytes``).
+path (``ImportService._read_capped``).
 """
 
 from __future__ import annotations

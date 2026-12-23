@@ -4,7 +4,7 @@ Enforces `docs/specs/FIBR-0146.md`. Three layers:
 
 * the pure detector `detect_date_format` (no Qt, plain strings — the heart);
 * the `CsvImporter.parse` friendly per-row date error (D3/INV-3);
-* the `ImportService._validate_mapping` empty-format reject (D4 — the
+* the `ImportService.validate_mapping` empty-format reject (D4 — the
   `strptime("", "")` -> 1900-01-01 trap);
 * the `ImportWizardWidget` picker / auto-detect / live-preview / banner
   (`qtbot`, D4-D8/INV-1/INV-4/INV-5).
@@ -460,7 +460,7 @@ def test_csv_valid_row_still_parses_INV6():
 
 
 # --------------------------------------------------------------------------- #
-# Layer 3 — _validate_mapping empty-format reject (D4, the 1900-01-01 trap).   #
+# Layer 3 — validate_mapping empty-format reject (D4, the 1900-01-01 trap).    #
 # --------------------------------------------------------------------------- #
 
 
@@ -480,7 +480,7 @@ def test_validate_mapping_rejects_empty_date_format(bad_format):
 
     mapping = ColumnMapping("Date", "Details", "Amount", None, None, bad_format, False)
     with pytest.raises(ValueError, match="choose a date format"):
-        ImportService._validate_mapping(mapping, ["Date", "Details", "Amount"])
+        ImportService.validate_mapping(mapping, ["Date", "Details", "Amount"])
 
 
 def test_validate_mapping_accepts_a_real_date_format():
@@ -488,7 +488,7 @@ def test_validate_mapping_accepts_a_real_date_format():
     from finbreak.services.import_ import ImportService
 
     mapping = ColumnMapping("Date", "Details", "Amount", None, None, "%d/%m/%Y", False)
-    ImportService._validate_mapping(mapping, ["Date", "Details", "Amount"])  # no raise
+    ImportService.validate_mapping(mapping, ["Date", "Details", "Amount"])  # no raise
 
 
 @pytest.mark.skipif(
@@ -525,7 +525,7 @@ def test_FIBR0273_validate_mapping_rejects_a_year_less_date_format(bad_format):
 
     mapping = ColumnMapping("Date", "Details", "Amount", None, None, bad_format, False)
     with pytest.raises(ValueError, match="no year"):
-        ImportService._validate_mapping(mapping, ["Date", "Details", "Amount"])
+        ImportService.validate_mapping(mapping, ["Date", "Details", "Amount"])
 
 
 @pytest.mark.parametrize(
@@ -541,7 +541,7 @@ def test_FIBR0273_year_bearing_formats_still_accepted_INV4(good_format):
     from finbreak.services.import_ import ImportService
 
     mapping = ColumnMapping("Date", "Details", "Amount", None, None, good_format, False)
-    ImportService._validate_mapping(mapping, ["Date", "Details", "Amount"])  # no raise
+    ImportService.validate_mapping(mapping, ["Date", "Details", "Amount"])  # no raise
 
 
 # --------------------------------------------------------------------------- #

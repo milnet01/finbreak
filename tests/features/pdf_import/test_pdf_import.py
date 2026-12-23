@@ -1532,7 +1532,7 @@ def test_FIBR0470_a_page_that_breaks_closing_still_fails_friendly(route):
     raw ``TypeError`` replace the friendly ``ValueError``, and the wizard's and
     the batch's error nets catch neither (FIBR-0470 review)."""
     from finbreak.importers.standard_bank import StandardBankImporter
-    from finbreak.services.batch_import import read_pdf
+    from finbreak.services.import_ import read_pdf
 
     pdf = _pdf_with_a_bad_rotate()
     with pytest.raises(ValueError, match="CSV or OFX"):

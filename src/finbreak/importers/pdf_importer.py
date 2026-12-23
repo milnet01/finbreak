@@ -18,7 +18,7 @@ prompt signal, INV-3); an owner-only or plaintext PDF opens with no prompt (D3).
 
 The extractor is resource-bounded (INV-9): more than ``_MAX_PDF_PAGES`` pages or
 a candidate with more than ``_MAX_PDF_ROWS`` data rows is refused with a friendly
-``ValueError`` — the byte cap is upstream (``ImportService.read_file_bytes``).
+``ValueError`` — the byte cap is upstream (``ImportService._read_capped``).
 """
 
 from __future__ import annotations

@@ -63,7 +63,7 @@ list and the importer's friendly date error) are in
   `.strip()`-ed text when "Custom…" is active — matching today's
   `_mapping_from_form` strip, so a stray-space custom pattern can't slip past
   validation). An **empty/blank** Custom pattern is **rejected** at the
-  mapping-validation boundary — `ImportService._validate_mapping` gains a non-empty
+  mapping-validation boundary — `ImportService.validate_mapping` gains a non-empty
   `date_format.strip()` check that raises the friendly `ValueError`
   `"choose a date format"`, surfaced by `_run_preview`'s existing `ValueError`
   catch (reached from `_on_map_next`) so the user can't proceed with no format.
@@ -82,7 +82,7 @@ list and the importer's friendly date error) are in
   was only *one* route into that trap. A year-**less** format is the other —
   `strptime("20/07", "%d/%m")` also succeeds, returning **1900-07-20**, so
   `%d/%m` passed this very check and filed a whole statement in 1900 with the D6
-  preview showing it. `_validate_mapping` now also rejects a format carrying no
+  preview showing it. `validate_mapping` now also rejects a format carrying no
   year directive ("this date format has no year in it — add %Y (or %y), or every
   row will be dated 1900"). It scans `%`-directives rather than substring-matching,
   so `"%%Y"` (a literal percent, then a literal `Y`) is correctly year-less; and
@@ -316,7 +316,7 @@ def _on_date_format_changed(self) -> None: ...   # user picker/custom edit -> cl
    the auto-detect wiring (D5), the live-preview label (D6), the whole-import
    banner (D7), and the `_date_samples` reader (D8). Existing map-step tests that
    drove the old `QLineEdit` re-pointed to the combo.
-4. **`services/import_.py`** — `_validate_mapping` gains a non-empty
+4. **`services/import_.py`** — `validate_mapping` gains a non-empty
    `date_format.strip()` check (friendly `ValueError "choose a date format"`, D4),
    closing the empty-format `strptime("", "")` → 1900-01-01 trap.
 
@@ -359,7 +359,7 @@ The wizard suite. The pure-detector and importer suites are in
 - **Empty Custom rejected (D4 / the 1900 trap):** selecting "Custom…" and leaving
   the field **blank** → `_on_map_next` surfaces the friendly `"choose a date
   format"` error and does **not** advance to preview; a `CsvImporter.parse` /
-  `_validate_mapping` unit assertion locks that an empty `date_format` is rejected
+  `validate_mapping` unit assertion locks that an empty `date_format` is rejected
   (so `strptime("", "")` → 1900-01-01 can never reach a committed row).
 - **Matched profile wins (INV-4/D5):** applying a profile whose format **is** a
   known entry selects that entry and does **not** re-run auto-detect over the data.

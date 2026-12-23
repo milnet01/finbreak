@@ -1391,7 +1391,7 @@ def test_FIBR0470_a_pdf_from_another_bank_is_opened_once(monkeypatch):
     import pdfplumber
 
     from finbreak.importers.pdf_importer import PdfImporter
-    from finbreak.services.batch_import import read_pdf
+    from finbreak.services.import_ import read_pdf
 
     pdf_path = (
         Path(__file__).parents[1] / "pdf_import" / "fixtures" / "single_table.pdf"

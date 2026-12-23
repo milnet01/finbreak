@@ -1061,7 +1061,7 @@ def test_validate_mapping_rejects_duplicate_column_roles():
     (indie-review M-csv-cols)"""
     dup = ColumnMapping("Date", "Date", "Amount", None, None, "%Y-%m-%d", False)
     with pytest.raises(ValueError, match="different column"):
-        ImportService._validate_mapping(dup, ["Date", "Amount"])
+        ImportService.validate_mapping(dup, ["Date", "Amount"])
 
 
 def test_read_capped_bounds_read_against_endless_symlink(

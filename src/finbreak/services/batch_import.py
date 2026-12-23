@@ -5,7 +5,7 @@ section references below point at it.
 
 **Headless on purpose** (§ 4.1). Every decision the batch makes lives here —
 the SCAN classify/parse/match ladder, the stored-password ladder, the
-cumulative dedup counts, the REVIEW re-derivation, the two caps, and the
+cumulative dedup counts, the REVIEW re-derivation, the caps, and the
 per-file RUN step — so all of it is testable without Qt. What is *not* here is
 ASK: a ``PasswordDialog`` and the wizard's mapping page are widgets, so the
 widget pulls a question through ``next_question`` and pushes the reply back
@@ -43,18 +43,24 @@ from finbreak.importers.pdf_importer import (
     PdfError,
     PdfImporter,
     default_table_index,
-    open_pdf,
     table_to_text,
 )
 from finbreak.importers.sniff import looks_like_ofx, looks_like_pdf
-from finbreak.importers.standard_bank import StandardBankImporter
 from finbreak.models import Account, ColumnMapping
 from finbreak.repositories.statement_periods import StatementPeriodRepository
 from finbreak.services.account_match import match_account
 from finbreak.services.accounts import AccountService
-from finbreak.services.import_ import ImportPreview, ImportResult, ImportService
+from finbreak.services.import_ import (
+    ImportPreview,
+    ImportResult,
+    ImportService,
+    PdfTables,
+    read_pdf,
+)
 from finbreak.services.transactions import read_minor_unit_exponent
 from finbreak.vault import Vault
+
+log = logging.getLogger(__name__)
 
 # Every cap refuses rather than raises (INV-11). The file cap counts SELECTED
 # FILES — not the statements a multi-statement OFX fans out into — because that
@@ -66,13 +72,9 @@ _MAX_BATCH_FILES = 200
 _MAX_BATCH_DRAFTS = 200_000
 _MAX_BATCH_HELD_BYTES = 256 * 1024 * 1024
 
-# The two `not_attempted` wordings (§ 4.8). One outcome reached from two passes
-# means two different things to the user, and "the batch was cancelled" is
-# simply false for someone who selected 201 files and cancelled nothing. They
-# are carried in `reason` — widening its "user-facing text for failed/skipped"
-# role, since § 4.2 gives `not_attempted` no other field to distinguish them.
-log = logging.getLogger(__name__)
-
+# The three `not_attempted` wordings (§ 4.8), carried in `reason`: a record left
+# unread by a cancel, an unexpected error or a cap has the one outcome, and "the
+# batch was cancelled" is false for a user who cancelled nothing.
 CANCELLED = UserMessage(
     QT_TRANSLATE_NOOP("Refusal", "Not imported — the batch was cancelled")
 )
@@ -144,24 +146,6 @@ _UNSETTLED: frozenset[str] = _BLOCKING | {"needs_account", "waiting"}
 # The reply a widget pushes back for one question: a password, a column mapping,
 # or `None` for "the user declined this file".
 type Answer = str | ColumnMapping | None
-
-# A PDF's candidate tables: rows of cells, as `PdfImporter.candidate_tables`
-# returns them.
-type PdfTables = list[list[list[str | None]]]
-
-
-def read_pdf(plaintext: bytes, exponent: int) -> ParseResult | PdfTables:
-    """The slow half of reading a PDF: a Standard Bank statement's parse,
-    else the generic candidate tables. It reads only the bytes it is given,
-    never the vault, so it can run on a worker thread (FIBR-0104, FIBR-0468).
-    The single-file wizard and the batch both call it. Both readers share one
-    opened document, so another bank's PDF is parsed once, not twice
-    (FIBR-0470)."""
-    with open_pdf(plaintext) as pdf:
-        sb_result = StandardBankImporter().parse_document(pdf, exponent)
-        if sb_result is not None:
-            return sb_result
-        return PdfImporter().tables_in(pdf)
 
 
 @dataclass
@@ -292,7 +276,7 @@ def cumulative_counts(files: Sequence[BatchFile], imports: ImportService) -> Non
     Walks in commit order, scoped per destination account, because dedup is
     per-account: two files landing in different accounts never dedup against
     each other however identical their rows. The key is the one
-    ``ImportService._key`` builds — ``(occurred_on, amount_minor,
+    ``ImportService.dedup_key`` builds — ``(occurred_on, amount_minor,
     _normalise(description))`` — so this is the same equality the commit will
     apply, not a second opinion about it.
 
@@ -309,7 +293,7 @@ def cumulative_counts(files: Sequence[BatchFile], imports: ImportService) -> Non
         if preview is None or record.outcome in _TERMINAL:
             continue
         against_vault = Counter(
-            imports._key(draft)
+            imports.dedup_key(draft)
             for draft in preview.drafts
             if draft.row_number not in preview.duplicate_row_numbers
         )
@@ -617,7 +601,7 @@ class BatchImportService:
             # call yet — it has no account. A mapping that does not fit fails
             # THIS FILE with the validator's own friendly message, rather than
             # parsing garbage or taking the batch down.
-            ImportService._validate_mapping(mapping, header)
+            ImportService.validate_mapping(mapping, header)
         self._settle_parse(
             record, CsvImporter().parse(record.source_text, mapping, self._exponent)
         )
@@ -737,29 +721,14 @@ class BatchImportService:
     def _retry_blocked_on_password(
         self, files: Sequence[BatchFile], *, answered: BatchFile
     ) -> None:
-        """Re-run the ladder for every OTHER record still blocked on a password.
+        """Queue every OTHER record still blocked on a password for ``rescan_step``.
 
-        Section 4.4 promises a password typed during this run joins the list for
-        every later file "before any further prompting", and gives the reason: a
-        first batch of thirty same-bank PDFs is otherwise thirty prompts, which
-        is an unattended feature asking thirty questions.
-
-        The ordering defeated it. The UI runs SCAN over the WHOLE list before
-        showing the first prompt, so every locked file is already
-        ``needs_password`` by the time anything joins ``_run_passwords`` -- the
-        list is empty for the entire scan pass. ``answer`` then re-scanned only
-        the ONE record it was given, and ``next_question`` hands out the next
-        record still sitting blocked without re-running its ladder. So the only
-        ladder entry the list ever contributed was the password just typed for
-        the record being re-scanned, which ``pending_password`` already held.
-
-        Re-scanning here is what makes the list do its job: those records'
-        ladders now include the new password, so a same-password file resolves
-        without a question. A record that still cannot be unlocked simply
-        returns to ``needs_password`` and is asked about as before.
-
-        Each re-scan is a door into the ladder like ``answer`` is, so it checks
-        the memory caps first (§ 4.3; audit 2026-09-27 row 21).
+        SCAN runs over the WHOLE list before the first question, so every locked
+        file is already ``needs_password`` by the time a password is typed, and
+        ``next_question`` hands out a blocked record without re-running its
+        ladder. The queued re-scan is what tries the new password on the other
+        files "before any further prompting" (§ 4.4). A record that still cannot
+        be unlocked returns to ``needs_password`` and is asked about.
         """
         self._rescan_blocked(files, answered, "needs_password")
 
@@ -770,28 +739,21 @@ class BatchImportService:
         answered: BatchFile,
         header: list[str] | None,
     ) -> None:
-        """Re-run the ladder for every OTHER record still blocked on a mapping.
+        """Queue every OTHER record still blocked on a mapping for ``rescan_step``.
 
-        The twin of :meth:`_retry_blocked_on_password`, defeated by the same
-        ordering: SCAN runs over the WHOLE list before the first question, so
-        every CSV whose header matched no profile is already ``needs_mapping``
-        by the time the user answers one. The wizard saves the profile BEFORE
-        calling ``answer`` (``_on_map_next`` saves, then answers), so
-        ``match_profile`` would resolve for every file sharing that header —
-        but ``answer`` re-scanned only the record it was handed, and
-        ``next_question`` hands out the next blocked record without re-running
-        its ladder. § 4.3 decision 1: re-asking an answered question is
+        The twin of :meth:`_retry_blocked_on_password`, for the same ordering.
+        The wizard saves a named layout's profile BEFORE calling ``answer``, so
+        the queued re-scan's ``match_profile`` finds it for every file sharing
+        that header. § 4.3 decision 1: re-asking an answered question is
         babysitting.
 
-        The answered mapping is applied to every other blocked record whose
-        header is EXACTLY the answered one's, whether or not the user named the
-        layout: the name field is optional, and a blank one saved nothing for
-        ``match_profile`` to find, so each same-layout file was asked about
-        again (FIBR-0389 B6). A different layout keeps no mapping, consults
-        ``match_profile`` with its OWN header, and is asked about as before.
-        Nothing is saved for a later batch unless the layout was named.
-
-        Each re-scan checks the memory caps first, as the password twin does.
+        The answered mapping is also applied to every other blocked record whose
+        header is EXACTLY ``header``, the answered one's, because a layout left
+        unnamed saves no profile to find (FIBR-0389 B6). ``header`` is ``None``
+        when the answered record held no text to compare, and then no mapping is
+        shared. A different layout keeps no mapping, consults ``match_profile``
+        with its OWN header, and is asked about as before. Nothing is saved for
+        a later batch unless the layout was named.
         """
         if header is None:
             self._rescan_blocked(files, answered, "needs_mapping")

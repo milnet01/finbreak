@@ -399,14 +399,14 @@ def cumulative_counts(
     `preview.duplicate_row_numbers` is exactly the set the vault-only delta
     dropped, so the drafts NOT in it are what this record would insert against
     the vault alone. `imports` is a parameter for one reason only —
-    `imports._key(draft)` — so this uses the same equality the commit will.
+    `imports.dedup_key(draft)` — so this uses the same equality the commit will.
 
     Do NOT re-read the vault to build that half. Subtracting a freshly-read
     vault baseline from a preview that has already had it applied subtracts
     the same rows twice and under-reports New, which breaks INV-4.
 
     Walks in commit order, per destination account. The key is the one
-    ImportService._key builds — (occurred_on, amount_minor,
+    ImportService.dedup_key builds — (occurred_on, amount_minor,
     self._normalise(description)), where _normalise delegates to the shared
     text.normalise_text — so this is the same equality the commit will apply,
     not a second opinion about it.

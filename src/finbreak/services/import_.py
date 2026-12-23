@@ -27,7 +27,9 @@ from finbreak.db import owned_transaction
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.importers.base import ParseResult, RowError
 from finbreak.importers.csv_importer import CsvImporter, read_header
+from finbreak.importers.pdf_importer import PdfImporter, open_pdf
 from finbreak.importers.sniff import open_regular_file
+from finbreak.importers.standard_bank import StandardBankImporter
 from finbreak.models import ColumnMapping, ImportProfile, PriorImport, TransactionDraft
 from finbreak.repositories.import_profiles import ImportProfileRepository
 from finbreak.repositories.imported_files import ImportedFileRepository
@@ -45,10 +47,10 @@ log = logging.getLogger(__name__)
 
 _SIGNATURE_DELIMITER = "\x1f"  # unit separator — cannot occur in a CSV header
 
-# Import file-size cap (FIBR-0008 D13/INV-10; format-neutral since FIBR-0009 D10)
-# — refused BEFORE the bytes are read into memory (read_file_bytes). Shared by
-# OFX and PDF, both byte-read imports. Orders of magnitude above any real
-# personal statement (KB–low-MB); one-line-tunable. The per-format count caps
+# Import file-size cap (FIBR-0008 D13/INV-10), enforced for every format by
+# ``ImportService._read_capped``, which never holds more than one byte past it.
+# Orders of magnitude above any real personal statement (KB–low-MB);
+# one-line-tunable. The per-format count caps
 # (_MAX_OFX_TRANSACTIONS, _MAX_PDF_ROWS, _MAX_CSV_ROWS) live on their importers.
 _MAX_IMPORT_BYTES = 16 * 1024 * 1024  # 16 MiB
 
@@ -93,6 +95,25 @@ def signature_for(header: list[str]) -> str:
             )
         )
     return _SIGNATURE_DELIMITER.join(header)
+
+
+# A PDF's candidate tables: rows of cells, as `PdfImporter.candidate_tables`
+# returns them.
+type PdfTables = list[list[list[str | None]]]
+
+
+def read_pdf(plaintext: bytes, exponent: int) -> ParseResult | PdfTables:
+    """The slow half of reading a PDF: a Standard Bank statement's parse,
+    else the generic candidate tables. It reads only the bytes it is given,
+    never the vault, so it can run on a worker thread (FIBR-0104, FIBR-0468).
+    The single-file wizard and the batch both call it. Both readers share one
+    opened document, so another bank's PDF is parsed once, not twice
+    (FIBR-0470)."""
+    with open_pdf(plaintext) as pdf:
+        sb_result = StandardBankImporter().parse_document(pdf, exponent)
+        if sb_result is not None:
+            return sb_result
+        return PdfImporter().tables_in(pdf)
 
 
 @dataclass
@@ -176,7 +197,7 @@ class ImportService:
         """Upsert a mapping profile by signature (D4): a first save inserts, a
         second under the same signature updates in place (name + mapping
         overwritten). Validates the mapping config first (``ValueError``)."""
-        self._validate_mapping(mapping, header)
+        self.validate_mapping(mapping, header)
         signature = signature_for(header)
         repo = ImportProfileRepository(self._conn)
         existing = repo.get_by_signature(signature)
@@ -201,7 +222,7 @@ class ImportService:
         return self.decode_csv(self._read_capped(path))
 
     def read_source(self, path: str) -> ImportSource:
-        """Read a picked file once, with ``read_file_bytes``' cap and refusals,
+        """Read a picked file once, with ``_read_capped``'s cap and refusals,
         and fingerprint the bytes as read — before any CSV decode or PDF
         decrypt, so a locked PDF is recognised before its password prompt
         (FIBR-0088 § 3 decision 1)."""
@@ -234,9 +255,7 @@ class ImportService:
     def read_file_bytes(self, path: str) -> bytes:
         """Read a picked file as raw bytes, refusing an oversized file **before**
         loading it into memory (FIBR-0008 D13/INV-10) — the bytes counterpart to
-        ``read_file``. Format-neutral (FIBR-0009 D10): the OFX **and** PDF paths
-        both use it. The stat-then-read window is a benign TOCTOU for a local,
-        user-picked, single-user file."""
+        ``read_file``. Format-neutral (FIBR-0009 D10)."""
         return self._read_capped(path)
 
     @staticmethod
@@ -275,16 +294,16 @@ class ImportService:
     ) -> ImportPreview:
         """Parse a CSV + dedup-analyse + default the period — **no write**."""
         header = read_header(text)  # raises ValueError on an empty (headerless) file
-        self._validate_mapping(mapping, header)
+        self.validate_mapping(mapping, header)
         exponent = read_minor_unit_exponent(self._conn)
         result = CsvImporter().parse(text, mapping, exponent)
         return self._preview_from_result(result, account_id)
 
     def preview_result(self, result: ParseResult, account_id: int) -> ImportPreview:
-        """Dedup-analyse an OFX statement's pre-built ``ParseResult`` (FIBR-0008
-        D2). The OFX parse runs in the wizard (it needs no vault); the DB-side
-        dedup + period-carry is the shared ``_preview_from_result`` the CSV path
-        also uses, so both importers reach the identical ``commit_import``."""
+        """Dedup-analyse a ``ParseResult`` the caller already parsed (FIBR-0008
+        D2): the wizard's OFX and Standard Bank statements, and every format in
+        a batch. The dedup + period-carry is the ``_preview_from_result`` that
+        ``preview`` also uses, so both reach the identical ``commit_import``."""
         return self._preview_from_result(result, account_id)
 
     def retarget(self, preview: ImportPreview, account_id: int) -> ImportPreview:
@@ -456,7 +475,7 @@ class ImportService:
         incoming − existing)`` drafts in file order (their raw descriptions
         preserved). Existing counts are taken against **all** rows in the bucket,
         so a duplicate of a manually-entered row is deduped too."""
-        incoming = Counter(self._key(d) for d in drafts)
+        incoming = Counter(self.dedup_key(d) for d in drafts)
         existing_by_bucket: dict[tuple[str, int], Counter[str]] = {}
         delta: dict[tuple[str, int, str], int] = {}
         for key in incoming:
@@ -474,13 +493,13 @@ class ImportService:
         kept: Counter[tuple[str, int, str]] = Counter()
         to_insert: list[TransactionDraft] = []
         for draft in drafts:
-            key = self._key(draft)
+            key = self.dedup_key(draft)
             if kept[key] < delta[key]:
                 kept[key] += 1
                 to_insert.append(draft)
         return to_insert
 
-    def _key(self, draft: TransactionDraft) -> tuple[str, int, str]:
+    def dedup_key(self, draft: TransactionDraft) -> tuple[str, int, str]:
         return (
             draft.occurred_on,
             draft.amount_minor,
@@ -488,7 +507,7 @@ class ImportService:
         )
 
     @staticmethod
-    def _validate_mapping(mapping: ColumnMapping, header: list[str]) -> None:
+    def validate_mapping(mapping: ColumnMapping, header: list[str]) -> None:
         """Exactly one amount style, every mapped column present in the header
         (D3/D5), and a non-empty date format — the form-boundary ``ValueError``
         (D10)."""

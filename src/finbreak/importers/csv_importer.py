@@ -6,9 +6,10 @@ min/max date span. Reuses ``parse_transaction`` per row (coding.md § 1.3), so a
 CSV-imported amount obeys the identical money contract as a manually-typed one.
 
 Per-row failures are **collected** ``RowError`` values, never raised, so one bad
-row never aborts a whole import (INV-4). The importer's own ``Decimal(cell)``
-raises ``decimal.InvalidOperation`` (an ``ArithmeticError``, not a
-``ValueError``) on a non-numeric cell, so the per-row body catches **both**.
+row never aborts a whole import (INV-4). Every amount cell goes through
+``_to_decimal``, which turns ``decimal.InvalidOperation`` (an
+``ArithmeticError``, not a ``ValueError``) into a ``ValueError`` whose message is
+written for the user.
 """
 
 from __future__ import annotations
@@ -30,8 +31,8 @@ from finbreak.text import mask_long_numbers
 # ParseResult`` call-sites keep working unchanged (INV-9).
 __all__ = ["CsvImporter", "ParseResult", "RowError", "read_header"]
 
-# Data rows one file may hold (security-model INV-5b): the PDF and OFX caps'
-# number. Strict (``>``), like them.
+# Data rows one file may hold (security-model INV-5b). Chosen to match the PDF and
+# OFX caps; nothing keeps the three in step. Strict (``>``), like them.
 _MAX_CSV_ROWS = 100_000
 
 
@@ -65,28 +66,19 @@ def read_header(text: str) -> list[str]:
 
 
 def read_rows(text: str) -> list[dict[str, Any]]:
-    """Every data row of ``text``, materialised under ONE ``csv.Error`` guard.
-
-    The value type mirrors ``DictReader``'s own (``Any``) rather than the truer
-    ``str | None`` — a short row really is padded with ``None``. Callers guard for
-    that explicitly (``parse``'s ragged-row check below), but the guard narrows a
-    *separate* ``row.get(col)`` expression, which mypy cannot connect to the later
-    ``row[col]``. Declaring the tighter type here would therefore turn a pure
-    extraction into a typing change across the parse loop; the ragged-row contract
-    is stated in ``parse`` where it is enforced.
+    """Every data row of ``text``, refusing a file of more than ``_MAX_CSV_ROWS``.
 
     ``DictReader`` parses lazily *during iteration*, so a structurally-broken file
     (a field over ``csv.field_size_limit`` from an unterminated quote, a stray
-    NUL, ...) raises ``csv.Error`` while the reader is being advanced — not at
-    construction. ``csv.Error`` is **not** a ``ValueError`` subclass, so the UI's
-    ``(ValueError, OSError, FinbreakError)`` nets miss it entirely and it escapes
-    the Qt slot, terminating the app. Translating it here means a malformed file
-    surfaces a message, never a crash (INV-4).
+    NUL, ...) raises ``csv.Error`` while the reader is being advanced. That is
+    **not** a ``ValueError`` subclass, so the UI's ``(ValueError, OSError,
+    FinbreakError)`` nets would miss it and the app would end. Every reader of
+    data rows comes through here, so all of them get a message instead (INV-4).
+    ``read_header`` holds the same guard for the header line.
 
-    Extracted at the third call-site (coding.md § 1.3, Rule of Three): ``parse``
-    below and ``read_header`` above each carried this guard, and
-    ``ImportWizardWidget._date_samples`` rolled a third reader without it — which
-    is precisely the crash the other two comments warn about.
+    The value type mirrors ``DictReader``'s own (``Any``), though a short row
+    really is padded with ``None``: ``parse`` guards for that in an expression
+    mypy cannot connect to its later ``row[col]``.
     """
     try:
         # strict: an unclosed quote at end of file is csv.Error, not a partial
@@ -169,9 +161,7 @@ class CsvImporter:
                 continue
             # The date parse gets its own try so a strptime failure surfaces a
             # FRIENDLY RowError naming the offending value (INV-3), never the raw
-            # "time data '…' does not match format '…'" text. The amount /
-            # parse_transaction failures below keep their existing human messages
-            # (D3), so only the date branch is re-worded.
+            # "time data '…' does not match format '…'" text.
             raw_date = row[mapping.date_column].strip()
             try:
                 # A statement date carries no zone; only .date() survives.

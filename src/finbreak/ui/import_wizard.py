@@ -80,12 +80,15 @@ from finbreak.services.batch_import import (
     CANCELLED,
     BatchFile,
     BatchImportService,
-    PdfTables,
     next_question,
-    read_pdf,
     stored_passwords,
 )
-from finbreak.services.import_ import ImportPreview, ImportService
+from finbreak.services.import_ import (
+    ImportPreview,
+    ImportService,
+    PdfTables,
+    read_pdf,
+)
 from finbreak.services.transactions import (
     TransactionService,
     read_minor_unit_exponent,
