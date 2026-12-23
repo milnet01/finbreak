@@ -28,6 +28,9 @@ BuildRequires:  binutils
 # /usr/share/icons/hicolor/* dirs as owned (the Requires below doesn't get
 # pulled into that isolated check) (FIBR-0155 §5).
 BuildRequires:  hicolor-icon-theme
+# rpmlint checks the .desktop file with this package's validator, and calls the
+# file invalid when the validator is absent (FIBR-0586).
+BuildRequires:  desktop-file-utils
 
 # Build-time python: the target's default python3 — EXCEPT openSUSE Leap (SLE),
 # whose default python3 is the legacy 3.6. There, use the python313 module stack,

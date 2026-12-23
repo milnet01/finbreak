@@ -8533,6 +8533,9 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   The missing line was checked here; the log line is the snatch session's
   report, and no rebuild has confirmed the cause. Check with an OBS
   rebuild. See know_how obs-rpmlint-invalid-desktopfile.
+  2026-12-23: BuildRequires added to packaging/obs/finbreak.spec. The
+  .desktop file validates by hand. Left open until the next release's
+  OBS build shows the error gone.
   **Layman:** Clears a packaging error on openSUSE that says finbreak's menu entry is invalid without saying why.
   Kind: fix.
   Source: snatch session, 2026-12-23.
@@ -11542,7 +11545,7 @@ work, and none of it is a release decision.
   Source: field-pass security.md 2.1 2026-10-01.
   Lanes: harness.
 
-- 📋 [FIBR-0440] **ci.yml's paths-ignore skips the documentation checks on GitHub with no recorded reason.**
+- ✅ [FIBR-0440] **ci.yml's paths-ignore skips the documentation checks on GitHub with no recorded reason.**
   local-gate.md 9's paths-ignore row (a1fbd7c) now requires that what
   the documentation mode checks still runs on GitHub, or the project
   records why it need not. ci.yml ignores `**.md` on push and has no
@@ -11551,6 +11554,9 @@ work, and none of it is a release decision.
   `ci-local.sh --docs`; a pull request still runs everything; and
   account_detect cannot run on GitHub at all. Alternative: a small docs
   job running `ci-local.sh --docs`.
+  Checked 2026-12-23: ci.yml's comment on paths-ignore holds the reason.
+  The pre-push hook runs ci-local.sh --docs on such a push, and a pull
+  request still runs everything.
   **Layman:** When only documents change, GitHub runs no checks at all; the rules now ask us either to run the document checks there too or to write down why we don't need to.
   Kind: chore.
   Source: field-pass local-gate.md 9 2026-10-01.
@@ -11645,7 +11651,7 @@ work, and none of it is a release decision.
   Kind: chore.
   Source: peer-request-claude-config-2026-12-07.
 
-- 📋 [FIBR-0564] **Gate: ShellCheck 0.12 on this desktop fails the release scripts; pin or fix.**
+- ✅ [FIBR-0564] **Gate: ShellCheck 0.12 on this desktop fails the release scripts; pin or fix.**
   openSUSE moved /usr/bin/shellcheck from 0.11.0 to 0.12.0 on
   2026-12-07. ci-setup.sh and gate.md pin 0.11.0, and CI still runs
   0.11.0, but the local gate and the pre-push hook use the system one.
@@ -11657,6 +11663,9 @@ work, and none of it is a release decision.
   pinned binary first on PATH for the hook. claude-config also reports
   0.12 can use gigabytes on a heavy file; measure with
   /usr/bin/time -f %M shellcheck FILE.
+  Already done in b1749f6 (FIBR-0560): ci-setup.sh and gate.md pin
+  0.12.0. Checked 2026-12-23: shellcheck 0.12.0 reports nothing on the
+  tracked .sh files.
   **Layman:** Keeps the safety checks working now that the computer has a newer script checker.
   Kind: chore.
   Source: system-update-2026-12-07.
