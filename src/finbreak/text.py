@@ -231,8 +231,9 @@ def merchant_name(description: str) -> str:
     for token in working.split():
         if _REF_DIGITS.search(token):  # a ref/card/date fragment
             continue
-        if sum(ch.isdigit() for ch in token) * 2 > len(token):  # majority digits
-            continue
+        # isalpha() first: it rules out digits without counting, and most words are.
+        if not token.isalpha() and sum(map(str.isdigit, token)) * 2 > len(token):
+            continue  # majority digits
         token = token.strip(string.punctuation)
         if token:
             tokens.append(token)

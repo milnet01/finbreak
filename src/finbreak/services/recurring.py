@@ -194,11 +194,18 @@ def detect_recurring(
     where the grouping happens instead of guessed at.
     """
     groups: dict[tuple[Direction, str], list[_RecurRow]] = defaultdict(list)
+    # One bank text repeats across many rows, and folding it is most of this
+    # function's cost. Kept for this call only: a longer-lived cache would hold
+    # decrypted descriptions after a lock.
+    keys: dict[str, str] = {}
     for row in rows:
         if row.id in excluded_ids or row.amount_minor == 0:
             continue
         direction = Direction.OUT if row.amount_minor < 0 else Direction.IN
-        key = normalise_text(merchant_name(row.description))
+        key = keys.get(row.description)
+        if key is None:
+            key = normalise_text(merchant_name(row.description))
+            keys[row.description] = key
         groups[(direction, key)].append(row)
 
     items: list[RecurringItem] = []
