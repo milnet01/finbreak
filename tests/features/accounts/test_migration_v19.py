@@ -15,8 +15,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from conftest import _PW, _acct, raising_conn
-from finbreak.migrations import _MIGRATIONS, LATEST_SCHEMA_VERSION, run_migrations
+from conftest import _PW, _acct, raising_conn, run_migrations_to
+from finbreak.migrations import _MIGRATIONS, LATEST_SCHEMA_VERSION
 from finbreak.services.auth import AuthService
 
 pytestmark = pytest.mark.features
@@ -84,9 +84,9 @@ def test_INV1_v18_vault_gains_exactly_a_backfilled_currency(v18) -> None:
     before_rows = v18.execute(_ROW + " ORDER BY id").fetchall()
     assert "currency" not in before_cols
 
-    run_migrations(v18)
+    run_migrations_to(v18, 19)
 
-    assert _version(v18) == LATEST_SCHEMA_VERSION
+    assert _version(v18) == 19
     assert _cols(v18) == before_cols | {"currency"}
     assert v18.execute(_ROW + " ORDER BY id").fetchall() == before_rows
     currencies = v18.execute("SELECT currency FROM accounts ORDER BY id").fetchall()
@@ -103,14 +103,16 @@ def test_INV2_failed_step_leaves_v18_and_a_rerun_upgrades(v18) -> None:
     """The failure is injected on the version stamp, the step's LAST statement,
     after the ALTER and the backfill, so only the transaction can undo them."""
     with pytest.raises(RuntimeError):
-        run_migrations(raising_conn(v18, "SET version = 19", "injected stamp failure"))
+        run_migrations_to(
+            raising_conn(v18, "SET version = 19", "injected stamp failure"), 19
+        )
 
     assert _version(v18) == 18
     assert "currency" not in _cols(v18)
 
-    run_migrations(v18)
+    run_migrations_to(v18, 19)
 
-    assert _version(v18) == LATEST_SCHEMA_VERSION
+    assert _version(v18) == 19
     assert v18.execute("SELECT DISTINCT currency FROM accounts").fetchall() == [
         ("USD",)
     ]

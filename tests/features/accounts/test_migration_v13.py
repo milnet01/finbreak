@@ -21,6 +21,7 @@ from conftest import (
     build_v9_vault,
     keyed_connection,
     raising_conn,
+    run_migrations_to,
 )
 from finbreak.crypto import SALT_LEN
 from finbreak.migrations import (
@@ -29,7 +30,6 @@ from finbreak.migrations import (
     _migrate_to_v10,
     _migrate_to_v11,
     _migrate_to_v12,
-    run_migrations,
 )
 from finbreak.services.auth import AuthService
 
@@ -138,22 +138,12 @@ def test_INV1_v12_vault_upgrades_to_v13_in_place(paths) -> None:
     ).fetchall()
     assert before_txns, "the FK half of INV-1 is vacuous without transactions rows"
 
-    run_migrations(conn)  # v12 -> latest (v13)
+    run_migrations_to(conn, 13)  # v12 -> v13
 
     # (i) the version stamp advanced
-    assert (
-        conn.execute("SELECT version FROM schema_version").fetchone()[0]
-        == LATEST_SCHEMA_VERSION
-    )
-    # (ii) gaining EXACTLY those two columns, both nullable. The walk runs to
-    # latest, so v18's ``bank`` (FIBR-0283) and v19's ``currency`` (FIBR-0087)
-    # arrive too.
-    assert _cols(conn, "accounts") == before_cols | {
-        "account_number",
-        "note",
-        "bank",
-        "currency",
-    }
+    assert conn.execute("SELECT version FROM schema_version").fetchone()[0] == 13
+    # (ii) gaining EXACTLY those two columns, both nullable.
+    assert _cols(conn, "accounts") == before_cols | {"account_number", "note"}
     notnull = _notnull(conn, "accounts")
     assert notnull["account_number"] == 0
     assert notnull["note"] == 0
@@ -193,7 +183,9 @@ def test_INV1_migration_is_atomic(paths) -> None:
     with pytest.raises(RuntimeError):
         # "ADD COLUMN note" is unambiguous: no other statement in the step
         # contains that substring.
-        run_migrations(raising_conn(conn, "ADD COLUMN note", "injected ALTER failure"))
+        run_migrations_to(
+            raising_conn(conn, "ADD COLUMN note", "injected ALTER failure"), 13
+        )
 
     assert conn.execute("SELECT version FROM schema_version").fetchone()[0] == 12
     cols = _cols(conn, "accounts")
@@ -208,12 +200,9 @@ def test_INV1_migration_is_idempotent_at_latest(paths) -> None:
     salt = bytes(range(SALT_LEN))
     build_v9_vault(vault_path, sidecar, salt, [])
     conn = keyed_connection(vault_path, salt)
-    run_migrations(conn)  # v9 -> latest (v13)
-    run_migrations(conn)  # no-op at latest — never replays the two ADD COLUMNs
-    assert (
-        conn.execute("SELECT version FROM schema_version").fetchone()[0]
-        == LATEST_SCHEMA_VERSION
-    )
+    run_migrations_to(conn, 13)  # v9 -> v13
+    run_migrations_to(conn, 13)  # no-op at v13 — never replays the two ADD COLUMNs
+    assert conn.execute("SELECT version FROM schema_version").fetchone()[0] == 13
     conn.close()
 
 

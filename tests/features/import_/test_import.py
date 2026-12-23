@@ -651,7 +651,7 @@ def test_INV8_v3_upgrades_to_v4_creates_tables_others_untouched(paths):
     before_acct = conn.execute("SELECT id, name, type FROM accounts").fetchall()
     before_cats = conn.execute("SELECT id, name, kind FROM categories").fetchall()
 
-    run_migrations(conn)  # v3 -> v9 (full run_migrations now walks to LATEST)
+    run_migrations(conn)  # v3 -> latest (full run_migrations now walks to LATEST)
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION
@@ -698,13 +698,13 @@ def test_INV8_atomic_rollback_on_second_create_leaves_v3(paths):
     conn.close()
 
 
-def test_INV8_idempotent_at_v9(paths):
+def test_INV8_idempotent_at_latest(paths):
     vault_path, sidecar_path = paths
     salt = bytes(range(SALT_LEN))
     build_v3_vault(vault_path, sidecar_path, salt, [])
     conn = keyed_connection(vault_path, salt)
-    run_migrations(conn)  # v3 -> v9
-    run_migrations(conn)  # re-run: no-op at v9
+    run_migrations(conn)  # v3 -> latest
+    run_migrations(conn)  # re-run: no-op at latest
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION
@@ -712,7 +712,7 @@ def test_INV8_idempotent_at_v9(paths):
     conn.close()
 
 
-def test_INV8_first_run_vault_is_v9_with_empty_import_tables(service):
+def test_INV8_first_run_vault_is_latest_with_empty_import_tables(service):
     conn = service.vault.connection
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]

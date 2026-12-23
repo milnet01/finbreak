@@ -32,6 +32,7 @@ from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QDialog, QTableView
 from sqlcipher3 import dbapi2
 
+from finbreak import migrations
 from finbreak.crypto import KEY_LEN, SALT_LEN, derive_key
 from finbreak.migrations import (
     _migrate_to_v2,
@@ -42,6 +43,7 @@ from finbreak.migrations import (
     _migrate_to_v7,
     _migrate_to_v8,
     _migrate_to_v9,
+    run_migrations,
 )
 from finbreak.models import FORMAT_VERSION, KdfParams
 from finbreak.services.auth import (
@@ -68,6 +70,14 @@ _CIPHER_DEFAULTS = (
     "use_hmac",
     "page_size",
 )
+
+
+def run_migrations_to(conn: dbapi2.Connection, version: int) -> None:
+    """Upgrade as a build whose latest schema is ``version`` would, so a migration
+    test asserts its own step and a later one costs it no edit."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(migrations, "LATEST_SCHEMA_VERSION", version)
+        run_migrations(conn)
 
 
 def read_cipher_defaults() -> dict[str, str]:

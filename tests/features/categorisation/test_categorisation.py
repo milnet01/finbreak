@@ -204,7 +204,7 @@ def test_INV15_v7_is_reachable_from_the_latest_schema() -> None:
     assert 7 in _MIGRATIONS
 
 
-def test_INV15_v6_upgrades_to_v9(paths):
+def test_INV15_v6_upgrades_to_latest(paths):
     vault_path, sidecar = paths
     salt = bytes(range(SALT_LEN))
     build_v6_vault(vault_path, sidecar, salt, [("2026-01-01", -100, "a")])
@@ -214,7 +214,7 @@ def test_INV15_v6_upgrades_to_v9(paths):
         "SELECT id, amount_minor, description FROM transactions"
     ).fetchall()
 
-    run_migrations(conn)  # v6 -> v9 (walks to LATEST)
+    run_migrations(conn)  # v6 -> latest
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION
@@ -264,13 +264,13 @@ def test_INV15_atomic_rollback_leaves_v6(paths):
     conn.close()
 
 
-def test_INV15_idempotent_at_v9(paths):
+def test_INV15_idempotent_at_latest(paths):
     vault_path, sidecar = paths
     salt = bytes(range(SALT_LEN))
     build_v6_vault(vault_path, sidecar, salt, [])
     conn = keyed_connection(vault_path, salt)
     run_migrations(conn)
-    run_migrations(conn)  # re-run: no-op at v9
+    run_migrations(conn)  # re-run: no-op at latest
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION
@@ -278,7 +278,7 @@ def test_INV15_idempotent_at_v9(paths):
     conn.close()
 
 
-def test_INV15_first_run_vault_is_v9(service):
+def test_INV15_first_run_vault_is_latest(service):
     conn = service.vault.connection
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]

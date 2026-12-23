@@ -1,10 +1,9 @@
 """FIBR-0467 — schema v16 corrects the sign of stored Home Loan rows, once.
 
 Enforces docs/specs/FIBR-0467-home-loan-sign.md INV-4 to INV-7. A "v15 vault"
-here is a fresh vault with v17's `imported_files` table and index dropped and
-its version record set back to 15: v16 is data-only, so the two schemas are
-then the same shape. Every on-disk vault uses tmp_path, and
-every row is synthetic (testing.md § 6).
+here is a fresh vault with its version record set back to 15, upgraded to v16
+only: v16 is data-only, so it needs no schema change undone. Every on-disk vault
+uses tmp_path, and every row is synthetic (testing.md § 6).
 """
 
 from __future__ import annotations
@@ -14,9 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _PW, raising_conn
+from conftest import _PW, raising_conn, run_migrations_to
 from finbreak.importers.standard_bank import StandardBankImporter
-from finbreak.migrations import run_migrations
 from finbreak.repositories.statement_periods import StatementPeriodRepository
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.repositories.transfers import TransferRepository
@@ -81,13 +79,6 @@ def _version(svc: AuthService) -> int:
 
 def _back_to_v15(svc: AuthService) -> None:
     conn = svc.vault.connection
-    # v17 (FIBR-0088) adds a table, so the re-run would fail on its CREATE.
-    conn.execute("DROP INDEX idx_imported_files_sha256")
-    conn.execute("DROP TABLE imported_files")
-    # v18 (FIBR-0283) adds a column, the same way.
-    conn.execute("ALTER TABLE accounts DROP COLUMN bank")
-    # v19 (FIBR-0087) adds a column, the same way.
-    conn.execute("ALTER TABLE accounts DROP COLUMN currency")
     conn.execute("UPDATE schema_version SET version = 15")
     conn.commit()
 
@@ -148,7 +139,7 @@ def test_INV4_v16_negates_exactly_the_family_b_rows(v15) -> None:
     svc, rows, _ = v15
     before = {name: _amount(svc, txn) for name, txn in rows.items()}
 
-    run_migrations(svc.vault.connection)
+    run_migrations_to(svc.vault.connection, 16)
 
     negated = {"selected", "paired_loan", "rejected_loan"}
     for name, txn in rows.items():
@@ -167,7 +158,7 @@ def test_INV5_v16_failing_after_the_update_changes_nothing(v15) -> None:
     )
 
     with pytest.raises(RuntimeError, match="injected failure"):
-        run_migrations(wedged)
+        run_migrations_to(wedged, 16)
 
     assert _version(svc) == 15
     assert {txn: _amount(svc, txn) for txn in rows.values()} == before
@@ -175,9 +166,9 @@ def test_INV5_v16_failing_after_the_update_changes_nothing(v15) -> None:
 
 def test_INV5_v16_runs_once(v15) -> None:
     svc, rows, _ = v15
-    run_migrations(svc.vault.connection)
+    run_migrations_to(svc.vault.connection, 16)
     after_first = _amount(svc, rows["selected"])
-    run_migrations(svc.vault.connection)  # at v16: no step runs
+    run_migrations_to(svc.vault.connection, 16)  # at v16: no step runs
 
     assert after_first == -5_000
     assert _amount(svc, rows["selected"]) == -5_000
@@ -189,7 +180,7 @@ def test_INV5_v16_runs_once(v15) -> None:
 def test_INV6_v16_deletes_confirmed_pairs_it_made_same_signed(v15) -> None:
     svc, _, pairs = v15
 
-    run_migrations(svc.vault.connection)
+    run_migrations_to(svc.vault.connection, 16)
 
     assert _pair_ids(svc) == {pairs["unrelated"], pairs["rejected"]}
     same_signed = svc.vault.connection.execute(
@@ -231,7 +222,7 @@ def test_INV7_reimport_after_v16_is_all_duplicates(service) -> None:
     conn.commit()
     _back_to_v15(svc)
 
-    run_migrations(conn)
+    run_migrations_to(conn, 16)
     preview = ImportService(svc.vault).preview_result(parsed, loan)
 
     assert preview.new_count == 0

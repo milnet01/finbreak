@@ -56,6 +56,11 @@ touches the network or real financial data (testing.md § 6).
 - **INV-8** — No `socket`/`http`/`urllib`/`requests`/`ftplib` import appears
   anywhere under `src/finbreak/`. Source: FIBR-0004 INV-8.
 
+## The schema pin (FIBR-0144)
+
+One test names the latest schema version and checks a new vault reaches it. No
+other suite repeats the number, so a schema bump edits it here only.
+
 ## Out of scope
 
 Accounts, import, categorisation, dashboard, export; user-configurable

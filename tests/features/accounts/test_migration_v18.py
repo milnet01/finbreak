@@ -4,8 +4,8 @@ Enforces docs/specs/FIBR-0283-bank-field-on-accounts.md INV-1 (a v17 vault
 upgrades in place, gaining exactly that one nullable column, every existing
 row unchanged) and INV-2 (a failure inside the step leaves v17, and a re-run
 upgrades). Modelled on ``test_migration_v13.py``. A "v17 vault" is a fresh
-vault with ``bank`` dropped and its version set back to 17, the pattern of
-``tests/features/already_imported/test_migration_v17.py``. Every vault uses
+vault with ``bank`` dropped and its version set back to 17, and is upgraded to
+v18 only, so a later column costs this suite no edit. Every vault uses
 tmp_path; every row is synthetic (testing.md § 6).
 """
 
@@ -15,8 +15,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from conftest import _PW, _acct, raising_conn
-from finbreak.migrations import _MIGRATIONS, LATEST_SCHEMA_VERSION, run_migrations
+from conftest import _PW, _acct, raising_conn, run_migrations_to
+from finbreak.migrations import _MIGRATIONS, LATEST_SCHEMA_VERSION
 from finbreak.services.auth import AuthService
 
 pytestmark = pytest.mark.features
@@ -59,9 +59,6 @@ def v17(service):
     conn.commit()
     if "bank" in _cols(conn):
         conn.execute("ALTER TABLE accounts DROP COLUMN bank")
-    # v19 (FIBR-0087) adds a column, so the re-run would fail on its ALTER.
-    if "currency" in _cols(conn):
-        conn.execute("ALTER TABLE accounts DROP COLUMN currency")
     conn.execute("UPDATE schema_version SET version = 17")
     conn.commit()
     return conn
@@ -72,11 +69,10 @@ def test_INV1_v17_vault_gains_exactly_a_nullable_bank(v17) -> None:
     before_rows = v17.execute(_ROW + " ORDER BY id").fetchall()
     assert "bank" not in before_cols
 
-    run_migrations(v17)
+    run_migrations_to(v17, 18)
 
-    assert _version(v17) == LATEST_SCHEMA_VERSION
-    # The walk runs to latest, so v19's ``currency`` (FIBR-0087) arrives too.
-    assert _cols(v17) == before_cols | {"bank", "currency"}
+    assert _version(v17) == 18
+    assert _cols(v17) == before_cols | {"bank"}
     assert _notnull(v17)["bank"] == 0
     assert v17.execute(_ROW + " ORDER BY id").fetchall() == before_rows
     banks = v17.execute("SELECT bank FROM accounts").fetchall()
@@ -97,12 +93,14 @@ def test_INV2_failed_step_leaves_v17_and_a_rerun_upgrades(v17) -> None:
     """The failure is injected on the version stamp, the step's LAST statement,
     so only the transaction can undo the ALTER that ran before it."""
     with pytest.raises(RuntimeError):
-        run_migrations(raising_conn(v17, "SET version = 18", "injected stamp failure"))
+        run_migrations_to(
+            raising_conn(v17, "SET version = 18", "injected stamp failure"), 18
+        )
 
     assert _version(v17) == 17
     assert "bank" not in _cols(v17)
 
-    run_migrations(v17)
+    run_migrations_to(v17, 18)
 
-    assert _version(v17) == LATEST_SCHEMA_VERSION
+    assert _version(v17) == 18
     assert "bank" in _cols(v17)

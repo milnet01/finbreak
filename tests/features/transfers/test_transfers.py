@@ -91,13 +91,13 @@ def _pair(service: AuthService) -> tuple[int, int]:
 # --------------------------------------------------------------------------- #
 # INV-9 — schema v7 -> v8
 # --------------------------------------------------------------------------- #
-def test_INV9_v7_upgrades_to_v9(paths):
+def test_INV9_v7_upgrades_to_latest(paths):
     vault_path, sidecar = paths
     salt = bytes(range(SALT_LEN))
     build_v7_vault(vault_path, sidecar, salt, [("2026-01-01", -100, "a")])
 
     conn = keyed_connection(vault_path, salt)
-    run_migrations(conn)  # v7 -> v9 (walks to LATEST)
+    run_migrations(conn)  # v7 -> latest
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION

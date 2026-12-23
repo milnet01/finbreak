@@ -1,35 +1,37 @@
 """FIBR-0177 — reconciliation adds no schema change of its own (INV-8).
 
-Reconciliation is read-only analytics over FIBR-0171's v11 `closing_balance_minor`
-column + the existing `sum_after` primitive; it registers no migration of its own.
-The schema has since advanced to **v19** — via FIBR-0172 (`alert_dismissals`),
-FIBR-0193 (the `accounts.account_number` / `note` columns), FIBR-0327 (the
-transfer-candidate index), FIBR-0147 (the `transfer_pairs.txn_b_id` index),
-FIBR-0467 (the Home Loan sign correction), FIBR-0088 (the `imported_files`
-table), FIBR-0283 (the `accounts.bank` column) and FIBR-0087 (the
-`accounts.currency` column), none of them
-reconciliation's — so
-this guard can no longer be an absolute "unchanged at 11" pin. It asserts the
-current latest and that no *unregistered next* version exists — the same
-"reconciliation introduced no migration of its own" intent, expressed against a
-moving latest.
+Reconciliation is read-only analytics over FIBR-0171's ``closing_balance_minor``
+column and the ``sum_after`` primitive. The latest schema version itself is pinned
+once, in the vault suite.
 """
+
+import ast
+from pathlib import Path
 
 import pytest
 
-from finbreak.migrations import _MIGRATIONS, LATEST_SCHEMA_VERSION
+import finbreak
+from finbreak.migrations import _MIGRATIONS
 
 pytestmark = pytest.mark.features
 
 
-def test_INV8_schema_version_at_current_latest_v19() -> None:
-    # A deliberate tripwire (FIBR-0451): a schema bump must fail here so a human
-    # confirms the new step is not reconciliation's before moving the pin.
-    assert LATEST_SCHEMA_VERSION == 19, (
-        f"schema is now v{LATEST_SCHEMA_VERSION}: confirm reconciliation registered "
-        "no migration of its own, then move this pin and spec INV-8 to the new latest"
-    )
+def _imported(path: Path) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return names
 
 
-def test_INV8_no_unregistered_next_migration() -> None:
-    assert LATEST_SCHEMA_VERSION + 1 not in _MIGRATIONS
+def test_INV8_reconciliation_registers_no_migration() -> None:
+    modules = list(Path(finbreak.__file__).parent.rglob("reconcil*.py"))
+    assert modules, "precondition: there is a reconciliation module to read"
+    for module in modules:
+        reached = [n for n in _imported(module) if "migrations" in n]
+        assert reached == [], f"{module.name} reaches the migrations: {reached}"
+    # Nor was a step slipped into the registry from outside it.
+    owners = {step.__module__ for step in _MIGRATIONS.values()}
+    assert owners == {"finbreak.migrations"}

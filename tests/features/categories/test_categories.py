@@ -166,7 +166,7 @@ def test_INV4_v2_upgrades_to_v3_and_seeds_tree(paths):
     ).fetchall()
     before_acct = conn.execute("SELECT id, name, type FROM accounts").fetchall()
 
-    run_migrations(conn)  # v2 -> v3 -> ... -> v9 (run_migrations walks to LATEST)
+    run_migrations(conn)  # v2 -> v3 -> ... -> latest (run_migrations walks to LATEST)
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION
@@ -226,11 +226,11 @@ def test_INV4_idempotent_at_latest(paths):
     salt = bytes(range(SALT_LEN))
     build_v2_vault(vault_path, sidecar_path, salt, [])
     conn = keyed_connection(vault_path, salt)
-    run_migrations(conn)  # v2 -> v3 -> ... -> v9 (walks to LATEST)
+    run_migrations(conn)  # v2 -> v3 -> ... -> latest
     roots_before = len(CategoryRepository(conn).children_of(None))
     total_before = len(CategoryRepository(conn).list_all())
 
-    run_migrations(conn)  # re-run: no-op at v9
+    run_migrations(conn)  # re-run: no-op at latest
     assert (
         conn.execute("SELECT version FROM schema_version").fetchone()[0]
         == LATEST_SCHEMA_VERSION
@@ -240,8 +240,8 @@ def test_INV4_idempotent_at_latest(paths):
     conn.close()
 
 
-def test_INV4_first_run_vault_is_v9_with_seeded_tree(service):
-    # Baseline-complete: a fresh first-run vault ends at v9 (v5->v6 added the
+def test_INV4_first_run_vault_is_latest_with_seeded_tree(service):
+    # Baseline-complete: a fresh first-run vault ends at latest (v5->v6 added the
     # FIBR-0052 statement-provenance column, v6->v7 the FIBR-0010 category link);
     # the category tree is still seeded at v2->v3.
     conn = service.vault.connection

@@ -35,7 +35,11 @@ from finbreak.crypto import (
     validate_params,
 )
 from finbreak.errors import KdfPolicyError, VaultLockedError, VaultStateError
-from finbreak.migrations import DEFAULT_ACCOUNT_NAME, LATEST_SCHEMA_VERSION
+from finbreak.migrations import (
+    _MIGRATIONS,
+    DEFAULT_ACCOUNT_NAME,
+    LATEST_SCHEMA_VERSION,
+)
 from finbreak.models import FORMAT_VERSION, KdfParams
 from finbreak.repositories.accounts import AccountRepository
 from finbreak.services.auth import AuthService
@@ -1476,6 +1480,21 @@ def test_a_derivation_that_raises_is_not_a_wrong_credential(
         "the derivation error was discarded unlogged; nothing is left to "
         "diagnose it from."
     )
+
+
+def test_the_latest_schema_version_is_pinned_here_and_a_new_vault_reaches_it(
+    service,
+) -> None:
+    """The one test that names the moving latest (FIBR-0144): a schema bump edits
+    this number, and each migration's own suite asserts only its own step."""
+    service.first_run(bytearray(_PW), "ZAR")
+    stored = service.vault.connection.execute(
+        "SELECT version FROM schema_version"
+    ).fetchone()[0]
+
+    assert LATEST_SCHEMA_VERSION == 19
+    assert sorted(_MIGRATIONS) == list(range(2, LATEST_SCHEMA_VERSION + 1))
+    assert stored == LATEST_SCHEMA_VERSION
 
 
 # --------------------------------------------------------------------------- #
