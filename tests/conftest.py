@@ -22,6 +22,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -59,6 +60,44 @@ from finbreak.ui import language
 # redirecting XDG_* instead would also move podman's storage under the
 # build-smoke test's subprocesses. Locked by tests/test_test_isolation.py.
 QStandardPaths.setTestModeEnabled(True)
+
+_CIPHER_DEFAULTS = (
+    "kdf_iter",
+    "kdf_algorithm",
+    "hmac_algorithm",
+    "use_hmac",
+    "page_size",
+)
+
+
+def read_cipher_defaults() -> dict[str, str]:
+    """The process-wide settings ``cipher_default_compatibility`` moves. The level
+    itself cannot be read back; these can."""
+    conn = dbapi2.connect(":memory:")
+    try:
+        conn.execute("PRAGMA key = 'x'")
+        return {
+            name: conn.execute(f"PRAGMA cipher_default_{name}").fetchone()[0]
+            for name in _CIPHER_DEFAULTS
+        }
+    finally:
+        conn.close()
+
+
+@contextmanager
+def default_cipher_level(level: int) -> Iterator[None]:
+    """Move the process-wide cipher default for one block, then put back what was
+    there: every later connection in the process takes it."""
+    before = read_cipher_defaults()
+    conn = dbapi2.connect(":memory:")
+    try:
+        conn.execute(f"PRAGMA cipher_default_compatibility = {level}")
+        yield
+    finally:
+        for name, value in before.items():
+            conn.execute(f"PRAGMA cipher_default_{name} = {value}")
+        conn.close()
+
 
 # The test master password, shared by every migration/vault fixture.
 _PW = b"correct horse battery staple"

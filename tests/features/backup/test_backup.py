@@ -26,7 +26,7 @@ import sqlcipher3
 from sqlcipher3.dbapi2 import DatabaseError
 
 import finbreak
-from conftest import _PW
+from conftest import _PW, default_cipher_level
 from finbreak.crypto import (
     ARGON2_PARALLELISM_CEILING,
     SALT_LEN,
@@ -297,23 +297,6 @@ def test_INV7_export_wipes_backup_key_via_on_key_seam(paths, tmp_path):
         assert bytes(key_buf) == bytes(len(key_buf)), (
             "the backup key buffer is zeroed after export returns"
         )
-    finally:
-        auth.lock()
-
-
-def test_INV7_export_is_atomic_no_partial_on_failure(paths, tmp_path):
-    auth = _seeded_auth(paths)
-    try:
-        dest = tmp_path / "my.fbk"
-
-        def boom(role: str, buf: bytearray) -> None:
-            raise RuntimeError("injected mid-export failure")
-
-        with pytest.raises(RuntimeError):
-            BackupService(auth.vault, auth).export_backup(dest, _BACKUP_PW, on_key=boom)
-        assert not dest.exists(), "no partial .fbk on failure"
-        leftovers = list(tmp_path.glob("*.tmp")) + list(tmp_path.glob("*.fbk*"))
-        assert leftovers == [], f"no leftover temp files: {leftovers}"
     finally:
         auth.lock()
 
@@ -1247,8 +1230,8 @@ def test_INV7_export_fsyncs_the_destination_directory(tmp_path, monkeypatch):
     """FIBR-0212 — ``_write_fbk`` fsyncs the FILE, then ``os.replace``s it. POSIX
     does not guarantee the directory ENTRY reaches stable storage, so a power loss
     after "Backup saved" can leave no dest at all — on the one artifact whose whole
-    purpose is surviving a disaster. Asserts the directory fd is fsynced after the
-    rename."""
+    purpose is surviving a disaster. Asserts the destination's own folder is fsynced
+    after the rename."""
     import finbreak.services.backup as backup_mod
 
     src = tmp_path / "src"
@@ -1256,19 +1239,28 @@ def test_INV7_export_fsyncs_the_destination_directory(tmp_path, monkeypatch):
     auth = _seeded_auth((src / "vault.db", src / "vault.kdf.json"))
     dest = tmp_path / "out.fbk"
 
-    synced: list[int] = []
-    real_fsync = os.fsync
+    events: list[str] = []
+    real_fsync, real_replace = os.fsync, os.replace
+    folder = dest.parent.stat()
 
     def recording_fsync(fd):
-        synced.append(os.fstat(fd).st_mode)
-        return real_fsync(fd)
+        real_fsync(fd)
+        if os.path.samestat(os.fstat(fd), folder):
+            events.append("folder flushed")
 
-    monkeypatch.setattr(backup_mod.os, "fsync", recording_fsync)
-    BackupService(auth.vault, auth).export_backup(dest, _BACKUP_PW)
+    def recording_replace(a, b, *args, **kwargs):
+        real_replace(a, b, *args, **kwargs)
+        if Path(b) == dest:
+            events.append("renamed into place")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(backup_mod.os, "fsync", recording_fsync)
+        scoped.setattr(backup_mod.os, "replace", recording_replace)
+        BackupService(auth.vault, auth).export_backup(dest, _BACKUP_PW)
     auth.lock()
 
-    assert any(stat.S_ISDIR(mode) for mode in synced), (
-        "the destination DIRECTORY is fsynced, not only the file"
+    assert events[-2:] == ["renamed into place", "folder flushed"], (
+        f"the destination folder is not flushed after the rename: {events}"
     )
 
 
@@ -1371,27 +1363,13 @@ def test_row22_an_encrypted_zip_entry_is_refused(tmp_path):
 
 
 def test_INV13_restore_under_forced_different_process_default(tmp_path):
-    import sqlcipher3
-
     fbk, _snap = _export_from_seed(tmp_path)
     dest = _dest_auth(tmp_path)
-    # Force the process-wide default cipher_compatibility to a DIFFERENT level; the
-    # restore must still open the compat-4 backup because it applies the recorded
-    # level explicitly (INV-13). Reset the default afterwards for test isolation.
-    sqlcipher3.dbapi2.connect(":memory:").execute(
-        "PRAGMA cipher_default_compatibility = 3"
-    )
-    try:
-        # The INV-13 exercise: the compat-4 backup restores even though the process
-        # default is now 3 — restore reads it by applying the recorded level
-        # explicitly. (If it relied on the default it would HMAC-fail here.)
+    # The process default is forced to another level: the compat-4 backup still
+    # restores, because restore applies the recorded level itself (INV-13). The
+    # verification unlock runs outside the block, as a real unlock would.
+    with default_cipher_level(3):
         BackupService(dest.vault, dest).restore_backup(fbk, _BACKUP_PW, _M2)
-    finally:
-        # Restore the normal-app default before the verification unlock (a real
-        # unlock never runs under a forced-different default).
-        sqlcipher3.dbapi2.connect(":memory:").execute(
-            "PRAGMA cipher_default_compatibility = 4"
-        )
     assert dest.unlock(bytearray(_M2, "utf-8")) is True, "restored data is intact"
     dest.lock()
 
@@ -2127,12 +2105,12 @@ def test_an_export_that_fails_after_writing_the_temp_still_removes_it(
         with pytest.raises(OSError):
             BackupService(auth.vault, auth).export_backup(dest, _BACKUP_PW)
 
-        leftovers = list(tmp_path.glob("*.tmp"))
+        leftovers = [p.name for p in tmp_path.iterdir() if p != src]
         assert leftovers == [], (
             "the export created <dest>.tmp and then failed, leaving it behind. "
             "A partial .fbk beside the destination is the state the cleanup "
             "exists to prevent.\n"
-            f"  actual:   {[p.name for p in leftovers]}"
+            f"  actual:   {leftovers}"
         )
         assert not dest.exists(), "a failed export writes no .fbk"
     finally:

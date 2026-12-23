@@ -1528,10 +1528,9 @@ def test_INV14_export_dialog_handles_oversized_db_without_crashing(
             "actual: BackupError escaped the Qt slot uncaught."
         )
     assert warned, "expected: QMessageBox.warning called once. actual: not called."
-    message = warned[0][-1] if warned[0] else ""
-    assert "choose another location" not in str(message).lower(), (
-        "expected: an over-cap refusal gets its own message. "
-        f"actual: the generic 'choose another location' copy was shown: {message!r}"
+    message = warned[0][2]  # (parent, title, text)
+    assert "too large to back up" in message, (
+        f"expected: an over-cap refusal names its cause. actual: {message!r}"
     )
     assert QApplication.overrideCursor() is None, "the wait cursor is always restored"
     auth.lock()

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QStackedWidget, QTabWidget
 from sqlcipher3.dbapi2 import DatabaseError
 
 import finbreak
-from conftest import _PW
+from conftest import _PW, default_cipher_level, read_cipher_defaults
 from finbreak import crypto
 from finbreak.crypto import (
     ARGON2_MEMORY_KIB,
@@ -1482,7 +1482,7 @@ def test_a_derivation_that_raises_is_not_a_wrong_credential(
 # FIBR-0374 — a dialog deleted just after its derivation reports must not abort #
 # --------------------------------------------------------------------------- #
 _DELETE_AFTER_REPORT = r"""
-import gc, os, sys, time
+import gc, os, sys, threading, time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QApplication
@@ -1493,17 +1493,27 @@ from finbreak.services.auth import AuthService
 from finbreak.ui import _worker
 from finbreak.ui.unlock import UnlockDialog
 
-# Hold the thread open after `done`, as a busy machine does: the signal is
+# Hold the thread open after `done` until something waits for it: the signal is
 # emitted from inside run(), so the thread outlives the slot that handles it.
+# A slot that drops the worker without waiting leaves it running for sure.
+release = threading.Event()
 _run = _worker.DeriveWorker.run
-def _slow_exit(self):
+def _held_run(self):
     _run(self)
-    time.sleep(0.5)
-_worker.DeriveWorker.run = _slow_exit
+    release.wait(30)
+_worker.DeriveWorker.run = _held_run
+_wait = _worker.DeriveWorker.wait
+def _releasing_wait(self, *args):
+    release.set()
+    return _wait(self, *args)
+_worker.DeriveWorker.wait = _releasing_wait
 
 folder = sys.argv[1]
 password = sys.argv[2]
 from pathlib import Path
+from finbreak import paths
+# The suite's window.ini redirect does not reach a child process.
+paths.window_settings_path = lambda: Path(folder) / "window.ini"
 service = AuthService(Path(folder) / "v.db", Path(folder) / "v.kdf.json")
 service.first_run(bytearray(password.encode()), "ZAR")
 service.lock()
@@ -1534,17 +1544,26 @@ def test_FIBR0374_deleting_the_dialog_after_unlock_does_not_abort(tmp_path) -> N
     import subprocess
     import sys
 
+    # A home of its own, so a child that writes outside `tmp_path` shows.
+    home = tmp_path / "home"
+    home.mkdir()
     result = subprocess.run(
         [sys.executable, "-c", _DELETE_AFTER_REPORT, str(tmp_path), _PW.decode()],
         capture_output=True,
         text=True,
         timeout=120,
-        env={**os.environ, "PYTHONPATH": str(Path(finbreak.__file__).parents[1])},
+        env={
+            **os.environ,
+            "HOME": str(home),
+            "PYTHONPATH": str(Path(finbreak.__file__).parents[1]),
+        },
     )
     assert result.returncode == 0 and "SURVIVED" in result.stdout, (
         f"the process died (rc {result.returncode}) deleting an unlock dialog "
         f"whose worker had reported but not yet finished:\n{result.stderr[-2000:]}"
     )
+    # Resolving the real window.ini creates the data folder it would live in.
+    assert not list(home.rglob("finbreak")), "the child reached the real settings"
 
 
 @pytest.mark.parametrize("location", ["", "relative/finbreak"])
@@ -1613,18 +1632,6 @@ def test_FIBR0401_a_failed_connection_setup_closes_the_connection(paths, monkeyp
 _INV14_KEY = b"\x07" * 32
 
 
-def _set_default_cipher_level(level: int) -> None:
-    """``cipher_default_compatibility`` is process-wide: every LATER
-    connection in this process defaults to it (measured, SQLCipher 4.12.0)."""
-    from sqlcipher3 import dbapi2
-
-    conn = dbapi2.connect(":memory:")
-    try:
-        conn.execute(f"PRAGMA cipher_default_compatibility = {level}")
-    finally:
-        conn.close()
-
-
 def _fresh_vault(paths) -> None:
     from finbreak.vault import Vault
 
@@ -1661,6 +1668,15 @@ def _opens_raw_at_level_4(db_path) -> bool:
         conn.close()
 
 
+def test_default_cipher_level_puts_back_what_it_found():
+    """A test that moves the process-wide default must not pin it to 4 on the way
+    out, or a moved library default is hidden from every later test."""
+    with default_cipher_level(3):
+        with default_cipher_level(4):
+            pass
+        assert read_cipher_defaults()["kdf_iter"] == "64000", "left at another level"
+
+
 def test_FIBR0401_no_vault_depends_on_the_library_cipher_default(tmp_path, monkeypatch):
     import finbreak.vault as vault_mod
 
@@ -1669,14 +1685,11 @@ def test_FIBR0401_no_vault_depends_on_the_library_cipher_default(tmp_path, monke
     patched = (tmp_path / "patched.db", tmp_path / "patched.kdf.json")
 
     _fresh_vault(before)
-    try:
-        _set_default_cipher_level(3)
+    with default_cipher_level(3):
         # Leg 1: created at the default, opened after the default moved.
         assert _opens_via_vault(before), "a vault created before the move must open"
         # Leg 2: created while the default is moved.
         _fresh_vault(during)
-    finally:
-        _set_default_cipher_level(4)
     assert _opens_via_vault(during), "a vault created during the move must open"
 
     # Leg 3: the export constant does not decide the level a fresh vault gets.
