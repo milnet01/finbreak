@@ -720,7 +720,6 @@ def _build_release_sandbox(root: Path) -> None:
     for rel, text in {
         "src/finbreak/__init__.py": '__version__ = "1.2.3"\n',
         "pyproject.toml": 'version = "1.2.3"\n',
-        "tests/test_smoke.py": 'assert __version__ == "1.2.3"\n',
         "CHANGELOG.md": "## [1.2.3] - 2026-01-01\n",
         "README.md": "Current version: **1.2.3**\n",
         "packaging/obs/io.github.milnet01.finbreak.metainfo.xml": (

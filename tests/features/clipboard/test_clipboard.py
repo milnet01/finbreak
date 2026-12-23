@@ -252,7 +252,7 @@ def test_INV4_provider_read_live_per_copy(clip):
     assert helper._timer.interval() == 30_000, "the provider is re-read each copy"
 
 
-def test_INV4_a_locked_vault_provider_still_arms_the_default_clear(clip):
+def test_INV4_a_locked_vault_provider_still_arms_the_default_clear(qtbot, clip):
     """The main window's provider reads the vault, so after a lock it raises. The
     copy must still land under a clear at the default timeout — a copy that
     raised after writing left the value on the clipboard for good (FIBR-0497)."""
@@ -265,6 +265,8 @@ def test_INV4_a_locked_vault_provider_still_arms_the_default_clear(clip):
     assert clip.text() == "secret"
     assert helper._timer.isActive(), "a clear is armed although the provider raised"
     assert helper._timer.interval() == DEFAULT_CLIPBOARD_CLEAR_SECONDS * 1000
+    helper._timer.start(0)  # fire it now; the interval is checked above
+    qtbot.waitUntil(lambda: clip.text() == "", timeout=1000)
 
 
 def test_INV4_never_arms_no_timer(clip):
@@ -436,7 +438,7 @@ def test_INV5_settings_save_persists(qtbot, service):
 # INV-9 — the armed clear survives the lock that destroys the view
 # --------------------------------------------------------------------------- #
 def test_INV9_an_armed_clear_survives_the_lock_that_destroys_the_view(
-    qtbot, service, clip, monkeypatch
+    qtbot, service, clip
 ):
     """FIBR-0316 — the third site of the FIBR-0310 R1 rule.
 
@@ -463,11 +465,6 @@ def test_INV9_an_armed_clear_survives_the_lock_that_destroys_the_view(
     from conftest import _pump_deferred_delete
     from finbreak.ui.main_window import MainWindow
 
-    # The shortest timeout the guard can arm; the settings enum's floor is 10s,
-    # which is not a wait a suite can take. Patched before the shell builds the
-    # guard, so the guard's provider is this lambda.
-    monkeypatch.setattr(service, "clipboard_clear_seconds", lambda: 1)
-
     _add_txn(service, "Groceries")
     window = MainWindow(service)
     qtbot.addWidget(window)
@@ -486,6 +483,11 @@ def test_INV9_an_armed_clear_survives_the_lock_that_destroys_the_view(
         "  expected: 'Groceries'\n"
         f"  actual:   {clip.text()!r}"
     )
+    # The settings floor is 10s, too long to wait: shorten the armed timer of
+    # the guard the view really uses. No name is bound to it, so nothing here
+    # keeps it alive past the lock.
+    assert view._clipboard._timer.isActive(), "precondition: a clear is armed"
+    view._clipboard._timer.start(20)
 
     window._lock()
     _pump_deferred_delete()

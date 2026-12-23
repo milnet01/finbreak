@@ -35,6 +35,13 @@ _FILES = (
     "import_wizard.py",
     "import_batch.py",
     "transactions.py",
+    # Tabs with no dialog of their own today, scanned so one cannot gain a
+    # blocking call unseen.
+    "accounts.py",
+    "categories.py",
+    "forecast.py",
+    "recurring.py",
+    "transfers.py",
 )
 # Two tokens, not one (FIBR-0085 INV-6). `.exec(` catches `dialog.exec()`, but a
 # modal `QProgressDialog` driven by a bare `QApplication.processEvents()` loop
@@ -162,27 +169,6 @@ _NOT_CONTENT_WIDGETS: dict[str, str] = {
         "class — which needs a live, unlocked vault behind the paused code — "
         "cannot fire there. Every other dialog main_window opens goes through "
         "its own tracked, non-blocking _open_dialog slot."
-    ),
-    # -- content-widget tabs that own no dialog at all (inline forms, or -------
-    #    direct-apply actions with no modal step) --------------------------- #
-    "accounts.py": (
-        "AccountsWidget: the Accounts tab; its add/edit form is inline in the "
-        "widget, not a QDialog at all — no pop-up to guard."
-    ),
-    "categories.py": (
-        "CategoriesWidget: the Categories tab; its add/edit form is inline in "
-        "the widget, not a QDialog — no pop-up to guard."
-    ),
-    "forecast.py": (
-        "ForecastWidget: the Forecast tab; presentation-only, no dialog and no pop-up."
-    ),
-    "recurring.py": (
-        "RecurringWidget: the Recurring tab; its own docstring says actions "
-        "apply directly — 'no modal' — no QDialog at all."
-    ),
-    "transfers.py": (
-        "TransfersWidget: the Transfers tab; its own docstring says actions "
-        "apply directly — 'no modal' — no QDialog at all."
     ),
     # -- pure helpers: no QDialog, no pop-up ----------------------------------- #
     "_amount.py": (

@@ -1,11 +1,13 @@
-"""Smoke test: the placeholder package imports and exposes its version.
+"""Smoke test: the package imports, and its version is the packaged one."""
 
-Keeps the suite collectable and green on the empty project (FIBR-0001 INV-3)
-before any feature code exists.
-"""
+import tomllib
+from pathlib import Path
 
 import finbreak
 
+_PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
+
 
 def test_package_imports():
-    assert finbreak.__version__ == "1.1.0"
+    project = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))["project"]
+    assert finbreak.__version__ == project["version"]

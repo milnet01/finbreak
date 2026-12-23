@@ -228,7 +228,7 @@ number is written is owned elsewhere; this file owns only what it means.
 | § 5 conditions 1–3 | **nothing** — a roadmap survey, not a check |
 | § 5 condition 4 | file existence; tracked by FIBR-0237 |
 | § 5 condition 5 | `/feature-review` run against the README's claims |
-| Version lockstep (owned by `releases.md` § 1) | `.claude/bump.json` + `tests/test_smoke.py`'s `__version__` assertion |
+| Version lockstep (owned by `releases.md` § 1) | `.claude/bump.json`'s `post_check`, and `tests/test_smoke.py`, which compares `__version__` with `pyproject.toml` |
 
 **Most rows read "nothing", and that is the honest state rather than an
 oversight.** Choosing a version number is a judgement about impact, and no

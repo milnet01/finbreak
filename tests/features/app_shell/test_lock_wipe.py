@@ -22,7 +22,13 @@ from pathlib import Path
 import pytest
 import shiboken6
 from PySide6.QtCharts import QChartView
-from PySide6.QtCore import QAbstractItemModel, QModelIndex, QObject, Qt
+from PySide6.QtCore import (
+    QAbstractItemModel,
+    QCoreApplication,
+    QModelIndex,
+    QObject,
+    Qt,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -72,11 +78,11 @@ def _add(svc: AuthService, account_id: int, when: date, minor: int, desc: str) -
     )
 
 
-def _seed(svc: AuthService) -> None:
+def _seed(svc: AuthService) -> date:
     """Marker data every data tab shows: a recurring series (one confirmed, one
     suggested), a transfer pair confirmed and one suggested, and an account whose
     name and bank carry the marker (the bank also feeds a text box's suggestion
-    list, FIBR-0283)."""
+    list, FIBR-0283). Returns the day the dates are counted back from."""
     today = date.today()
     first = AccountRepository(svc.vault.connection).list_all()[0].id
     other = (
@@ -99,6 +105,7 @@ def _seed(svc: AuthService) -> None:
     older = today - timedelta(days=75)
     _add(svc, first, older, -70000, f"{MARK} to savings again")
     _add(svc, other, older, 70000, f"{MARK} from cheque again")
+    return today
 
 
 def _holds_marker(value: str) -> bool:
@@ -217,13 +224,14 @@ def _survivors(root: QWidget) -> list[str]:
     return sorted(set(hits))
 
 
-def _unlocked(qtbot, service) -> MainWindow:
+def _unlocked(qtbot, service) -> tuple[MainWindow, date]:
+    """The unlocked, seeded window and the day `_seed` counted back from."""
     service.first_run(bytearray(_PW), "ZAR")
-    _seed(service)
+    today = _seed(service)
     window = MainWindow(service)
     qtbot.addWidget(window)
     window._enter_unlocked()
-    return window
+    return window, today
 
 
 def _workspace(window: MainWindow) -> QTabWidget:
@@ -236,7 +244,7 @@ def _workspace(window: MainWindow) -> QTabWidget:
 
 
 def test_row30_lock_leaves_no_decrypted_value_in_any_tab(qtbot, service):
-    window = _unlocked(qtbot, service)
+    window, _ = _unlocked(qtbot, service)
     workspace = _workspace(window)
     for index in range(workspace.count()):  # every tab refreshes on activation
         workspace.setCurrentIndex(index)
@@ -263,14 +271,13 @@ def test_FIBR0456_lock_forgets_the_transaction_date_span(qtbot, service):
     transaction dates (FIBR-0327). The lock wipe clears a QDateEdit's inner
     line edit, which empties the visible text but not the stored date, so
     ``date()`` still answered with two values read from the vault."""
-    window = _unlocked(qtbot, service)
+    window, today = _unlocked(qtbot, service)
     workspace = _workspace(window)
     for index in range(workspace.count()):
         workspace.setCurrentIndex(index)
     date_from = workspace.findChild(QDateEdit, "txn_date_from")
     date_to = workspace.findChild(QDateEdit, "txn_date_to")
     assert date_from is not None and date_to is not None
-    today = date.today()
     assert date_from.date().toPython() == today - timedelta(days=92), (
         "precondition: the picker must hold the earliest seeded date"
     )
@@ -303,7 +310,7 @@ def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, ste
 
     The preview case is the one FIBR-0496 found open: the drafts, and the date
     samples read from a column the user picked, outlived the lock."""
-    window = _unlocked(qtbot, service)
+    window, _ = _unlocked(qtbot, service)
     window._open_import()
     wizard = window._live
     assert isinstance(wizard, ImportWizardWidget)
@@ -313,7 +320,9 @@ def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, ste
         wizard._select_files(
             [_statement(tmp_path, "a.csv"), _statement(tmp_path, "b.csv")]
         )
-        qtbot.waitUntil(lambda: len(wizard._batch_review._files) == 2, timeout=5000)
+        # "review" is scan finished; the files are listed before it starts.
+        qtbot.waitUntil(lambda: wizard._batch_phase == "review", timeout=5000)
+        assert len(wizard._batch_review._files) == 2
     elif step == "preview":
         # A saved layout takes one file straight to the preview step.
         ImportService(service.vault).save_profile("layout", _HEADER, _MAPPING)
@@ -327,6 +336,9 @@ def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, ste
     assert before, "precondition: the wizard must hold the parsed statement"
 
     service._on_idle_timeout()
+    # A turn still queued must not put the data back. Not qtbot.wait, which
+    # would also delete the wizard.
+    QCoreApplication.processEvents()
 
     assert shiboken6.isValid(wizard), "the deferred-delete window is the subject"
     survived = _survivors(wizard)

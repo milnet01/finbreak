@@ -530,7 +530,7 @@ def test_INV7_status_bar_count_and_messages(qtbot, service):
     count = window.findChild(QLabel, "status_txn_count")
     assert count is not None
     assert not count.isHidden()
-    assert "1" in count.text(), "the count reflects the one transaction"
+    assert count.text() == "1 transaction(s)"
 
     window._status("Working…")  # a transient message (a tr()-wrapped literal)
     assert window.statusBar().currentMessage() == "Working…"
@@ -565,7 +565,6 @@ def test_INV8a_donate_opens_exact_urls(qtbot, service, monkeypatch):
         main_window.DONATE_PATREON,
         main_window.DONATE_PAYBRU,
     ]
-    assert len(calls) == 3, "the three Donate items are the sole openUrl callers"
 
 
 def test_INV8a_funding_yml_in_sync():
@@ -847,7 +846,16 @@ def test_FIBR0105_format_amount_defaults_to_minus(qtbot):
 # --------------------------------------------------------------------------- #
 # FIBR-0153 — symbol (not ISO code) + one space in the Amount string
 # --------------------------------------------------------------------------- #
-def test_FIBR0153_INV1_symbol_not_code(qtbot):
+@pytest.fixture
+def en_us_locale():
+    """Pin the default locale: `_format_amount` writes the digits it gives."""
+    previous = QLocale()
+    QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
+    yield
+    QLocale.setDefault(previous)
+
+
+def test_FIBR0153_INV1_symbol_not_code(qtbot, en_us_locale):
     """INV-1: a formatted amount begins with the display symbol (R for ZAR), never
     the ISO code."""
     rendered = format_amount(Decimal("1234.49"), "ZAR")
@@ -855,7 +863,7 @@ def test_FIBR0153_INV1_symbol_not_code(qtbot):
     assert "ZAR" not in rendered, rendered
 
 
-def test_FIBR0153_INV2_exactly_one_space(qtbot):
+def test_FIBR0153_INV2_exactly_one_space(qtbot, en_us_locale):
     """INV-2: exactly one U+0020 between the symbol and the first magnitude digit."""
     rendered = format_amount(Decimal("1234.49"), "ZAR")
     assert re.match(r"^R 1", rendered), rendered
@@ -899,7 +907,7 @@ def test_FIBR0153_INV4_sign_wraps_whole_body(qtbot):
         QLocale.setDefault(previous)
 
 
-def test_FIBR0153_INV5_unknown_code_degrades(qtbot):
+def test_FIBR0153_INV5_unknown_code_degrades(qtbot, en_us_locale):
     """INV-5: an unmapped code falls back to the code itself, no crash."""
     rendered = format_amount(Decimal("1"), "XYZ")
     assert rendered.startswith("XYZ "), rendered

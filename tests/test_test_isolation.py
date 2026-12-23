@@ -25,6 +25,7 @@ _TESTS = Path(__file__).resolve().parent
 
 def _real_app_data_location() -> str:
     """Where AppDataLocation points with test mode OFF -- the user's real one."""
+    previous = QCoreApplication.applicationName()
     QCoreApplication.setApplicationName(paths.APP_NAME)
     QStandardPaths.setTestModeEnabled(False)
     try:
@@ -33,6 +34,7 @@ def _real_app_data_location() -> str:
         )
     finally:
         QStandardPaths.setTestModeEnabled(True)
+        QCoreApplication.setApplicationName(previous)
 
 
 def test_the_data_dir_is_not_the_users_real_one() -> None:

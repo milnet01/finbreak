@@ -389,28 +389,27 @@ def test_FIBR0327_no_ui_module_reads_the_os_clock_directly():
     )
 
 
-def test_manual_entry_defaults_to_the_pinned_zones_day(qtbot, service):
+def test_manual_entry_defaults_to_the_pinned_zones_day(qtbot, service, monkeypatch):
     """Full audit 2026-09-27, row 11: the Add-transaction dialog opened on the
-    machine's day, not the user's. Pins whichever of two far-apart zones is on a
-    different day from the machine right now -- Kiritimati (UTC+14) and Niue
-    (UTC-11) are always a day apart, so at most one shares the system day."""
+    machine's day, not the user's. Freezes the clock, so no midnight can fall
+    between the dialog's read and the expected day, and pins a zone that is on
+    another day than the system's."""
     import finbreak.datetime_format as dtf
     from finbreak.datetime_format import today_in
     from finbreak.ui.manual_entry import ManualEntryDialog
 
-    system_day = today_in(DATETIME_SYSTEM)
-    zone = next(
-        z for z in ("Pacific/Kiritimati", "Pacific/Niue") if today_in(z) != system_day
-    )
+    _freeze_app_clock(monkeypatch, _FROZEN_UTC)
+    zone = _zone_off_the_system_day()
+    expected = today_in(zone)
     dtf.set_app_timezone(zone)
     try:
         dialog = ManualEntryDialog(service)
         qtbot.addWidget(dialog)
         shown = dialog._date.date()
         assert (shown.year(), shown.month(), shown.day()) == (
-            today_in(zone).year,
-            today_in(zone).month,
-            today_in(zone).day,
+            expected.year,
+            expected.month,
+            expected.day,
         ), f"the dialog opened on {shown.toString()}, not {zone}'s day"
     finally:
         dtf.set_app_timezone(DATETIME_SYSTEM)
