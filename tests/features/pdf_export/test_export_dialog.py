@@ -261,3 +261,12 @@ def test_FIBR0504_an_ampersand_in_an_account_name_is_shown(qtbot):
     check = d._account_checks[3]
     assert check.shortcut().isEmpty()
     assert check.text().replace("&&", "&") == "Mine & Yours"
+
+
+def test_FIBR0504_an_ampersand_in_the_remember_box_is_shown(qtbot):
+    from finbreak.ui.password_dialog import PasswordDialog
+
+    dialog = PasswordDialog("Mine & Yours")
+    qtbot.addWidget(dialog)
+    assert dialog._remember.shortcut().isEmpty()
+    assert "Mine && Yours" in dialog._remember.text()

@@ -129,6 +129,15 @@ def replace_chart(view: QChartView, chart: QChart) -> None:
         old.deleteLater()
 
 
+def retint_chart(chart: QChart, text: QColor) -> None:
+    """Give a drawn chart's title, legend and axis labels the colour ``text``. The
+    builders set them once, so a live theme switch left them behind (FIBR-0573)."""
+    chart.setTitleBrush(text)
+    chart.legend().setLabelColor(text)
+    for axis in chart.axes():
+        axis.setLabelsColor(text)
+
+
 def build_donut_chart(
     spending: list[CategorySpend],
     uncat_label: str,

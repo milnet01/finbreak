@@ -384,3 +384,17 @@ def test_FIBR0504_a_month_of_transfers_or_income_only_is_not_zero_spend(
 
     alerts = AlertService(service.vault).alerts(_TODAY)
     assert _by_kind(alerts, AlertKind.CATEGORY_SPIKE) == []
+
+
+def test_FIBR0504_a_missing_category_raises_no_nameless_alert(service) -> None:
+    """Corrupt data: the alert came up with nothing before "spending is up"."""
+    a = _acct(service)
+    conn = service.vault.connection
+    conn.execute("PRAGMA foreign_keys = OFF")
+    for month, amount in (("03", -1), ("04", -1), ("05", -1), ("06", -3)):
+        _add(service, a, f"2026-{month}-20", amount * 100_000, f"M{month}")
+    conn.execute("UPDATE transactions SET category_id = 999999")
+    conn.commit()
+
+    alerts = AlertService(service.vault).alerts(_TODAY)
+    assert _by_kind(alerts, AlertKind.CATEGORY_SPIKE) == []

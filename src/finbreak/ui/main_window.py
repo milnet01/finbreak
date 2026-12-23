@@ -141,6 +141,7 @@ from finbreak.ui.backup_export import BackupExportDialog
 from finbreak.ui.backup_restore import BackupRestoreDialog
 from finbreak.ui.backup_verify import BackupVerifyDialog
 from finbreak.ui.categories import CategoriesWidget
+from finbreak.ui.charts import retint_chart
 from finbreak.ui.export_dialog import ExportDialog
 from finbreak.ui.first_run import FirstRunDialog
 from finbreak.ui.forecast import ForecastWidget
@@ -505,7 +506,7 @@ class MainWindow(QMainWindow):
         # populated; only when a controller is present (D10).
         if self._theme is not None:
             self._theme.themeChanged.connect(self._retint_toolbar_icons)
-            self._theme.themeChanged.connect(self._redraw_charts)
+            self._theme.themeChanged.connect(self._retint_charts)
         if self._language is not None:
             self._language.languageChanged.connect(self._on_language_changed)
         self._build_content()
@@ -760,18 +761,14 @@ class MainWindow(QMainWindow):
         for name, action in self._icon_actions.items():
             action.setIcon(toolbar_icon(name))
 
-    def _redraw_charts(self) -> None:
-        """Redraw the charts on show, which take their label colour from the
-        palette as they are drawn (FIBR-0573). A hidden tab redraws when shown."""
+    def _retint_charts(self) -> None:
+        """Recolour every chart's labels in place (FIBR-0573). A refresh would do
+        it too, but collapses the breakdown lists the user has opened."""
         if self._workspace is None or not shiboken6.isValid(self._workspace):
             return
-        index = self._workspace.currentIndex()
-        if index not in (_TAB_HOME, _TAB_FORECAST):
-            return
-        try:
-            self._refresh_tab(index)
-        except VaultLockedError:
-            return  # an auto-lock got in first; unlock rebuilds the workspace
+        text = self._workspace.palette().text().color()
+        for view in self._workspace.findChildren(QChartView):
+            retint_chart(view.chart(), text)
 
     # --- content + status --------------------------------------------------- #
     def _build_content(self) -> None:

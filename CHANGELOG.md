@@ -58,7 +58,7 @@ signaling per
   damaged category no longer stops you choosing any category.
 
 - **Chart labels stay readable when you switch theme** (FIBR-0573)
-  Home and Forecast kept the old theme's label colour until you left the tab.
+  Charts on Home and Forecast kept the old theme's label colour until redrawn.
 
 - **Fewer false spending alerts, and clearer reports** (FIBR-0504)
   A month holding only transfers or income no longer counts as a month you spent

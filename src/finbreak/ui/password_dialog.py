@@ -48,7 +48,8 @@ class PasswordDialog(QDialog):
         self._remember = QCheckBox(
             remember_text
             or self.tr("Remember this password for {account}").format(
-                account=account_name
+                # Doubled, or Qt reads "&" as a shortcut marker and hides it.
+                account=account_name.replace("&", "&&")
             )
         )
         buttons = QDialogButtonBox(

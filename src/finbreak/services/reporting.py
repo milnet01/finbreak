@@ -229,17 +229,19 @@ class ReportingService:
         scope_currency(self._conn, account_ids)  # FIBR-0087 INV-7
         start, end = resolve_period(prefs, today)
         excluded = self._excluded()
+        # Names resolved once (grouping is by id, so two same-named leaves under
+        # different parents stay distinct).
+        names = {c.id: c.name for c in CategoryRepository(self._conn).list_all()}
         by_id: dict[int | None, int] = {}
         for txn_id, _occurred, amount_minor, category_id in ReportingRepository(
             self._conn
         ).rows_in_range(start.isoformat(), end.isoformat(), account_ids):
             if txn_id in excluded or amount_minor >= 0:
                 continue
-            by_id[category_id] = by_id.get(category_id, 0) + -amount_minor
-        # Resolve leaf names once (grouping is by id, so two same-named leaves under
-        # different parents stay distinct). A deleted category resets its rows to
-        # NULL (FIBR-0010 INV-7), so no live category_id is ever an orphan here.
-        names = {c.id: c.name for c in CategoryRepository(self._conn).list_all()}
+            # A category that no longer exists (corrupt data) counts as none, as in
+            # the drill-down, or its wedge would have no name.
+            known = category_id if category_id in names else None
+            by_id[known] = by_id.get(known, 0) + -amount_minor
         exponent = read_minor_unit_exponent(self._conn)
         categorised = sorted(
             ((cat_id, minor) for cat_id, minor in by_id.items() if cat_id is not None),
@@ -248,7 +250,7 @@ class ReportingService:
         result = [
             CategorySpend(
                 category_id=cat_id,
-                name=names.get(cat_id, ""),
+                name=names[cat_id],
                 amount=to_display_decimal(minor, exponent),
             )
             for cat_id, minor in categorised

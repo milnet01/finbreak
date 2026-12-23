@@ -289,6 +289,7 @@ class AlertService:
 
         excluded = TransferDetectionService(self._vault).confirmed_transfer_txn_ids()
         repo = ReportingRepository(self._conn)
+        names = {c.id: c.name for c in CategoryRepository(self._conn).list_all()}
         # per (year, month) -> {category_id -> summed OUT magnitude}
         totals: dict[tuple[int, int], dict[int, int]] = {}
         # Months holding at least one spend row that is no transfer. A prior month
@@ -306,12 +307,11 @@ class AlertService:
                 if txn_id in excluded or amount_minor >= 0:
                     continue
                 has_data.add(ym)
-                if category_id is None:
+                if category_id not in names:  # none, or missing (corrupt data)
                     continue
                 bucket[category_id] = bucket.get(category_id, 0) + -amount_minor
             totals[ym] = bucket
 
-        names = {c.id: c.name for c in CategoryRepository(self._conn).list_all()}
         current = totals[(cur_year, cur_month)]
         category_ids: set[int] = set()
         for bucket in totals.values():
@@ -319,7 +319,7 @@ class AlertService:
         inputs = [
             CategorySpikeInput(
                 category_id=cid,
-                category_name=names.get(cid, ""),
+                category_name=names[cid],
                 current_minor=current.get(cid, 0),
                 prior_minor=tuple(
                     totals[ym].get(cid, 0) for ym in priors if ym in has_data

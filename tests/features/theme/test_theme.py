@@ -20,6 +20,7 @@ from finbreak import paths
 from finbreak.datetime_format import today as app_today
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
+from finbreak.services.reporting import MODE_CURRENT_MONTH
 from finbreak.services.transactions import TransactionService
 from finbreak.ui import theme
 from finbreak.ui.main_window import MainWindow
@@ -706,35 +707,40 @@ def test_INV11_stylesheet_has_row_highlight_selectors():
     assert theme.THEMES["midnight"].tokens.accent_soft.name() in ss
 
 
-@pytest.mark.parametrize("tab", ["home", "forecast"])
-def test_FIBR0573_charts_on_show_follow_a_live_theme_switch(
-    qtbot, service, theme_isolation, tab
-):
+def test_FIBR0573_charts_follow_a_live_theme_switch(qtbot, service, theme_isolation):
     """A chart takes its label colour as it is drawn, so a switch from dark to
-    light left the labels nearly invisible."""
+    light left the labels nearly invisible. Charts on a hidden tab change too, and
+    a list the user has opened stays open."""
     account = AccountService(service.vault).list_accounts()[0]
     TransactionService(service.vault).add_transaction(
-        account.id, app_today().isoformat(), "-10.00", "x"
+        account.id, app_today().replace(day=1).isoformat(), "-10.00", "x"
     )
     controller = theme.ThemeController(_app())
     controller.set_theme("midnight")
     window = MainWindow(service, theme_controller=controller)
     qtbot.addWidget(window)
     window._enter_unlocked()
-    workspace = window._workspace
-    assert workspace is not None
+    home, forecast = window._home_tab, window._forecast_tab
+    assert home is not None and forecast is not None
+    home._period_selector.setCurrentIndex(
+        home._period_selector.findData(MODE_CURRENT_MONTH)
+    )
+    forecast.refresh()
+    opened = home._columns["expenditure"].tree.topLevelItem(0)
+    assert opened is not None
+    opened.setExpanded(True)
 
-    def label_colour() -> QColor:
-        if tab == "home":
-            assert window._home_tab is not None
-            return window._home_tab._trend_chart.chart().legend().labelColor()
-        assert window._forecast_tab is not None
-        return window._forecast_tab._chart_view.chart().axes()[0].labelsColor()
+    def label_colours() -> set[str]:
+        trend, future = home._trend_chart.chart(), forecast._chart_view.chart()
+        pie = home._columns["expenditure"].pie.chart()
+        legends = [chart.legend().labelColor() for chart in (trend, pie)]
+        axes = [axis.labelsColor() for axis in (*trend.axes(), *future.axes())]
+        assert len(axes) == 4
+        return {colour.name() for colour in (*legends, *axes)}
 
-    page = window._home_tab if tab == "home" else window._forecast_tab
-    assert page is not None
-    workspace.setCurrentWidget(page)
-    dark = label_colour()
-
+    before = label_colours()
     controller.set_theme("ledger")
-    assert label_colour() == page.palette().text().color() != dark
+    after = home.palette().text().color().name()
+    assert label_colours() == {after}
+    assert before != {after}
+    assert opened.isExpanded()

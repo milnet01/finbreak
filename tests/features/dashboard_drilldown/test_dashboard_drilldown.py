@@ -398,7 +398,7 @@ def test_INV7_mixed_category_and_merchant_tie_reaches_the_string_key(service):
 
 def test_INV4_category_cycle_terminates_and_keeps_the_row(service):
     """Corrupt data — a category parent cycle X→Y→X (reachable by re-parenting X
-    under its own child; CategoryService has no descendant guard) — must NOT hang or
+    under its own child; CategoryService refuses to) — must NOT hang or
     RecursionError the dashboard. Both the top-of-chain climb and the child recursion
     break the cycle with a visited set; the row is still counted (INV-1, no drop)."""
     a, _b = _two_accounts(service)
@@ -830,3 +830,5 @@ def test_FIBR0504_a_row_of_a_missing_category_is_uncategorised(service):
         == Decimal("300.00")
     )
     assert _child(spending, _LABELS.uncategorised).amount == Decimal("300.00")
+    (wedge,) = reporting.spending_by_category(_JAN, None, _TODAY)
+    assert (wedge.category_id, wedge.amount) == (None, Decimal("300.00"))
