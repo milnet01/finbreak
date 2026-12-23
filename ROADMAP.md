@@ -8740,63 +8740,11 @@ on the § 2 surface.
   Source: cut-release-1.1.0-ci-docker-2026-11-18.
   Lanes: tests.
 
-## v1.2.0 — Import breadth
+## v1.2.0 — Safer backups and per-account currency
 
-More statements import with less work: further per-bank readers, credit-card and
-Family E account auto-detect, looser masked-number matching, the up-front
-duplicate warning, per-account currency, and the bank field with
-bank-as-matching-signal. Every schema change in this minor is additive with an
-automatic forward migration, which § 2's carve-out says is not a break.
-
-- 📋 [FIBR-0074] **Dedicated per-bank PDF readers for ABSA / Nedbank / FNB (needs real anonymised sample statements).**
-  Today ABSA/Nedbank/FNB statements CAN already be imported two ways: (1) their CSV/OFX exports (most reliable), and (2) the generic PDF table-extractor (pdf_importer.py) for any PDF with ruled transaction tables, via the column-mapping step. A DEDICATED zero-config text-layer reader like standard_bank.py (auto-detect + no mapping) needs REAL anonymised sample statements per bank to build and validate — the SB reader (FIBR-0050) required 6 real statements to catch layout edge cases; synthetic dummy PDFs exercise code paths but don't validate real-world layouts. Blocked on the user providing (or the project sourcing) a few real anonymised statements per bank. Until then, the generic extractor + CSV/OFX cover these banks.
-  Sample search 2026-11-18 (user request): no bank publishes a mock
-  statement. The only usable public samples are FNB's: two MIT-licensed
-  fixtures in github.com/sellomkantjwa/fnb-statement-extractor
-  (test/fixtures/sample-statement.pdf, current account;
-  sample-credit-card.pdf). Each was redrawn from a real FNB statement:
-  the layout and dates are kept, and every description and figure is
-  fictitious but still reconciles. They have a text layer. Its
-  scripts/sample-statements/redraw.js is a route to fictitious copies
-  of our own real statements. Nothing usable was found for ABSA,
-  Nedbank, Capitec, Discovery, TymeBank or Investec. The Scribd uploads
-  are real customers' statements: never use them.
-  **Layman:** Zero-config PDF import for the other big SA banks, the way Standard Bank statements already import without mapping columns.
-  Kind: feature.
-  Source: user-request-2026-07-10.
-
-- 📋 [FIBR-0240] **Credit-card statement account auto-detect — needs a stable card identifier.**
-  Deferred from FIBR-0086 (§9). Standard Bank credit-card statements (importer Family C) are EXCLUDED from import auto-detect because neither number on the page is usable as a matching key. The text after the statement's `account number` label is the DEBIT-ORDER account (the current account that pays the card) — measured 2026-08-06 across 13 real statements, where it normalises to exactly the user's current-account number, so matching on it would file every card statement under the current account. The card's own identifier is a masked PAN (printed as `Account NNNN **** **** NNNN`) which is NOT stable: the same corpus shows it changing mid-sequence on a card reissue — four statements carry one PAN, the following nine carry another. Revisit if SB starts printing a non-PAN account number on the statement, or if the user accepts re-entering the last four digits after each reissue. Until then credit-card imports keep the manual account pick.
-  **Layman:** Credit-card statements still need you to pick the account by hand — the number printed on them belongs to the account that pays the card, not to the card itself.
-  Kind: feature.
-  Source: spec-FIBR-0086-2026-08-06 (measured against 13 real SBSA credit-card statements).
-
-- 📋 [FIBR-0241] **Masked / trailing-digit account matching on import.**
-  Deferred from FIBR-0086 (§3 decision 3, §9). The FIBR-0086 bullet originally asked to match on TRAILING digits when a statement masks its account number (e.g. "xxxx1234"). Measured 2026-08-06 across 48 real Standard Bank statements: NO statement presents a masked number as its OWN identifier. The only masked self-identifier is the credit-card PAN, which FIBR-0232 excludes for separate reasons; every other masked string in the corpus (printed as `*****NNNNNNN`) is a COUNTERPARTY inside a transaction row, which must never be matched on. So the loosened matching path had nothing to exercise it and was left unbuilt rather than shipped untested. Revisit trigger: the first real statement or OFX file whose own identifier is masked.
-  **Layman:** If a bank ever prints only the last few digits of its own account number, finbreak will need a looser matching rule — no statement we have does that today.
-  Kind: feature.
-  Source: spec-FIBR-0086-2026-08-06 (48-statement corpus measurement).
-
-- 📋 [FIBR-0242] **Account auto-detect for statement Family E.**
-  Deferred from FIBR-0086 (§4.2, §9). FIBR-0086 enables header account-number extraction for importer families A, B and D. Family E (the Current-account "Payments / Deposits" layout added by FIBR-0190) is omitted because no Family E statement exists in the user's 48-file corpus — it would be expected to print a Family-A-style `Account Number` label, but including it would ship an untested claim about a layout nobody has seen. Add `Family.E` to `_ACCOUNT_NUMBER_FAMILIES` in `importers/standard_bank.py` and add a synthetic extraction test once a real Family E statement is available to measure against.
-  **Layman:** One statement layout is left out of automatic account-filing because we have no real example of it to check against.
-  Kind: feature.
-  Source: spec-FIBR-0086-2026-08-06.
-
-- 📋 [FIBR-0243] **OFX account-type prefill — map &lt;ACCTTYPE&gt; onto finbreak's account types.**
-  Deferred from FIBR-0086 (§4.1, §9). `models.OfxAccountInfo` already carries
-  `account_type` straight from ofxparse, and the FIBR-0086 roadmap bullet asks
-  for "type/currency where available" — but FIBR-0086 deliberately leaves the
-  create-account type prefill empty for OFX imports. Reason: the OFX
-  `&lt;ACCTTYPE&gt;` vocabulary (CHECKING, SAVINGS, MONEYMRKT, CREDITLINE, ...)
-  does not map onto this app's account types without a translation table nobody
-  has validated against real files, and a WRONG prefilled type is worse than an
-  empty one the user fills in — it looks authoritative. Build the mapping when
-  there are real OFX files to validate it against; the corpus that grounded
-  FIBR-0086 is 48 PDFs and contains none.
-  **Layman:** When importing an OFX file, finbreak could guess whether an account is a cheque or savings account — it doesn't yet, because guessing wrong is worse than leaving it blank.
-  Kind: feature.
-  Source: spec-FIBR-0086-2026-08-06 cold-eyes loop 2.
+Released 2026-12-23. Its fixes are filed under Full-review fixes (2026-11-28);
+CHANGELOG.md lists everything it shipped. FIBR-0088, FIBR-0283 and FIBR-0284
+below shipped earlier, in 1.1.0.
 
 - ✅ [FIBR-0088] **Detect an already-imported statement up front (content hash) — warn before re-importing.**
   User wants an early 'already imported?' check that short-circuits BEFORE the per-transaction dedup (saving redundant work). Partly plumbed already: statements store source_filename and statement_periods has id_for_span (account+period existence check). Robust key = a CONTENT HASH (SHA-256 of the file bytes): detects a re-import of the IDENTICAL file regardless of filename — filename alone is unreliable (same file renamed; or two different files both named 'statement.pdf'). Add a file_hash column (schema migration, currently v7), compute it at import start, and if it matches a prior import WARN the user with an import-anyway option (a corrected re-issue is a legit re-import) rather than silently skipping. The existing account+period match (id_for_span) is a softer secondary signal. COMPLEMENTS, not replaces, transaction dedup (INV-6), which still catches overlapping-but-different files. Primarily a UX safeguard against accidental re-import; the CPU saving is a bonus. Also gives FIBR-0085 (batch import) its per-file 'already imported -> skipped' outcome. Deps: FIBR-0007/0008/0009 (importers), FIBR-0052 (statement provenance).
@@ -9009,6 +8957,64 @@ automatic forward migration, which § 2's carve-out says is not a break.
   Source: user-request-2026-08-19 (adjacency raised while filing FIBR-0283).
   Lanes: services, importers, ui.
 
+## 1.3.0 — Import breadth
+
+More statements import with less work: further per-bank readers, credit-card and
+Family E account auto-detect, looser masked-number matching, OFX account types,
+a statement's currency checked against its account, and your own exchange rate
+for one combined total. Planned as v1.2.0 until 2026-12-23, when 1.2.0 shipped
+without these items.
+
+- 📋 [FIBR-0074] **Dedicated per-bank PDF readers for ABSA / Nedbank / FNB (needs real anonymised sample statements).**
+  Today ABSA/Nedbank/FNB statements CAN already be imported two ways: (1) their CSV/OFX exports (most reliable), and (2) the generic PDF table-extractor (pdf_importer.py) for any PDF with ruled transaction tables, via the column-mapping step. A DEDICATED zero-config text-layer reader like standard_bank.py (auto-detect + no mapping) needs REAL anonymised sample statements per bank to build and validate — the SB reader (FIBR-0050) required 6 real statements to catch layout edge cases; synthetic dummy PDFs exercise code paths but don't validate real-world layouts. Blocked on the user providing (or the project sourcing) a few real anonymised statements per bank. Until then, the generic extractor + CSV/OFX cover these banks.
+  Sample search 2026-11-18 (user request): no bank publishes a mock
+  statement. The only usable public samples are FNB's: two MIT-licensed
+  fixtures in github.com/sellomkantjwa/fnb-statement-extractor
+  (test/fixtures/sample-statement.pdf, current account;
+  sample-credit-card.pdf). Each was redrawn from a real FNB statement:
+  the layout and dates are kept, and every description and figure is
+  fictitious but still reconciles. They have a text layer. Its
+  scripts/sample-statements/redraw.js is a route to fictitious copies
+  of our own real statements. Nothing usable was found for ABSA,
+  Nedbank, Capitec, Discovery, TymeBank or Investec. The Scribd uploads
+  are real customers' statements: never use them.
+  **Layman:** Zero-config PDF import for the other big SA banks, the way Standard Bank statements already import without mapping columns.
+  Kind: feature.
+  Source: user-request-2026-07-10.
+
+- 📋 [FIBR-0240] **Credit-card statement account auto-detect — needs a stable card identifier.**
+  Deferred from FIBR-0086 (§9). Standard Bank credit-card statements (importer Family C) are EXCLUDED from import auto-detect because neither number on the page is usable as a matching key. The text after the statement's `account number` label is the DEBIT-ORDER account (the current account that pays the card) — measured 2026-08-06 across 13 real statements, where it normalises to exactly the user's current-account number, so matching on it would file every card statement under the current account. The card's own identifier is a masked PAN (printed as `Account NNNN **** **** NNNN`) which is NOT stable: the same corpus shows it changing mid-sequence on a card reissue — four statements carry one PAN, the following nine carry another. Revisit if SB starts printing a non-PAN account number on the statement, or if the user accepts re-entering the last four digits after each reissue. Until then credit-card imports keep the manual account pick.
+  **Layman:** Credit-card statements still need you to pick the account by hand — the number printed on them belongs to the account that pays the card, not to the card itself.
+  Kind: feature.
+  Source: spec-FIBR-0086-2026-08-06 (measured against 13 real SBSA credit-card statements).
+
+- 📋 [FIBR-0241] **Masked / trailing-digit account matching on import.**
+  Deferred from FIBR-0086 (§3 decision 3, §9). The FIBR-0086 bullet originally asked to match on TRAILING digits when a statement masks its account number (e.g. "xxxx1234"). Measured 2026-08-06 across 48 real Standard Bank statements: NO statement presents a masked number as its OWN identifier. The only masked self-identifier is the credit-card PAN, which FIBR-0232 excludes for separate reasons; every other masked string in the corpus (printed as `*****NNNNNNN`) is a COUNTERPARTY inside a transaction row, which must never be matched on. So the loosened matching path had nothing to exercise it and was left unbuilt rather than shipped untested. Revisit trigger: the first real statement or OFX file whose own identifier is masked.
+  **Layman:** If a bank ever prints only the last few digits of its own account number, finbreak will need a looser matching rule — no statement we have does that today.
+  Kind: feature.
+  Source: spec-FIBR-0086-2026-08-06 (48-statement corpus measurement).
+
+- 📋 [FIBR-0242] **Account auto-detect for statement Family E.**
+  Deferred from FIBR-0086 (§4.2, §9). FIBR-0086 enables header account-number extraction for importer families A, B and D. Family E (the Current-account "Payments / Deposits" layout added by FIBR-0190) is omitted because no Family E statement exists in the user's 48-file corpus — it would be expected to print a Family-A-style `Account Number` label, but including it would ship an untested claim about a layout nobody has seen. Add `Family.E` to `_ACCOUNT_NUMBER_FAMILIES` in `importers/standard_bank.py` and add a synthetic extraction test once a real Family E statement is available to measure against.
+  **Layman:** One statement layout is left out of automatic account-filing because we have no real example of it to check against.
+  Kind: feature.
+  Source: spec-FIBR-0086-2026-08-06.
+
+- 📋 [FIBR-0243] **OFX account-type prefill — map &lt;ACCTTYPE&gt; onto finbreak's account types.**
+  Deferred from FIBR-0086 (§4.1, §9). `models.OfxAccountInfo` already carries
+  `account_type` straight from ofxparse, and the FIBR-0086 roadmap bullet asks
+  for "type/currency where available" — but FIBR-0086 deliberately leaves the
+  create-account type prefill empty for OFX imports. Reason: the OFX
+  `&lt;ACCTTYPE&gt;` vocabulary (CHECKING, SAVINGS, MONEYMRKT, CREDITLINE, ...)
+  does not map onto this app's account types without a translation table nobody
+  has validated against real files, and a WRONG prefilled type is worse than an
+  empty one the user fills in — it looks authoritative. Build the mapping when
+  there are real OFX files to validate it against; the corpus that grounded
+  FIBR-0086 is 48 PDFs and contains none.
+  **Layman:** When importing an OFX file, finbreak could guess whether an account is a cheque or savings account — it doesn't yet, because guessing wrong is worse than leaving it blank.
+  Kind: feature.
+  Source: spec-FIBR-0086-2026-08-06 cold-eyes loop 2.
+
 - 📋 [FIBR-0487] **Your own exchange rate — one combined total across currencies.**
   Split from FIBR-0087 so each spec stays reviewable; builds on it. User
   decisions 2026-11-21 (recorded on FIBR-0087): an optional rate the user
@@ -9035,7 +9041,7 @@ automatic forward migration, which § 2's carve-out says is not a break.
   Source: split-from-FIBR-0087-2026-11-21.
   Blocked-by: FIBR-0087.
 
-## v1.3.0 — Money insight
+## v1.4.0 — Money insight
 
 What the app tells you that you could not see before: budgets and subscription
 detection, the trend chart, savings goals, the tax-year report, period
@@ -9208,7 +9214,7 @@ All § 3.2 capability; none of it changes how anything is stored.
   Kind: ux.
   Source: user-request-2026-08-05 (layman-comprehension suggestions).
 
-## v1.4.0 — Data model and editing
+## v1.5.0 — Data model and editing
 
 Richer records and safer edits: split allocations, notes and tags, CSV export,
 opening and running balances, receipt attachments, undo of destructive deletes,
@@ -9331,9 +9337,9 @@ to that table — shipping it does not join it silently.
   Kind: investigate.
   Source: user-request-2026-07-14.
   Moved to planned at the 2026-12-22 considered-item review: nothing
-  outside the project blocks the investigation. It stays in v1.4.0.
+  outside the project blocks the investigation. It stays in v1.5.0.
 
-## v1.5.0 — Accessibility and keyboard
+## v1.6.0 — Accessibility and keyboard
 
 Driving the whole app without a mouse, and seeing it clearly: full keyboard
 control with screen-reader support, Alt mnemonics, categorising shortcuts,
@@ -9395,7 +9401,7 @@ avoids touching every dialog twice.
   Source: user-request-2026-07-01.
   Lanes: ui, accessibility.
 
-## v1.6.0 — Trust and onboarding
+## v1.7.0 — Trust and onboarding
 
 What a new user meets, and what reassures them: biometric unlock, the first-run
 disclaimer with an issue-report link, the backup reminder, the onboarding
@@ -9501,11 +9507,11 @@ always keeps the password slot, so no earlier vault becomes unopenable.
   Source: user-report-2026-08-03.
   Progress (2026-08-19): option (a) SHIPPED -- the README's AppImage install section now tells you to name a hand-made shortcut io.github.milnet01.finbreak.desktop rather than finbreak.desktop, points Icon= at the installed hicolor id, and says outright that a differently-named one gives you two panel icons. It also names the StartupWMClass trap: right on X11, ignored on Wayland, which is what makes the wrong file look correct. The bullet called (a) "the minimum and should ship regardless of the rest", so this is that. STAYS OPEN for (b) and (c): the AppImage still installs no launcher of its own, so this is guidance a user has to find rather than a product that does the right thing unaided. (b) offering to install a correct launcher on first run remains the real fix. Also still unanswered, and recorded here so it is not lost: whether the docs should warn that a concurrent AppImage, RPM/deb and Flatpak install can shadow each other's launchers -- observed on the reporter's machine with three versions live at once.
   Awaiting user decision (2026-09-29). Recommendation: the remainder is
-  the v1.6.0 first-run launcher feature; leave it in that release rather
+  the v1.7.0 first-run launcher feature; leave it in that release rather
   than pulling it into 1.0.
-  User decision (2026-10-07): the remainder stays in v1.6.0 as the
+  User decision (2026-10-07): the remainder stays in v1.7.0 as the
   first-run launcher feature, not 1.0.
-  User reconfirmed (2026-11-18): stays in v1.6.0; the language
+  User reconfirmed (2026-11-18): stays in v1.7.0; the language
   work (v1.1.0) goes first.
 
 - 📋 [FIBR-0220] **Agreeing with a "~ guess" cannot teach the app — the no-nag gate has no escape hatch.**
