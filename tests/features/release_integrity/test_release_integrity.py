@@ -19,8 +19,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import importlib.util
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -668,6 +671,9 @@ def test_FIBR0327_release_linux_requires_the_bump_to_be_pushed():
 # stub `gh` and a stub build that only records it was reached.
 # --------------------------------------------------------------------------- #
 _GIT_ENV = {
+    # Neither the user's nor the system's git config reaches the sandbox.
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@t",
     "GIT_COMMITTER_NAME": "t",
@@ -676,8 +682,6 @@ _GIT_ENV = {
 
 
 def _git(cwd: Path, *args: str) -> str:
-    import os
-
     return subprocess.run(
         ["git", *args],
         cwd=cwd,
@@ -692,14 +696,27 @@ _LINUX_COMMAND = ("scripts/release-linux.sh",)
 
 
 def _release_sandbox(tmp_path: Path) -> Path:
+    """A copy, under *tmp_path*, of the sandbox built once per test session."""
+    template = tmp_path.parent / "release-sandbox-template"
+    if not template.is_dir():
+        building = Path(tempfile.mkdtemp(dir=tmp_path.parent))
+        _build_release_sandbox(building)
+        building.rename(template)
+    shutil.copytree(template, tmp_path, symlinks=True, dirs_exist_ok=True)
+    return tmp_path / "work"
+
+
+def _build_release_sandbox(root: Path) -> None:
     """A clone whose origin is a local bare repo, carrying just enough for
     release-linux.sh's preconditions: every version-bearing file at 1.2.3, the
     real script, and a build stub that drops a marker and fails. The stub `gh`
     lives outside the clone, so the tree stays clean."""
-    origin = tmp_path / "origin.git"
-    _git(tmp_path, "init", "-q", "--bare", str(origin))
-    work = tmp_path / "work"
-    _git(tmp_path, "clone", "-q", str(origin), str(work))
+    origin = root / "origin.git"
+    _git(root, "init", "-q", "--bare", str(origin))
+    work = root / "work"
+    _git(root, "clone", "-q", str(origin), str(work))
+    # Relative, so a copy of the pair pushes to its own origin.
+    _git(work, "remote", "set-url", "origin", "../origin.git")
     for rel, text in {
         "src/finbreak/__init__.py": '__version__ = "1.2.3"\n',
         "pyproject.toml": 'version = "1.2.3"\n',
@@ -730,12 +747,11 @@ def _release_sandbox(tmp_path: Path) -> Path:
         (work / "scripts" / name).write_bytes((_SCRIPTS / name).read_bytes())
     for script in (work / "scripts").iterdir():
         script.chmod(0o755)
-    stubs = tmp_path / "bin"
+    stubs = root / "bin"
     stubs.mkdir()
     (stubs / "gh").write_text("#!/bin/sh\nexit 1\n")  # every release: not found
     (stubs / "gh").chmod(0o755)
     _commit_and_push(work, "one")
-    return work
 
 
 def _commit_and_push(work: Path, message: str) -> None:
@@ -753,7 +769,6 @@ def _tag_head(work: Path) -> None:
 def _run_release(
     work: Path, key: str = "unused", command: tuple[str, ...] = _LINUX_COMMAND
 ) -> subprocess.CompletedProcess[str]:
-    import os
     import sys
 
     stubs = work.parent / "bin"
@@ -911,7 +926,6 @@ def _windows_sandbox(tmp_path: Path, *, tagged: bool) -> Path:
 def _run_windows(
     work: Path, *args: str, run_sha: str = ""
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    import os
     import sys
 
     log = work.parent / "gh.log"
@@ -1057,6 +1071,13 @@ def test_FIBR0384_missing_key_never_advises_minting_a_new_one():
     """FIBR-0384 — with a public key committed, a new signing key signs releases
     every installed updater rejects. The no-key branches must not tell a release
     run to mint one; they say where the existing key is expected."""
+    build = (_SCRIPTS / "build-smoke.sh").read_text(encoding="utf-8")
+    assert 'KEY="${FINBREAK_SIGNING_KEY:-$ROOT/release/finbreak-signing.key}"' in build
+    advice = "Restore the existing key to that path (or set FINBREAK_SIGNING_KEY)"
+    assert advice in build
+    wrapper = (_SCRIPTS / "build-release-appimage.sh").read_text(encoding="utf-8")
+    assert "existing signing key at release/finbreak-signing.key" in wrapper
+    assert "$FINBREAK_SIGNING_KEY" in wrapper
     for name in ("build-smoke.sh", "build-release-appimage.sh"):
         text = (_SCRIPTS / name).read_text(encoding="utf-8")
         for line in text.splitlines():

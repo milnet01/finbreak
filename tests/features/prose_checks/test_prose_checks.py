@@ -49,7 +49,7 @@ _SUITE_PATH = re.compile(r"tests/features/(\w+)/")
 
 # -- INV-1: the ledger, hand-maintained, checked against CLAUDE.md's fence -- #
 
-# Five suites read a tracked doc's contents, or require one to exist, and so
+# These suites read a tracked doc's contents, or require one to exist, and so
 # must run on a doc-only push. Each reason is the one CLAUDE.md § Doc-only
 # pushes gives for that suite; this module does not invent its own.
 _READS_PROSE = frozenset(

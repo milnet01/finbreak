@@ -19,8 +19,7 @@ slash and no on-disk directory reports "not ignored".
   `-shm` / `-journal`, matched by `*.db-*` / `*.sqlite-*` /
   `*.sqlite3-*`).
 - **INV-2** — build / packaging / tooling output is ignored:
-  `build/`, `dist/`, `*.egg-info/`, `.flatpak-builder/`, `*.dmg`,
-  `*.AppImage`, `*.flatpak`, and the `.pytest_cache/` / `.ruff_cache/`
+  `build/`, `dist/`, `*.egg-info/`, `*.AppImage`, and the `.pytest_cache/` / `.ruff_cache/`
   / `.mypy_cache/` tool caches.
 - **INV-3** — real source is **not** ignored (guards against an
   over-broad pattern hiding tracked files).

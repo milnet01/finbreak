@@ -1,6 +1,6 @@
 # Common — language-agnostic baseline. Python dev-artefacts are in the
 # "Python" section; financial data (local vaults / *.db), tooling caches, and
-# packaging output (*.dmg / AppImage / Flatpak / build / dist) follow below
+# packaging output (AppImage / build / dist) follow below
 # (FIBR-0002).
 
 # Python — bytecode caches and the local dev virtualenv (.venv is also
@@ -34,15 +34,11 @@ __pycache__/
 .audit_cache/
 
 # Packaging / build output — PyInstaller (build/, dist/), setuptools metadata
-# (*.egg-info/), and the platform installers: macOS .dmg, Linux AppImage,
-# Flatpak bundle + its build tree (FIBR-0002 / FIBR-0015).
+# (*.egg-info/), and the Linux AppImage (FIBR-0002 / FIBR-0015).
 build/
 dist/
 *.egg-info/
-*.dmg
 *.AppImage
-*.flatpak
-.flatpak-builder/
 
 # Release-signing private key — the Ed25519 key scripts/gen-signing-key.py
 # writes (release/finbreak-signing.key) and any other private-key material must

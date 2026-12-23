@@ -243,11 +243,26 @@ def _sandbox_env() -> dict[str, str]:
 
 
 def _hook_sandbox(tmp_path: Path) -> tuple[Path, Path, str]:
-    """A repo with an origin, one pushed commit and one unpushed commit.
+    """A repo with an origin, one pushed commit and one unpushed commit, copied
+    from the one built once per test session.
 
     Returns (worktree, sentinel path, pushed sha). The stub `ci-local.sh`
     writes the sentinel, so its presence means the gate ran.
     """
+    import shutil
+    import tempfile
+
+    template = tmp_path.parent / "hook-sandbox-template"
+    if not template.is_dir():
+        building = Path(tempfile.mkdtemp(dir=tmp_path.parent))
+        _build_hook_sandbox(building)
+        building.rename(template)
+    shutil.copytree(template, tmp_path, symlinks=True, dirs_exist_ok=True)
+    work = tmp_path / "work"
+    return work, work / "gate-ran", _git(work, "rev-parse", "HEAD~1")
+
+
+def _build_hook_sandbox(root: Path) -> None:
     import subprocess
 
     def git(*args: str, cwd: Path) -> str:
@@ -260,8 +275,8 @@ def _hook_sandbox(tmp_path: Path) -> tuple[Path, Path, str]:
             env=_sandbox_env(),
         ).stdout.strip()
 
-    origin = tmp_path / "origin.git"
-    work = tmp_path / "work"
+    origin = root / "origin.git"
+    work = root / "work"
     origin.mkdir()
     work.mkdir()
     subprocess.run(
@@ -274,12 +289,13 @@ def _hook_sandbox(tmp_path: Path) -> tuple[Path, Path, str]:
     git("config", "user.name", "t", cwd=work)
 
     (work / "scripts").mkdir()
-    sentinel = work / "gate-ran"
     stub = work / "scripts" / "ci-local.sh"
     # The stub records its arguments, so a test can tell the full gate (none)
     # from the documentation-only mode (`--docs`, FIBR-0373).
+    # Relative to itself, so the stub in a copy writes into the copy.
     stub.write_text(
-        f'#!/usr/bin/env bash\necho "$*" > "{sentinel}"\n', encoding="utf-8"
+        '#!/usr/bin/env bash\necho "$*" > "$(dirname "$0")/../gate-ran"\n',
+        encoding="utf-8",
     )
     stub.chmod(0o755)
 
@@ -289,15 +305,13 @@ def _hook_sandbox(tmp_path: Path) -> tuple[Path, Path, str]:
     (work / ".gitignore").write_text("pre-push\ngate-ran\n", encoding="utf-8")
     git("add", "-A", cwd=work)
     git("commit", "-qm", "one", cwd=work)
-    git("remote", "add", "origin", str(origin), cwd=work)
+    # Relative, so a copy of the pair pushes to its own origin.
+    git("remote", "add", "origin", "../origin.git", cwd=work)
     git("push", "-q", "origin", "main", cwd=work)
-    pushed = git("rev-parse", "HEAD", cwd=work)
 
     # A second commit that never reaches origin.
     (work / "a.txt").write_text("2\n", encoding="utf-8")
     git("commit", "-qam", "two", cwd=work)
-
-    return work, sentinel, pushed
 
 
 def _run_hook(work: Path, stdin: str) -> int:
@@ -621,6 +635,9 @@ def test_a_secret_added_and_removed_inside_the_push_is_refused(
         "was scanned"
     )
     assert not sentinel.exists(), "it must refuse before spending the gate"
+    shown = result.stdout + result.stderr
+    assert "gitleaks found a secret in a commit being pushed" in shown, shown
+    assert "leaks found: 1" in shown, shown
 
 
 # FIBR-0439: the real-account-number guard over the pushed commits. The key is
@@ -703,6 +720,7 @@ def test_a_push_of_a_commit_other_than_head_is_refused(tmp_path: Path) -> None:
     result = _run_hook_output(work, f"refs/heads/side {side} refs/heads/side {_ZERO}\n")
     assert result.returncode != 0, "the gate answered for main while side was pushed"
     assert not sentinel.exists()
+    assert "is not the checked-out commit" in result.stderr, result.stderr
 
 
 def test_an_untracked_file_is_refused(tmp_path: Path) -> None:
@@ -715,7 +733,8 @@ def test_an_untracked_file_is_refused(tmp_path: Path) -> None:
     result = _run_hook_output(work, f"refs/heads/main {head} refs/heads/main {_ZERO}\n")
     assert result.returncode != 0, "an untracked file could make the gate lie"
     assert not sentinel.exists()
-    assert "helper.py" in result.stdout + result.stderr, "name the file"
+    assert "uncommitted or untracked files" in result.stderr, result.stderr
+    assert "helper.py" in result.stderr, "name the file"
 
 
 def _copy_hook(work: Path) -> Path:

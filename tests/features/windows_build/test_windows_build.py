@@ -233,12 +233,9 @@ def _driver():
         sys.path[:] = saved
 
 
-def test_driver_uses_os_pathsep_not_hardcoded_colon(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """--add-data must join with os.pathsep (INV-5): run main() with every
-    subprocess faked and a Windows separator, and read the PyInstaller argv."""
-    driver = _driver()
+def _freeze_argv(driver, monkeypatch, tmp_path) -> list[str]:
+    """main() run with every subprocess faked and a Windows path separator; the
+    PyInstaller argv it built. A comment in the driver cannot satisfy a check."""
     calls: list[list[str]] = []
 
     def fake_run(cmd, **_kw):
@@ -252,8 +249,15 @@ def test_driver_uses_os_pathsep_not_hardcoded_colon(
     monkeypatch.setattr(driver, "_REPO_ROOT", tmp_path)
     monkeypatch.setattr(driver, "_assert_single_qt_binding", lambda: None)
     driver.main()
+    return next(c for c in calls if "PyInstaller" in c)
 
-    freeze = next(c for c in calls if "PyInstaller" in c)
+
+def test_driver_uses_os_pathsep_not_hardcoded_colon(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """--add-data must join with os.pathsep (INV-5)."""
+    driver = _driver()
+    freeze = _freeze_argv(driver, monkeypatch, tmp_path)
     add_data = [freeze[i + 1] for i, a in enumerate(freeze) if a == "--add-data"]
     expected = [
         f"{driver._ICONS_SRC};{driver.flags.ADD_DATA_TARGET}",
@@ -296,22 +300,24 @@ def test_driver_has_single_qt_binding_guard(monkeypatch, installed, refuses):
     )
 
 
-def test_driver_uses_canonical_flag_list():
-    src = _DRIVER_FILE.read_text()
-    # the driver must build its flags from the single canonical list (INV-3)
-    assert "windows_freeze_flags" in src
+def test_driver_uses_canonical_flag_list(monkeypatch, tmp_path):
+    """The freeze takes its collection flags from the one canonical list (INV-3)."""
+    driver = _driver()
+    marker = ["--hidden-import", "only-in-the-canonical-list"]
+    monkeypatch.setattr(driver.flags, "pyinstaller_flags", lambda: marker)
+    freeze = _freeze_argv(driver, monkeypatch, tmp_path)
+    assert marker[1] in freeze, freeze
 
 
 # --- FIBR-0132: the released .exe is a GUI app, not a console app -------------
 
 
-def test_driver_freezes_windowed_gui_exe():
+def test_driver_freezes_windowed_gui_exe(monkeypatch, tmp_path):
     """The Windows freeze must pass `--windowed` so PyInstaller builds the
     /SUBSYSTEM:WINDOWS bootloader — otherwise the .exe attaches a console (the
     cmd window a user sees before the GUI). Windows-only: the Linux freeze stays
     console (its clean-room reads stdout; there is no window nuisance on Linux)."""
-    src = _DRIVER_FILE.read_text()
-    assert "--windowed" in src
+    assert "--windowed" in _freeze_argv(_driver(), monkeypatch, tmp_path)
 
 
 def test_selftest_can_redirect_sentinel_to_a_file(qapp, monkeypatch, tmp_path):
@@ -334,14 +340,15 @@ def test_selftest_can_redirect_sentinel_to_a_file(qapp, monkeypatch, tmp_path):
     assert rc == 0
 
 
-def test_driver_embeds_the_app_icon():
+def test_driver_embeds_the_app_icon(monkeypatch, tmp_path):
     """The Windows freeze must pass `--icon` pointing at the committed multi-size
     finbreak.ico, so Explorer/taskbar show the branded donut instead of
     PyInstaller's default console-stub icon (FIBR-0037 app icon on Windows). The
     .ico must exist and be a real multi-size Windows icon."""
-    src = _DRIVER_FILE.read_text()
-    assert "--icon" in src
     ico = _REPO_ROOT / "assets" / "icon" / "finbreak.ico"
+    freeze = _freeze_argv(_driver(), monkeypatch, tmp_path)
+    assert "--icon" in freeze, freeze
+    assert freeze[freeze.index("--icon") + 1] == str(ico), freeze
     assert ico.is_file(), f"{ico} missing — regenerate via scripts/make-icons.sh"
     # MS Windows .ico magic: reserved(0) + type 1 (icon).
     assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"

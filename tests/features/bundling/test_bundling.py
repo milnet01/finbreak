@@ -811,14 +811,53 @@ _EXPORT = _PROJECT_ROOT / "scripts" / "_export-tracked-tree.sh"
 _HERMETIC_GIT = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
 
 
+# What a git hook sets to point git at its own repository.
+_REPO_LOCATING_GIT = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+)
+
+
+def _git_env() -> dict[str, str]:
+    """The environment for a sandbox: the outer repository cannot be reached."""
+    kept = {k: v for k, v in os.environ.items() if k not in _REPO_LOCATING_GIT}
+    return {**kept, **_HERMETIC_GIT}
+
+
 def _sandbox_git(cwd: Path, *args: str) -> None:
     subprocess.run(
         ["git", *args],
         cwd=cwd,
         check=True,
         capture_output=True,
-        env={**os.environ, **_HERMETIC_GIT},
+        env=_git_env(),
     )
+
+
+@pytest.mark.features
+def test_FIBR0510_a_sandbox_leaves_the_repository_a_hook_names_alone(
+    tmp_path, monkeypatch
+):
+    """A git hook exports GIT_DIR, which would send the sandbox's commits there."""
+    outer, sandbox = tmp_path / "outer", tmp_path / "sandbox"
+    outer.mkdir()
+    sandbox.mkdir()
+    _sandbox_git(outer, "init", "-q")
+    before = sorted(p.name for p in (outer / ".git").rglob("*"))
+    monkeypatch.setenv("GIT_DIR", str(outer / ".git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(outer / ".git" / "index"))
+    (sandbox / "a.txt").write_text("a\n", encoding="utf-8")
+
+    _sandbox_git(sandbox, "init", "-q")
+    _sandbox_git(sandbox, "add", ".")
+
+    assert sorted(p.name for p in (outer / ".git").rglob("*")) == before
+    assert (sandbox / ".git").is_dir()
 
 
 @pytest.mark.features
@@ -854,7 +893,7 @@ def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
         ["bash", str(_EXPORT), str(repo), str(dest)],
         capture_output=True,
         text=True,
-        env={**os.environ, **_HERMETIC_GIT},
+        env=_git_env(),
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
@@ -884,7 +923,7 @@ def test_FIBR0495_the_export_refuses_a_bad_call_with_exit_2(tmp_path, args):
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        env={**os.environ, **_HERMETIC_GIT},
+        env=_git_env(),
         timeout=60,
     )
     assert result.returncode == 2, (result.returncode, result.stderr)
@@ -904,7 +943,7 @@ def test_FIBR0508_a_relative_destination_is_the_callers(tmp_path):
         ["bash", str(_EXPORT), "repo", "out"],
         cwd=tmp_path,
         check=True,
-        env={**os.environ, **_HERMETIC_GIT},
+        env=_git_env(),
         timeout=60,
     )
     assert (tmp_path / "out" / "a.txt").is_file()
@@ -947,8 +986,7 @@ def test_FIBR0508_the_build_containers_copy_is_readable_and_never_piles_up(tmp_p
     result = subprocess.run(
         [str(repo / "scripts" / "build-smoke.sh")],
         env={
-            **os.environ,
-            **_HERMETIC_GIT,
+            **_git_env(),
             "PATH": f"{stubs}:{os.environ['PATH']}",
         },
         capture_output=True,
@@ -971,9 +1009,9 @@ def test_FIBR0495_build_smoke_mounts_the_export_not_the_working_tree():
     mounts = re.findall(r'-v "([^"]+)":/src\b', text)
     # Precondition: this is still reading the build container's one /src mount.
     assert len(mounts) == 1, mounts
-    assert mounts[0] != "$ROOT", "build-smoke.sh mounts the whole working tree at /src"
-    assert "_export-tracked-tree.sh" in text, (
-        "build-smoke.sh no longer exports the tracked tree"
+    assert mounts == ["$SRC_EXPORT"], f"/src is not the exported copy: {mounts}"
+    assert '_export-tracked-tree.sh" "$ROOT" "$SRC_EXPORT"' in text, (
+        "build-smoke.sh does not export the tracked tree into the folder it mounts"
     )
 
 
