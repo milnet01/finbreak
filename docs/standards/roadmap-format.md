@@ -349,14 +349,18 @@ bullet, `Source:` wherever it is not `planned`.
 |------|---------|----------------|
 | `implement` | New code for a planned feature | tests + changelog + docs |
 | `fix` | Code change to repair a bug | regression test + changelog |
-| `audit-fix` | Code change in response to an audit finding | regression test + changelog (cite finding source) |
-| `review-fix` | Code change in response to an indie-review or peer review | regression test + changelog (cite reviewer source) |
+| `audit-fix` | **Old items only.** A fix from an audit; write the natural kind instead | regression test + changelog (cite finding source) |
+| `review-fix` | **Old items only.** A fix from a review; write the natural kind instead | regression test + changelog (cite reviewer source) |
 | `doc` | New / updated documentation, no code | changelog if user-facing |
 | `doc-fix` | Documentation correction (typo, stale ref, drift) | no test, changelog optional |
 | `refactor` | Code reshape with no behavior change | tests must still pass; usually no changelog |
 | `test` | Test-only change (new spec, new fixture, harness improvement) | no changelog |
 | `chore` | Housekeeping (deps, build flags, generated files) | no test, changelog optional |
 | `release` | Version bump, packaging files, tag | drives the release skill |
+
+**A review finding takes the kind of work it is, and names the skill that
+found it in `Source:`**, such as `review-code-2026-12-23` (user, 2026-12-23). A
+bug is `fix`, a security hole `security`. Old items keep the kind they have.
 
 **Required** — every actionable bullet declares its
 `Kind:` explicitly, even when the surrounding section makes the
@@ -385,8 +389,7 @@ which is not in the table below.)
 |--------|---------|
 | `planned` | On the roadmap from project design (default; usually omitted) |
 | `user-YYYY-MM-DD` | User report on date YYYY-MM-DD |
-| `audit-YYYY-MM-DD` | `check-code` skill output on date YYYY-MM-DD |
-| `indie-review-YYYY-MM-DD` | `review-code` skill output on date YYYY-MM-DD |
+| `<skill>-YYYY-MM-DD` | A review finding: the skill that found it, and the date it ran. Old items may read `audit-` or `indie-review-` |
 | `debt-sweep-YYYY-MM-DD` | `debt-sweep` skill output on date YYYY-MM-DD |
 | `doc-review-YYYY-MM-DD` | Documentation review on date YYYY-MM-DD |
 | `static-analysis` | ruff / bandit / semgrep ad-hoc (or other language-appropriate analysers) |
