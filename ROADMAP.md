@@ -8536,6 +8536,10 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   2026-12-23: BuildRequires added to packaging/obs/finbreak.spec. The
   .desktop file validates by hand. Left open until the next release's
   OBS build shows the error gone.
+  Waiting-on: user (release 1.2.1 now with the fixes since 1.2.0, or
+  wait? 2026-12-23). Recommended: release 1.2.1. It holds fixes only
+  (FIBR-0595 to FIBR-0600); FIBR-0488 is a feature and waits on branch
+  fibr-0488 for 1.3.0. Its OBS build also settles this item.
   **Layman:** Clears a packaging error on openSUSE that says finbreak's menu entry is invalid without saying why.
   Kind: fix.
   Source: snatch session, 2026-12-23.
@@ -9093,6 +9097,8 @@ without these items.
   (FIBR-0087), an OFX import whose statement currency differs from the
   target account's should be refused or warned. CSV and PDF carry no
   reliable currency field today. Blocked by FIBR-0087.
+  2026-12-23: built and tested on branch fibr-0488, held back from main
+  so that 1.2.1 can be fixes only. The full gate has not run on it.
   **Layman:** When a statement says it is in dollars but you import it into a rand account, finbreak warns you instead of mixing the amounts in.
   Kind: feature.
   Source: split-from-FIBR-0087-2026-11-21.
