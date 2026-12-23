@@ -42,12 +42,6 @@ def service(paths):
 # --------------------------------------------------------------------------- #
 # INV-9 — the v10 -> v11 migration (additive, version-gated, atomic)
 # --------------------------------------------------------------------------- #
-def test_INV9_v11_is_reachable_from_the_latest_schema() -> None:
-    """INV-9 is about this feature's own v10 -> v11 step, so it pins that the
-    walk reaches v11 rather than what the latest happens to be (FIBR-0327)."""
-    assert LATEST_SCHEMA_VERSION >= 11
-
-
 def test_INV9_v10_upgrades_to_v11_adding_closing_balance_column(paths) -> None:
     vault_path, sidecar = paths
     salt = bytes(range(SALT_LEN))
@@ -102,7 +96,7 @@ def test_INV9_migration_is_atomic(paths) -> None:
     conn = keyed_connection(vault_path, salt)
     _migrate_to_v10(conn)  # at v10, ready for the wedged v11 step
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="injected ALTER failure"):
         run_migrations(
             raising_conn(conn, "closing_balance_minor", "injected ALTER failure")
         )

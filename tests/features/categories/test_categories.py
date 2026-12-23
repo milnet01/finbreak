@@ -821,11 +821,15 @@ def test_add_category_swallows_vault_locked_silently(qtbot, service, monkeypatch
     widget._select_category(income.id)  # anchor Add to a Type parent
     widget._name.setText("New")
 
+    calls = []
+
     def locked(*a, **k):
+        calls.append(1)
         raise VaultLockedError("the vault is locked")
 
     monkeypatch.setattr(widget._categories, "add_category", locked)
     widget._on_add()  # must not raise
+    assert calls == [1], "the raising call was reached"
     assert widget._error.text() == "", "VaultLockedError is swallowed silently"
 
 
@@ -844,11 +848,15 @@ def test_delete_blast_radius_swallows_vault_locked_silently(
     qtbot.addWidget(widget)
     widget._select_category(cat.id)  # anchor Delete to a real row
 
+    calls = []
+
     def locked(*a, **k):
+        calls.append(1)
         raise VaultLockedError("the vault is locked")
 
     monkeypatch.setattr(widget._categories, "delete_blast_radius", locked)
     widget._on_delete()  # must not raise — and never opens the confirm box
+    assert calls == [1], "the raising call was reached"
     assert widget._error.text() == "", "VaultLockedError is swallowed silently"
 
 

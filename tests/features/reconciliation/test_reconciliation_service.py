@@ -11,12 +11,14 @@ from collections.abc import Iterator
 import pytest
 
 from conftest import _PW
-from finbreak.models import ReconciliationStatus
+from finbreak.models import ColumnMapping, ReconciliationStatus
 from finbreak.repositories.statement_periods import StatementPeriodRepository
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
+from finbreak.services.import_ import ImportService
 from finbreak.services.reconciliation import ReconciliationService
+from finbreak.services.transactions import TransactionService
 
 pytestmark = pytest.mark.features
 
@@ -152,11 +154,24 @@ def test_INV11_mixed_source_transactions_bridge(service) -> None:
     _add_statement(svc, a, "2026-01-01", "2026-04-30", "apr.ofx", 200_000)
     _add_statement(svc, a, "2026-05-01", "2026-05-31", "may.pdf", 275_000)
 
-    # Several transactions in the bridge window from (notionally) different imports;
-    # they simply sum: 40_000 + 20_000 + 15_000 = 75_000 == 275_000 - 200_000.
-    _add_txn(svc, a, "2026-05-03", 40_000, "csv row")
-    _add_txn(svc, a, "2026-05-12", 20_000, "ofx row")
-    _add_txn(svc, a, "2026-05-28", 15_000, "manual row")
+    # One row per real route into the table, inside the bridge window:
+    # 40_000 + 20_000 + 15_000 = 75_000 == 275_000 - 200_000.
+    imports = ImportService(svc.vault)
+    preview = imports.preview(
+        "Date,Details,Amount\n2026-05-03,imported row,400.00\n",
+        ColumnMapping("Date", "Details", "Amount", None, None, "%Y-%m-%d", False),
+        a,
+    )
+    imports.commit_import(preview, "2026-05-01", "2026-05-03", "may.csv")
+    TransactionService(svc.vault).add_transaction(
+        a, "2026-05-12", "200.00", "manual row"
+    )
+    repo = StatementPeriodRepository(svc.vault.connection)
+    period_id = repo.add(a, "2026-05-13", "2026-05-28", "extra.ofx")
+    TransactionRepository(svc.vault.connection).add_batch(
+        [(a, "2026-05-28", 15_000, "statement row")], period_id
+    )
+    svc.vault.connection.commit()
 
     recon = ReconciliationService(svc.vault).account_statuses()[a]
     assert recon.status is ReconciliationStatus.RECONCILED

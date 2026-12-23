@@ -556,9 +556,19 @@ def test_INV8_confirm_names_both_counts_and_deletes_on_yes(qtbot, service, monke
     monkeypatch.setattr(QMessageBox, "question", _confirm_yes)
     widget._delete_button.click()
 
-    # blast radius here is (3 transactions, 1 rule) — the text must name BOTH.
-    assert "3" in captured["text"], "the confirmation names the transaction count"
-    assert "1" in captured["text"], "the confirmation names the rule count"
+    # blast radius here is (3 transactions, 1 rule). The whole text: a "3" or "1"
+    # substring also passes a count of 13 or 10.
+    expected = widget.tr("{transactions} {rules}").format(
+        transactions=widget.tr(
+            "Deleting this category will make %Ln transaction(s) automatic again.",
+            "",
+            3,
+        ),
+        rules=widget.tr(
+            "It will also remove %Ln rule(s) that file into it. Continue?", "", 1
+        ),
+    )
+    assert captured["text"] == expected, "the confirmation names both counts"
     assert CategoryRepository(service.vault.connection).get(g) is None, "deleted on Yes"
 
 
@@ -985,11 +995,15 @@ def test_INV14_apply_catches_vault_locked(qtbot, service, monkeypatch):
     widget = RulesWidget(service)
     qtbot.addWidget(widget)
 
+    calls = []
+
     def _raise(*a, **k):
+        calls.append(1)
         raise VaultLockedError("auto-lock fired mid-apply")
 
     monkeypatch.setattr(widget._categorization, "apply_rules", _raise)
     widget._apply_button.click()  # must not raise
+    assert calls == [1], "the raising call was reached"
     assert widget._error.text() == "", "VaultLockedError swallowed silently"
 
 
@@ -1004,11 +1018,15 @@ def test_INV14_category_delete_catches_vault_locked(qtbot, service, monkeypatch)
         QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes
     )
 
+    calls = []
+
     def _raise(*a, **k):
+        calls.append(1)
         raise VaultLockedError("auto-lock fired mid-delete")
 
     monkeypatch.setattr(widget._categories, "delete_category", _raise)
     widget._delete_button.click()  # must not raise
+    assert calls == [1], "the raising call was reached"
     assert widget._error.text() == "", "VaultLockedError swallowed silently"
 
 
@@ -1069,11 +1087,15 @@ def test_add_rule_swallows_vault_locked_silently(qtbot, service, monkeypatch):
     qtbot.addWidget(widget)
     _stub_rule_dialog(monkeypatch, rules_mod, pattern="x", category_id=g)
 
+    calls = []
+
     def locked(*a, **k):
+        calls.append(1)
         raise VaultLockedError("the vault is locked")
 
     monkeypatch.setattr(widget._categorization, "add_rule", locked)
     widget._add_button.click()  # must not raise, must not show an error label
+    assert calls == [1], "the raising call was reached"
     assert widget._error.text() == "", "a VaultLockedError is swallowed silently"
 
 
@@ -1091,11 +1113,15 @@ def test_edit_rule_swallows_vault_locked_silently(qtbot, service, monkeypatch):
     widget._select_rule(r.id)
     _stub_rule_dialog(monkeypatch, rules_mod, pattern="aaa-edited", category_id=g)
 
+    calls = []
+
     def locked(*a, **k):
+        calls.append(1)
         raise VaultLockedError("the vault is locked")
 
     monkeypatch.setattr(widget._categorization, "update_rule", locked)
     widget._edit_button.click()  # must not raise, must not show an error label
+    assert calls == [1], "the raising call was reached"
     assert widget._error.text() == "", "a VaultLockedError is swallowed silently"
 
 

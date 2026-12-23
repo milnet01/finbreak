@@ -728,7 +728,7 @@ def test_INV12_slots_catch_vault_locked(
     assert len(hits) == 1, f"the {button} click reached {method}: {hits}"
 
 
-def test_INV12_workspace_has_eight_tabs_with_recurring_after_transfers(
+def test_INV12_workspace_has_nine_tabs_with_recurring_after_transfers(
     qtbot, vault_service
 ) -> None:
     from finbreak.ui.main_window import MainWindow

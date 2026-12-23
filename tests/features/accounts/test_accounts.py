@@ -768,7 +768,7 @@ def test_INV1_widget_never_renders_or_reads_the_secret(qtbot, service, monkeypat
             assert _SENTINEL_PW not in item.text()
             assert _SENTINEL_PW not in (item.toolTip() or "")
             for role in roles:
-                assert _SENTINEL_PW != str(item.data(role))
+                assert _SENTINEL_PW not in str(item.data(role))
 
 
 def test_INV2_marker_flags_exactly_accounts_with_a_saved_password(qtbot, service):
@@ -2281,6 +2281,11 @@ def test_FIBR0087_INV14_currency_is_appended_last(qtbot, service):
 
 def test_FIBR0087_INV13_off_by_shows_the_accounts_own_currency(qtbot, service):
     """Two statements whose balances do not chain: "off by" 500.00, in USD."""
+    from finbreak.services.transactions import (
+        read_minor_unit_exponent,
+        to_display_decimal,
+    )
+    from finbreak.ui._amount import _format_amount
     from finbreak.ui.accounts import AccountsWidget
 
     usd = AccountService(service.vault).add_account(
@@ -2291,7 +2296,10 @@ def test_FIBR0087_INV13_off_by_shows_the_accounts_own_currency(qtbot, service):
     widget = AccountsWidget(service)
     qtbot.addWidget(widget)
     status = _cell(widget, "Offshore", _COL_STATUS)
-    assert "500.00" in status
+    # Exact: a substring "500.00" also matches 1 500.00 or 2 500.00.
+    exponent = read_minor_unit_exponent(service.vault.connection)
+    expected = "⚠ off by " + _format_amount(to_display_decimal(50_000, exponent), "USD")
+    assert status == expected, f"expected {expected!r}, got {status!r}"
     assert "$" in status and "R" not in status.replace("Reconcil", "")
 
 

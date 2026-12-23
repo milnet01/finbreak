@@ -880,7 +880,8 @@ def test_FIBR0201_plural_reject_names_the_count(qtbot, service):
     widget._suggested.selectRow(0)
     widget._suggested.selectRow(1)
     widget._reject_button.click()
-    assert "2" in widget._status.text(), widget._status.text()
+    expected = widget.tr("Rejected %Ln transfer(s).", "", 2)
+    assert widget._status.text() == expected, widget._status.text()
 
 
 def test_FIBR0201_a_skipped_selection_is_named_not_silent(qtbot, service):
@@ -902,7 +903,16 @@ def test_FIBR0201_a_skipped_selection_is_named_not_silent(qtbot, service):
     widget._confirm_button.click()
 
     text = widget._status.text()
-    assert "1" in text and "skipped" in text.lower(), (
+    expected = widget.tr("{confirmed} {skipped}").format(
+        confirmed=widget.tr("Confirmed %Ln transfer(s).", "", 1),
+        skipped=widget.tr(
+            "%Ln suggestion(s) were skipped — they share a transaction "
+            "with a transfer you just confirmed.",
+            "",
+            1,
+        ),
+    )
+    assert text == expected, (
         f"names the skipped suggestion rather than silently reporting 1: {text!r}"
     )
 

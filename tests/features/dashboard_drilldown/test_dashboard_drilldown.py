@@ -16,7 +16,7 @@ from decimal import Decimal
 import pytest
 
 from conftest import _PW
-from finbreak.models import DrillLabels, DrillNode
+from finbreak.models import DrillLabels
 from finbreak.repositories.accounts import AccountRepository
 from finbreak.repositories.categories import CategoryRepository
 from finbreak.repositories.reporting import ReportingRepository
@@ -258,14 +258,10 @@ def test_INV1_drill_down_is_a_pure_read(service):
     a, _b = _two_accounts(service)
     _add(service, a, 300000, "2026-01-03")
     reporting = ReportingService(service.vault)
-    before = reporting.summary(_JAN, None, _TODAY)
+    # total_changes counts every row written on the connection, in any table.
+    before = service.vault.connection.total_changes
     reporting.drill_down(_JAN, None, _TODAY, labels=_LABELS)
-    after = reporting.summary(_JAN, None, _TODAY)
-    assert (before.income, before.expenditure, before.net) == (
-        after.income,
-        after.expenditure,
-        after.net,
-    )
+    assert service.vault.connection.total_changes == before, "drill-down wrote"
 
 
 # --------------------------------------------------------------------------- #
@@ -749,12 +745,6 @@ def test_ripple_scrollarea_wrap_keeps_charts_and_tiles_resolvable(qtbot, service
     assert home.findChild(QChartView, "dashboard_pie_income") is not None
     assert home.findChild(QChartView, "dashboard_trend_chart") is not None
     assert home.findChild(QTreeWidget, "dashboard_breakdown_income") is not None
-
-
-def test_ripple_drillnode_and_drilllabels_are_importable():
-    """The new models exports don't disturb existing ones."""
-    assert DrillNode(label="x", amount=Decimal("1"), count=1, children=()).count == 1
-    assert DrillLabels("i", "s", "t", "u", "p").uncategorised == "u"
 
 
 @pytest.mark.perf

@@ -268,3 +268,10 @@ def test_INV6_transfer_pairs_lookups_never_scan_the_table(service) -> None:
             f"{name} scans transfer_pairs instead of seeking an index.\n"
             "  actual plan:\n    " + "\n    ".join(plan)
         )
+    # A seek proven, not only a scan unmatched: a differently worded scan row
+    # would slip the check above.
+    seeks = "\n".join(s for s in plans["is_confirmed"] if s.startswith("SEARCH"))
+    assert "idx_transfer_pairs_txn_b_id" in seeks, (
+        "is_confirmed does not seek txn_b_id by its index.\n"
+        f"  actual plan: {plans['is_confirmed']}"
+    )

@@ -8,6 +8,7 @@ Period is pinned to a specific month so renders are deterministic (no clock).
 
 import inspect
 import os
+import tempfile
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
@@ -577,12 +578,20 @@ def test_export_encryption_error_leaves_no_file(qapp, service, tmp_path, monkeyp
     assert not _temps(tmp_path, "report.pdf")
 
 
-def test_render_with_password_writes_nothing_to_disk(qapp, service):
+def test_render_with_password_writes_nothing_to_disk(
+    qapp, service, tmp_path, monkeypatch
+):
     # INV-2 (behavioural): render+encrypt is pure in-memory. Every Python route to
     # a file is watched for a write-mode open, not only Path.write_bytes: the
     # module's own writer uses os.open, through tempfile.
     import builtins
 
+    # Qt's native writers bypass the patches below, so the temp folder is
+    # pointed somewhere empty and must stay empty.
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setenv("TMPDIR", str(temp))
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
     a = _accounts(service)[0].id
     _add(service, a, 100_00)
     writes: list[str] = []
@@ -607,6 +616,8 @@ def test_render_with_password_writes_nothing_to_disk(qapp, service):
         watch.setattr(builtins, "open", _open)
         pdf = _svc(service).render_pdf_bytes(_options(password="secret12"), _TODAY)
     assert writes == [], f"INV-2: the render wrote to disk: {writes}"
+    left = [str(path) for path in temp.rglob("*")]
+    assert left == [], f"INV-2: the render left temp files: {left}"
     pikepdf.open(BytesIO(pdf), password="secret12").close()  # really encrypted
 
 
