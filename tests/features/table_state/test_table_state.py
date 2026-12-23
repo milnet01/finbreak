@@ -199,6 +199,65 @@ def test_FIBR0600_a_breakdown_held_back_widens_when_there_is_room(qtbot):
     qtbot.waitUntil(lambda: tree.header().sectionSize(0) >= needed)
 
 
+def test_FIBR0600_a_longer_name_added_later_is_shown_too(qtbot, service):
+    """In the same session and after a restart: finbreak's own width is not a
+    choice the user made."""
+    from finbreak.ui.accounts import AccountsWidget
+
+    accounts = AccountService(service.vault)
+    accounts.add_account("Everyday spending account", "savings")
+    first = AccountsWidget(service)
+    qtbot.addWidget(first)
+    before = first._table.columnWidth(0)
+    assert before > first._table.horizontalHeader().defaultSectionSize()
+
+    accounts.add_account(_LONG_NAME, "savings")
+    rebuilt = AccountsWidget(service)
+    qtbot.addWidget(rebuilt)
+    first.refresh()
+    for widget in (rebuilt, first):
+        assert _text_width(widget._table, 0) > before, "precondition: a longer name"
+        assert widget._table.columnWidth(0) >= _text_width(widget._table, 0)
+
+
+def _breakdown_tree(qtbot, width: int) -> QTreeWidget:
+    tree = QTreeWidget()
+    qtbot.addWidget(tree)
+    tree.setObjectName("fibr0600_tree")
+    tree.setHeaderLabels(["Name", "Amount"])
+    remember_columns(tree)
+    parent = QTreeWidgetItem(["Transport and travel costs", "R 32 000,00"])
+    parent.addChild(QTreeWidgetItem([_LONG_NAME, "R 12 000,00"]))
+    tree.addTopLevelItem(parent)
+    tree.resize(width, 200)
+    with qtbot.waitExposed(tree):
+        tree.show()
+    return tree
+
+
+def test_FIBR0600_opening_a_breakdown_shows_the_names_inside(qtbot):
+    tree = _breakdown_tree(qtbot, 900)
+    closed = tree.header().sectionSize(0)
+    tree.expandAll()
+    qtbot.waitUntil(lambda: _text_width(tree, 0) > closed)
+    assert tree.header().sectionSize(0) >= _text_width(tree, 0)
+
+
+def test_FIBR0600_a_breakdown_keeps_its_amount_when_the_window_shrinks(qtbot):
+    tree = _breakdown_tree(qtbot, 900)
+    wide = tree.header().sectionSize(0)
+    tree.resize(230, 200)
+    qtbot.waitUntil(lambda: tree.header().sectionSize(0) < wide)
+    assert tree.header().length() <= tree.viewport().width()
+
+
+def test_FIBR0600_a_held_back_name_widens_after_a_restart(qtbot):
+    held = _breakdown_tree(qtbot, 230).header().sectionSize(0)
+    rebuilt = _breakdown_tree(qtbot, 900)
+    assert held < _text_width(rebuilt, 0), "precondition: it was held back"
+    assert rebuilt.header().sectionSize(0) >= _text_width(rebuilt, 0)
+
+
 def test_FIBR0600_reset_layout_fits_the_columns_again(qtbot, service):
     from finbreak.ui.accounts import AccountsWidget
 

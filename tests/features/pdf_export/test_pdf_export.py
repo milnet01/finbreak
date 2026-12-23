@@ -1013,6 +1013,8 @@ def test_FIBR0598_the_charts_heading_is_above_its_chart(qapp, service):
     """The image had no block of its own, so Qt drew it on the heading's line."""
     import pdfplumber
 
+    from finbreak.services.pdf_export import _CHART_WIDTH
+
     _add(service, _accounts(service)[0].id, -30_00)
     options = _options(include_summary=False, include_transactions=False)
     pdf = _svc(service).render_pdf_bytes(options, _TODAY)
@@ -1020,6 +1022,13 @@ def test_FIBR0598_the_charts_heading_is_above_its_chart(qapp, service):
         page = doc.pages[0]
         (heading,) = (w for w in page.extract_words() if w["text"] == "Charts")
         assert heading["bottom"] <= min(image["top"] for image in page.images)
+        # Drawn, and printed, at the full width of the text (the labels need it).
+        charts = [image for sheet in doc.pages for image in sheet.images]
+        assert len(charts) == 2
+        for chart in charts:
+            text_width = page.width - 2 * chart["x0"]
+            assert chart["x1"] - chart["x0"] >= 0.95 * text_width
+            assert chart["srcsize"][0] >= _CHART_WIDTH
 
 
 def test_FIBR0598_the_trend_labels_fit_the_reports_chart(qapp):

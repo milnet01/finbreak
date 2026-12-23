@@ -1140,9 +1140,13 @@ def test_FIBR0595_every_replace_goes_through_the_one_that_retries() -> None:
     AppImage swap is Linux's alone, so it has nothing to retry."""
     root = Path(crypto.__file__).parent
     bare = {
-        path.relative_to(root).as_posix()
+        (path.relative_to(root).as_posix(), function.name)
         for path in root.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        for function in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(function, ast.FunctionDef)
+        for node in ast.walk(function)
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "os.replace"
     }
-    assert bare == {"crypto.py", "services/update_installer.py"}
+    files = {path for path, _function in bare}
+    assert files == {"crypto.py", "services/update_installer.py"}
+    assert {name for path, name in bare if path == "crypto.py"} == {"replace_file"}

@@ -27,6 +27,7 @@ Qt doesn't re-sort mid-fill (``fill_guard``).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -53,8 +54,8 @@ _SORT_KEY_ROLE = Qt.ItemDataRole.UserRole + 1
 # and leak across a workspace rebuild, two windows, or two tests in one session.
 _DEFAULT_STATE_PROP = "finbreak_default_header_state"
 
-# The width fit_columns last gave a column it had to hold back, on the view.
-_HELD_BACK_PROP = "finbreak_held_back_width"
+# The width fit_columns last gave each column, by column number, on the view.
+_FITTED_PROP = "finbreak_fitted_widths"
 
 # The widest a column opens at by itself, so one long name cannot take the table.
 _FIT_MAX = 320
@@ -182,14 +183,16 @@ def _header_of(view: QTableView | QTreeWidget) -> QHeaderView:
 
 
 def fit_columns(view: QTableView | QTreeWidget) -> None:
-    """Widen each column still at Qt's default width to show its longest text
-    (FIBR-0600). Call after a fill; never narrows.
+    """Widen the columns nobody has sized, to show their longest text (FIBR-0600).
+    Call after a fill.
 
-    "Still at the default" is what leaves a width the user chose alone, and it needs
-    no saved flag: the layout is saved on events the user did not cause, such as a
-    window resize, so a saved layout does not mean a chosen one."""
+    A column is finbreak's to size while it holds Qt's default width or the width
+    this function last gave it. Those widths are saved beside the layout: without
+    them a restart would take finbreak's own width for the user's, and a longer name
+    arriving later would be cut."""
     header = _header_of(view)
     default = header.defaultSectionSize()
+    given: dict[str, int] = dict(view.property(_FITTED_PROP) or {})
     # Enough rows to judge a width by; every row of a long history would be slow.
     header.setResizeContentsPrecision(100)
 
@@ -197,24 +200,37 @@ def fit_columns(view: QTableView | QTreeWidget) -> None:
         return max(view.sizeHintForColumn(column), header.sectionSizeHint(column))
 
     limit = _FIT_MAX
-    if isinstance(view, QTreeWidget):
+    is_tree = isinstance(view, QTreeWidget)
+    if is_tree:
         # A Home list is a third of the window, and its amounts must stay in sight.
         # Qt does not stretch the last section below the default width.
         others = sum(max(needed(c), default) for c in range(1, header.count()))
         limit = min(limit, view.viewport().width() - others)
     for column in range(header.count()):
-        untouched = (default, view.property(_HELD_BACK_PROP))
-        if (
-            header.isSectionHidden(column)
-            or header.sectionSize(column) not in untouched
+        size = header.sectionSize(column)
+        if header.isSectionHidden(column) or size not in (
+            default,
+            given.get(str(column)),
         ):
             continue
-        width = min(needed(column), limit)
-        if width > header.sectionSize(column):
-            if isinstance(view, QTreeWidget) and width == limit:
-                # Room may come: Home is laid out narrow first, then wide.
-                view.setProperty(_HELD_BACK_PROP, width)
+        width = max(default, min(needed(column), limit))
+        # Only a Home list gives width back, for its amounts. A table that did would
+        # shift under the user at every keystroke in a search box.
+        if width > size or (is_tree and width < size and column == 0):
+            given[str(column)] = width
+            view.setProperty(_FITTED_PROP, given)  # first: the resize saves it
             header.resizeSection(column, width)
+
+
+def _saved_fit(value: object) -> dict[str, int]:
+    """The widths fit_columns gave, read back from the settings; {} if damaged."""
+    try:
+        saved = json.loads(value) if isinstance(value, str) else {}
+    except ValueError:
+        return {}
+    if not isinstance(saved, dict):
+        return {}
+    return {k: v for k, v in saved.items() if isinstance(v, int)}
 
 
 def remember_columns(view: QTableView | QTreeWidget) -> None:
@@ -251,10 +267,16 @@ def remember_columns(view: QTableView | QTreeWidget) -> None:
         # built — the sibling of the startup brick fixed in FIBR-0210. A layout we
         # cannot decode is simply the build-time default, never a crash.
         header.restoreState(QByteArray(state))
+    view.setProperty(
+        _FITTED_PROP, _saved_fit(paths.window_settings().value(f"{key}/fitted"))
+    )
 
     def _save(*_: object) -> None:
         settings = paths.window_settings()
         settings.setValue(key, header.saveState())
+        settings.setValue(
+            f"{key}/fitted", json.dumps(view.property(_FITTED_PROP) or {})
+        )
         settings.sync()  # flush now, so a same-process rebuild reads it back (INV-5)
 
     header.sectionResized.connect(_save)
@@ -266,6 +288,8 @@ def remember_columns(view: QTableView | QTreeWidget) -> None:
                 fit_columns(view)
 
         header.sectionResized.connect(_fit_when_laid_out)
+        # Only rows on show are measured, and an opened row brings new names.
+        view.expanded.connect(lambda _index: fit_columns(view))
     header.sectionMoved.connect(_save)
     header.sortIndicatorChanged.connect(_save)
 
