@@ -29,7 +29,7 @@ from finbreak.datetime_format import format_date, format_timestamp
 from finbreak.errors import CurrencyMismatchError, VaultLockedError
 from finbreak.models import StatementRow
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import DATETIME_SYSTEM, AuthService, DateTimePrefs
+from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
 from finbreak.services.statements import StatementService
 from finbreak.ui._amount import format_count
 from finbreak.ui._table_state import (
@@ -77,9 +77,7 @@ class StatementsWidget(QWidget):
         self._accounts = AccountService(service.vault)  # for the Change-account picker
         # Display-only formatting input (FIBR-0083). Absent -> the zero-config
         # all-"system" default; the shell passes the vault's stored prefs (D7).
-        self._prefs = prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._prefs = prefs or SYSTEM_DATETIME_PREFS
         self._rows: list[StatementRow] = []  # parallel to the table rows
 
         self.setWindowTitle(self.tr("Statements"))

@@ -168,6 +168,10 @@ class DateTimePrefs:
     time_format: str
 
 
+# What a screen uses until it is given the vault's stored prefs.
+SYSTEM_DATETIME_PREFS = DateTimePrefs(DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM)
+
+
 @dataclass(frozen=True)
 class AmountPrefs:
     """How the Home Amount column renders negatives (FIBR-0105). ``negative_style``

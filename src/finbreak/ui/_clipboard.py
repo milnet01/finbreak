@@ -13,10 +13,25 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QTimer
-from PySide6.QtGui import QClipboard
+from PySide6.QtGui import QClipboard, QGuiApplication
 
 from finbreak.errors import VaultLockedError
 from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS
+
+
+def system_clipboard_guard(
+    window: QObject | None,
+    seconds_provider: Callable[[], int] = lambda: DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+) -> ClipboardAutoClear:
+    """A guard on the system clipboard, owned by ``window`` or, where there is
+    none, by the application object. Pass the parent of the screen that copies,
+    never that screen: a guard dies with its owner, and one destroyed before its
+    timer fires leaves the copied value on the clipboard (FIBR-0310 R1)."""
+    return ClipboardAutoClear(
+        QGuiApplication.clipboard(),
+        seconds_provider=seconds_provider,
+        parent=window or QGuiApplication.instance(),
+    )
 
 
 class ClipboardAutoClear(QObject):

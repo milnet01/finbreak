@@ -31,7 +31,7 @@ from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.models import AlertKind, SpendingAlert
 from finbreak.services.alerts import AlertService
-from finbreak.services.auth import DATETIME_SYSTEM, DateTimePrefs
+from finbreak.services.auth import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.transactions import to_display_decimal
 from finbreak.ui._amount import _format_amount
 
@@ -66,9 +66,7 @@ class AlertsDialog(QDialog):
         self._exponent = exponent
         # Display-only formatting input (FIBR-0083). This dialog is rebuilt on
         # every open, so it needs no live-refresh setter the way a tab does.
-        self._prefs = prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._prefs = prefs or SYSTEM_DATETIME_PREFS
 
         self._rows = QVBoxLayout()
         # Shown in place of the rows once the last alert is dismissed — the dialog

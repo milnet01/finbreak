@@ -32,7 +32,7 @@ from finbreak.datetime_format import format_date
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.models import Cadence, Direction, RecurringItem
-from finbreak.services.auth import DATETIME_SYSTEM, AuthService, DateTimePrefs
+from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
 from finbreak.services.currency import vault_currencies
 from finbreak.services.recurring import RecurringService
 from finbreak.ui._amount import _format_amount, format_count
@@ -66,10 +66,7 @@ class RecurringWidget(QWidget):
         self._service = service
         self._recurring = RecurringService(service.vault)
         # Display-only formatting input, as StatementsWidget takes it (FIBR-0083).
-        # Absent -> the zero-config all-"system" default.
-        self._prefs = prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._prefs = prefs or SYSTEM_DATETIME_PREFS
         self._suggested_items: list[RecurringItem] = []  # parallel to _suggested rows
         self._confirmed_items: list[RecurringItem] = []  # parallel to _confirmed rows
 

@@ -21,7 +21,6 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSize, Qt, Signal
 from PySide6.QtGui import (
     QCloseEvent,
-    QGuiApplication,
     QKeyEvent,
     QKeySequence,
     QShortcut,
@@ -46,7 +45,7 @@ from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS, AuthService
 from finbreak.services.recovery_code import CODE_SYMBOLS, format_code, generate_code
-from finbreak.ui._clipboard import ClipboardAutoClear
+from finbreak.ui._clipboard import ClipboardAutoClear, system_clipboard_guard
 from finbreak.ui._unlock_throttle import (
     CHECK_FAULTS,
     UnlockThrottle,
@@ -122,23 +121,12 @@ class RecoveryCodeDialog(QDialog):
         # already does (FIBR-0032) — and this is the most sensitive thing the
         # app copies, since it opens the vault on its own.
         #
-        # Ownership decides whether the clear ever happens, and the rule is the
-        # same whoever builds the guard: it must outlive this dialog. An
-        # INJECTED guard keeps the owner its caller gave it. One built here is
-        # owned by our parent — the application object where there is none, as
-        # build_recovery_offer does it — never by the dialog. A guard parented
-        # to the dialog puts its clear timer under a widget every caller
-        # deleteLater()s the moment the user answers, so the timer dies with it
-        # and a vault-opening code stays on the clipboard (FIBR-0310 R1; INV-21
-        # for this branch, which kept the broken shape after R1 fixed the
-        # injected one).
+        # Whoever builds the guard, it must outlive this dialog, which every
+        # caller deleteLater()s the moment the user answers. An INJECTED guard
+        # keeps the owner its caller gave it; one built here is owned by our
+        # parent, never by the dialog (FIBR-0310 R1, INV-21).
         if clipboard is None:
-            owner: QObject | None = parent or QGuiApplication.instance()
-            self._clipboard = ClipboardAutoClear(
-                QGuiApplication.clipboard(),
-                seconds_provider=lambda: DEFAULT_CLIPBOARD_CLEAR_SECONDS,
-                parent=owner,
-            )
+            self._clipboard = system_clipboard_guard(parent)
             # Retired with the dialog, as build_recovery_offer retires the one
             # it injects; otherwise each dialog leaves a QObject and a QTimer
             # under the owner for the session (FIBR-0497).
@@ -603,15 +591,8 @@ def build_recovery_offer(
     # The guard outlives the dialog on purpose. Both callers deleteLater() the
     # dialog as soon as the user answers, which is well inside the clear
     # timeout, so a guard owned by the dialog would be destroyed with its timer
-    # still pending and never clear (FIBR-0310 R1). Own it from the window
-    # instead — the application object where there is no window, so the guard
-    # always has an owner that outlasts the copy.
-    clipboard_owner: QObject | None = parent or QGuiApplication.instance()
-    guard = ClipboardAutoClear(
-        QGuiApplication.clipboard(),
-        seconds_provider=clear_seconds,
-        parent=clipboard_owner,
-    )
+    # still pending and never clear (FIBR-0310 R1).
+    guard = system_clipboard_guard(parent, clear_seconds)
     dialog = RecoveryCodeDialog(
         code, parent, clipboard=guard, replacing=service.has_recovery_key()
     )

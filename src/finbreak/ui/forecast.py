@@ -38,7 +38,7 @@ from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.models import AnchorSource, Forecast, ForecastMode
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import DATETIME_SYSTEM, AuthService, DateTimePrefs
+from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
 from finbreak.services.currency import accounts_in, vault_currencies
 from finbreak.services.forecast import CASH_TYPES, ForecastService
 from finbreak.services.transactions import (
@@ -69,10 +69,7 @@ class ForecastWidget(QWidget):
         self._service = service
         self._forecast_service = ForecastService(service.vault)
         # Display-only formatting input, as StatementsWidget takes it (FIBR-0083).
-        # Absent -> the zero-config all-"system" default.
-        self._prefs = prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._prefs = prefs or SYSTEM_DATETIME_PREFS
 
         self.setWindowTitle(self.tr("Forecast"))
 

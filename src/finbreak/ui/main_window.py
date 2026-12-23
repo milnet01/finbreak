@@ -100,10 +100,9 @@ from finbreak.models import NegativeStyle
 from finbreak.services.accounts import AccountService
 from finbreak.services.alerts import AlertService
 from finbreak.services.auth import (
-    DATETIME_SYSTEM,
+    SYSTEM_DATETIME_PREFS,
     AmountPrefs,
     AuthService,
-    DateTimePrefs,
 )
 from finbreak.services.backup import BackupService
 from finbreak.services.categorization import CategorizationService
@@ -476,7 +475,7 @@ class MainWindow(QMainWindow):
         )
         # The display prefs, read once post-unlock (the vault is locked here) and
         # passed to the display tabs (FIBR-0083 D7). All-"system" until then.
-        self._prefs = DateTimePrefs(DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM)
+        self._prefs = SYSTEM_DATETIME_PREFS
         # The app clock follows the pinned zone (FIBR-0327). Set wherever
         # `self._prefs` is assigned — here (no vault open yet, so the system
         # zone), on unlock, and again when Settings saves.

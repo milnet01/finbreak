@@ -26,7 +26,7 @@ from PySide6.QtCore import (
     QSignalBlocker,
     Qt,
 )
-from PySide6.QtGui import QBrush, QGuiApplication
+from PySide6.QtGui import QBrush
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -46,20 +46,15 @@ from finbreak.collation import name_sort_key
 from finbreak.datetime_format import format_date, today_qdate
 from finbreak.errors import VaultLockedError
 from finbreak.models import CategorySource, NegativeStyle, Transaction
-from finbreak.services.auth import (
-    DATETIME_SYSTEM,
-    DEFAULT_CLIPBOARD_CLEAR_SECONDS,
-    AmountPrefs,
-    DateTimePrefs,
-)
+from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AmountPrefs, DateTimePrefs
 from finbreak.services.categorization import CategorizationService
 from finbreak.services.currency import account_currencies
 from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.ui._amount import _NEGATIVE_TEXT, _POSITIVE_TEXT, _format_amount
-from finbreak.ui._clipboard import ClipboardAutoClear
+from finbreak.ui._clipboard import ClipboardAutoClear, system_clipboard_guard
 from finbreak.ui._table_state import enable_sorting, remember_columns
-from finbreak.ui._widgets import add_grouped_categories
+from finbreak.ui._widgets import add_grouped_categories, select_combo_data
 from finbreak.ui.category_picker import CategoryPickerDialog
 from finbreak.ui.modal import show_modal
 from finbreak.ui.rules import RuleEditDialog
@@ -165,7 +160,7 @@ class TransactionsModel(QAbstractTableModel):
             role == Qt.ItemDataRole.ForegroundRole
             and column == _COL_AMOUNT
             and render.amount_prefs.colour
-            and display != 0
+            and display != 0  # zero has no direction (FIBR-0105 INV-4)
         ):
             return QBrush(_NEGATIVE_TEXT if display < 0 else _POSITIVE_TEXT)
         if (
@@ -277,23 +272,10 @@ class TransactionsView(QWidget):
         self.setObjectName("tab_transactions")
         self._transactions = transactions
         self._categorization = categorization
-        # The copy-with-auto-clear helper (FIBR-0032). An INJECTED guard keeps the
-        # owner its caller gave it — the shell owns the one it wires. One built
-        # here, for standalone / test construction, is owned by our parent, or by
-        # the application object where there is none, as recovery_key.py does it.
-        # Never by the view: `MainWindow._clear_live` destroys the whole workspace
-        # on every lock and rebuild, so a guard parented here dies with its clear
-        # timer still pending and the copied value stays on the clipboard for good
-        # (FIBR-0316; the FIBR-0310 R1 rule at its third site).
-        if clipboard is None:
-            owner: QObject | None = parent or QGuiApplication.instance()
-            self._clipboard = ClipboardAutoClear(
-                QGuiApplication.clipboard(),
-                seconds_provider=lambda: DEFAULT_CLIPBOARD_CLEAR_SECONDS,
-                parent=owner,
-            )
-        else:
-            self._clipboard = clipboard
+        # The copy-with-auto-clear helper (FIBR-0032). The shell injects one it
+        # owns; standalone, it is owned by our parent, never by this view, which
+        # `MainWindow._clear_live` destroys on every lock (FIBR-0316).
+        self._clipboard = clipboard or system_clipboard_guard(parent)
         # A confirmed transfer is surfaced at READ time from transfer_pairs — the
         # transactions rows stay untouched (FIBR-0011 INV-12 / FIBR-0151). Default to
         # a service over the same vault so existing two-arg call sites gain the label
@@ -304,9 +286,7 @@ class TransactionsView(QWidget):
         # account id -> currency, read with the rows so a filter change reads
         # nothing from the vault (FIBR-0012 D8)
         self._currencies: dict[int, str] = {}
-        self._prefs = prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._prefs = prefs or SYSTEM_DATETIME_PREFS
         self._amount_prefs = amount_prefs or AmountPrefs(NegativeStyle.MINUS, True)
         # The full, unfiltered master list (reloaded only by refresh()).
         self._master: list[tuple[Transaction, Decimal, str, str]] = []
@@ -486,7 +466,7 @@ class TransactionsView(QWidget):
             self._account.addItem(self.tr("All accounts"), _FILTER_ALL)
             for account_id, name in self._unique_accounts():
                 self._account.addItem(name, account_id)
-            self._select_data(self._account, held_account)
+            select_combo_data(self._account, held_account)
 
             self._category.clear()
             self._category.addItem(self.tr("All categories"), _FILTER_ALL)
@@ -510,7 +490,7 @@ class TransactionsView(QWidget):
                 filtered,
                 self._categorization.sub_category_parent_names(),
             )
-            self._select_data(self._category, held_category)
+            select_combo_data(self._category, held_category)
         finally:
             self._loading = False
 
@@ -519,10 +499,6 @@ class TransactionsView(QWidget):
         seen = {t.account_id: name for t, _d, name, _c in self._master}
         sort_key = name_sort_key()
         return sorted(seen.items(), key=lambda pair: sort_key(pair[1]))
-
-    def _select_data(self, combo: QComboBox, data: object) -> None:
-        index = combo.findData(data)
-        combo.setCurrentIndex(index if index >= 0 else 0)
 
     def _apply_filters(self) -> None:
         if self._loading:

@@ -71,7 +71,7 @@ from finbreak.models import (
 from finbreak.services.account_match import match_account
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import (
-    DATETIME_SYSTEM,
+    SYSTEM_DATETIME_PREFS,
     AmountPrefs,
     AuthService,
     DateTimePrefs,
@@ -157,9 +157,7 @@ class ImportWizardWidget(QWidget):
         self._amount_prefs = amount_prefs or AmountPrefs(NegativeStyle.MINUS, True)
         # For the already-imported question's dates (FIBR-0088). Absent -> the
         # all-"system" default, as the Statements tab does.
-        self._datetime_prefs = datetime_prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._datetime_prefs = datetime_prefs or SYSTEM_DATETIME_PREFS
 
         self.setWindowTitle(self.tr("Import transactions"))
 

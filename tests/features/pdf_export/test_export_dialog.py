@@ -56,6 +56,40 @@ def test_FIBR0336_month_picker_uses_the_locales_own_digits(qtbot):
     assert picker.itemData(0) == 1, "the stored value stays the plain int"
 
 
+def test_the_period_list_matches_homes_and_every_stored_mode(qtbot, paths):
+    """The dialog opens on Home's period, so both must offer the same modes, with
+    the same labels, and between them every mode a vault can store."""
+    from conftest import _PW
+    from finbreak.services.accounts import AccountService
+    from finbreak.services.alerts import AlertService
+    from finbreak.services.auth import _REPORT_MODES, AuthService
+    from finbreak.services.month_summary import MonthSummaryService
+    from finbreak.services.recurring import RecurringService
+    from finbreak.services.reporting import ReportingService
+    from finbreak.ui.home import HomeView
+
+    service = AuthService(*paths)
+    service.first_run(bytearray(_PW), "ZAR")
+    home = HomeView(
+        ReportingService(service.vault),
+        AccountService(service.vault),
+        service,
+        recurring=RecurringService(service.vault),
+        alerts=AlertService(service.vault),
+        month_summary=MonthSummaryService(service.vault),
+    )
+    qtbot.addWidget(home)
+
+    def periods(combo):
+        return [(combo.itemText(i), combo.itemData(i)) for i in range(combo.count())]
+
+    dialog = _dialog(qtbot)
+    exported = periods(dialog._period_selector)
+    assert exported == periods(home._period_selector)
+    assert {mode for _label, mode in exported} == _REPORT_MODES
+    service.lock()
+
+
 @pytest.mark.parametrize(
     ("mode", "month_shown", "year_shown"),
     [

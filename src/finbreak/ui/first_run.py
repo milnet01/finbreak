@@ -36,10 +36,9 @@ from finbreak.errors import PasswordEmptyError, PasswordMismatchError
 from finbreak.models import KdfParams, NegativeStyle
 from finbreak.services.auth import (
     CURRENCY_EXPONENTS,
-    DATETIME_SYSTEM,
+    SYSTEM_DATETIME_PREFS,
     AmountPrefs,
     AuthService,
-    DateTimePrefs,
 )
 from finbreak.ui._datetime_prefs import (
     populate_datetime_combos,
@@ -106,7 +105,7 @@ class FirstRunDialog(QDialog):
             system_time_label=self.tr("System default ({detected})").format(
                 detected=system_time_sample_label()
             ),
-            current=DateTimePrefs(DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM),
+            current=SYSTEM_DATETIME_PREFS,
         )
 
         # The FIBR-0105 amount-display controls, pre-filled with the defaults (no

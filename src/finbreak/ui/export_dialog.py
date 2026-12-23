@@ -48,6 +48,7 @@ from finbreak.services.reporting import (
     ReportPrefs,
 )
 from finbreak.ui._amount import format_count
+from finbreak.ui._widgets import select_combo_data
 
 # The minimum length enforced when a password IS set (blank stays allowed, INV-14).
 MIN_EXPORT_PASSWORD_LEN = 8
@@ -102,6 +103,8 @@ class ExportDialog(QDialog):
         form = QFormLayout(box)
         self._period_form = form
         self._period_selector = QComboBox()
+        # The same modes as HomeView._build_selectors, which says why they are
+        # listed twice.
         for label, mode in (
             (self.tr("Previous month"), MODE_PREVIOUS_MONTH),
             (self.tr("Current month"), MODE_CURRENT_MONTH),
@@ -120,13 +123,9 @@ class ExportDialog(QDialog):
         # Pre-fill from Home's current selection (INV-7).
 
         today = app_today()
-        self._period_selector.setCurrentIndex(
-            max(0, self._period_selector.findData(prefs.mode))
-        )
+        select_combo_data(self._period_selector, prefs.mode)
         self._year_picker.setValue(prefs.year or today.year)
-        self._month_picker.setCurrentIndex(
-            max(0, self._month_picker.findData(prefs.month or today.month))
-        )
+        select_combo_data(self._month_picker, prefs.month or today.month)
         self._period_selector.currentIndexChanged.connect(self._sync_period_pickers)
         form.addRow(self.tr("Period"), self._period_selector)
         form.addRow(self.tr("Month"), self._month_picker)

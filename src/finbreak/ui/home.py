@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from decimal import Decimal
 
 from PySide6.QtCharts import QChart, QChartView
 from PySide6.QtCore import QLocale, Qt, Signal
@@ -75,6 +76,7 @@ from finbreak.ui._amount import (
     format_count,
 )
 from finbreak.ui._table_state import remember_columns
+from finbreak.ui._widgets import select_combo_data
 from finbreak.ui.charts import (
     ChartTheme,
     build_breakdown_donut,
@@ -84,6 +86,12 @@ from finbreak.ui.charts import (
 from finbreak.ui.month_summary import MonthSummaryStrip
 
 log = logging.getLogger(__name__)
+
+
+def _net_colour(net: Decimal) -> QColor:
+    """A net figure's sign colour. Zero is green, no shortfall, unlike a zero
+    Amount on the Transactions tab, which stays uncoloured (FIBR-0143 D5)."""
+    return _POSITIVE_TEXT if net >= 0 else _NEGATIVE_TEXT
 
 
 @dataclass
@@ -265,6 +273,9 @@ class HomeView(QWidget):
 
         self._period_selector = QComboBox()
         self._period_selector.setObjectName("period_selector")
+        # ExportDialog lists the same modes: lupdate files each label under the
+        # class that calls tr(), so the two lists stay apart and a test compares
+        # them.
         for label, mode in (
             (self.tr("Previous month"), MODE_PREVIOUS_MONTH),
             (self.tr("Current month"), MODE_CURRENT_MONTH),
@@ -316,12 +327,10 @@ class HomeView(QWidget):
 
         self._loading = True
         try:
-            index = self._period_selector.findData(prefs.mode)
-            self._period_selector.setCurrentIndex(max(0, index))
+            select_combo_data(self._period_selector, prefs.mode)
             today = app_today()
             self._year_picker.setValue(prefs.year or today.year)
-            month_index = self._month_picker.findData(prefs.month or today.month)
-            self._month_picker.setCurrentIndex(max(0, month_index))
+            select_combo_data(self._month_picker, prefs.month or today.month)
             self._sync_picker_visibility()
         finally:
             self._loading = False
@@ -532,8 +541,7 @@ class HomeView(QWidget):
                 self._account_selector.addItem(self.tr("All accounts"), None)
             for account in self._accounts.list_accounts():
                 self._account_selector.addItem(account.name, account.id)
-            index = self._account_selector.findData(held)
-            self._account_selector.setCurrentIndex(max(0, index))
+            select_combo_data(self._account_selector, held)
         finally:
             self._loading = False
 
@@ -550,8 +558,7 @@ class HomeView(QWidget):
             )
         )
         if self._amount_prefs.colour:
-            colour = _POSITIVE_TEXT if summary.net >= 0 else _NEGATIVE_TEXT
-            self._net_value.setStyleSheet(f"color: {colour.name()}")
+            self._net_value.setStyleSheet(f"color: {_net_colour(summary.net).name()}")
         else:
             self._net_value.setStyleSheet("")
 
@@ -619,7 +626,6 @@ class HomeView(QWidget):
             )
             return
         self._recurring_grid.addWidget(QLabel(self.tr("Per month")), 0, 0, 1, 3)
-        net_colour = _POSITIVE_TEXT if summary.net >= 0 else _NEGATIVE_TEXT
         figures = (
             (
                 self.tr("In"),
@@ -633,7 +639,12 @@ class HomeView(QWidget):
                 _NEGATIVE_TEXT,
                 "dashboard_recurring_out",
             ),
-            (self.tr("Net"), summary.net, net_colour, "dashboard_recurring_net"),
+            (
+                self.tr("Net"),
+                summary.net,
+                _net_colour(summary.net),
+                "dashboard_recurring_net",
+            ),
         )
         for column, (caption, value, colour, object_name) in enumerate(figures):
             self._recurring_grid.addWidget(QLabel(caption), 1, column)

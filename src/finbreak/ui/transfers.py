@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from finbreak.datetime_format import format_date
 from finbreak.errors import VaultLockedError
 from finbreak.models import ConfirmedTransfer, TransferCandidate
-from finbreak.services.auth import DATETIME_SYSTEM, AuthService, DateTimePrefs
+from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.ui._amount import _format_amount
 from finbreak.ui._table_state import (
@@ -62,10 +62,7 @@ class TransfersWidget(QWidget):
         self._service = service
         self._detection = TransferDetectionService(service.vault)
         # Display-only formatting input, as StatementsWidget takes it (FIBR-0083).
-        # Absent -> the zero-config all-"system" default.
-        self._prefs = prefs or DateTimePrefs(
-            DATETIME_SYSTEM, DATETIME_SYSTEM, DATETIME_SYSTEM
-        )
+        self._prefs = prefs or SYSTEM_DATETIME_PREFS
         self._candidates: list[TransferCandidate] = []  # parallel to _suggested rows
         self._confirmed: list[
             ConfirmedTransfer

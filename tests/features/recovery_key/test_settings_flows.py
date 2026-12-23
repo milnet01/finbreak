@@ -40,6 +40,7 @@ from finbreak.errors import KdfPolicyError, VaultLockedError
 from finbreak.services import auth as auth_module
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import generate_code
+from finbreak.ui import _clipboard as clipboard_module
 from finbreak.ui import main_window as shell_module
 from finbreak.ui import recovery_key as recovery_module
 from finbreak.ui._unlock_throttle import UnlockThrottle
@@ -492,12 +493,11 @@ def test_the_constructor_default_clipboard_guard_survives_the_dialog(
 
     from finbreak.ui.recovery_key import RecoveryCodeDialog
 
-    # Read live inside the constructor's own lambda (`seconds_provider=lambda:
-    # DEFAULT_CLIPBOARD_CLEAR_SECONDS`), so patching the module attribute is
-    # what the shortest reachable timeout looks like for this branch -- there
-    # is no `AuthService` in the loop to hand a `clipboard_clear_seconds`
-    # override to, unlike the injected-guard leg above.
-    monkeypatch.setattr(recovery_module, "DEFAULT_CLIPBOARD_CLEAR_SECONDS", 1)
+    # Read live inside `system_clipboard_guard`'s default provider, so this patch
+    # is the shortest reachable timeout for this branch -- there is no
+    # `AuthService` in the loop to hand a `clipboard_clear_seconds` override
+    # to, unlike the injected-guard leg above.
+    monkeypatch.setattr(clipboard_module, "DEFAULT_CLIPBOARD_CLEAR_SECONDS", 1)
 
     board = QGuiApplication.clipboard()
     board.clear()
@@ -818,18 +818,17 @@ def test_never_clear_does_not_apply_to_the_recovery_code(service, monkeypatch, q
     Every non-zero choice is a real auto-clear and stays exactly as chosen --
     this must not quietly lengthen a 10s setting.
     """
-    import finbreak.ui.recovery_key as rk_mod
     from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS
     from finbreak.ui.recovery_key import build_recovery_offer
 
     providers: list = []
-    real = rk_mod.ClipboardAutoClear
+    real = clipboard_module.ClipboardAutoClear
 
     def _capture(clipboard, *, seconds_provider, parent=None):
         providers.append(seconds_provider)
         return real(clipboard, seconds_provider=seconds_provider, parent=parent)
 
-    monkeypatch.setattr(rk_mod, "ClipboardAutoClear", _capture)
+    monkeypatch.setattr(clipboard_module, "ClipboardAutoClear", _capture)
 
     window = MainWindow(service)
     qtbot.addWidget(window)

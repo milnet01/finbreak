@@ -2,10 +2,11 @@
 
 ``PasswordStrengthLabel`` is the master-password advice (FIBR-0505).
 
-``select_combo_data`` is the guarded combo-preselect idiom used by the account /
-category / type pickers and dialogs: find the item whose ``userData`` equals a
-value and select it, but leave the current selection untouched when nothing
-matches. This is deliberately **distinct** from ``ImportWizardWidget._set_combo``,
+``select_combo_data`` is the guarded combo-preselect idiom used by the pickers,
+dialogs and filters: find the item whose ``userData`` equals a value and select
+it, but leave the current selection untouched when nothing matches. A combo just
+refilled rests on its first item, so there a miss means the first item. This is
+deliberately **distinct** from ``ImportWizardWidget._set_combo``,
 which is *unguarded* — the wizard wants a saved profile column that is absent from
 the current file to clear the combo (forcing a re-pick), not silently keep a
 stale selection.
