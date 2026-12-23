@@ -28,6 +28,9 @@ signaling per
   in the dark themes. Charts and PDF reports use the same darker colours.
 - **The row you point at or select is easier to read** (FIBR-0599)
   Its shading made the text faint along one edge in five of the six themes.
+- **Names in tables and Home lists are no longer cut short** (FIBR-0600)
+  Columns now open wide enough for their text where there is room. A width you set
+  yourself is kept.
 - **The names under the Home charts are no longer cut off** (FIBR-0597)
   In a small window only the coloured squares were left. The names now run onto
   more lines when they need to. The chart in the PDF report had the same fault.

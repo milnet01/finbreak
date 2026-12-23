@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QTreeWidget,
+    QTreeWidgetItem,
 )
 
 from conftest import _PW, _pump_deferred_delete, cell_text
@@ -32,6 +33,8 @@ from finbreak.ui._table_state import (
     SortableItem,
     enable_sorting,
     fill_guard,
+    remember_columns,
+    reset_columns,
     select_by_index,
     selected_index,
     selected_indexes,
@@ -111,6 +114,102 @@ def test_transfers_confirm_targets_sorted_row_not_insertion_order(qtbot, service
     widget._confirm_button.click()
     (confirmed,) = widget._confirmed
     assert str(confirmed.display_amount) == "500.00"
+
+
+# --------------------------------------------------------------------------- #
+# 18 — names are not cut off while there is room (FIBR-0600)
+# --------------------------------------------------------------------------- #
+_LONG_NAME = "Household cheque account at the bank"
+
+
+def _text_width(view: QTableView | QTreeWidget, column: int) -> int:
+    return view.sizeHintForColumn(column)
+
+
+def test_FIBR0600_a_column_opens_wide_enough_for_its_names(qtbot, service):
+    from finbreak.ui.accounts import AccountsWidget
+
+    AccountService(service.vault).add_account(_LONG_NAME, "savings")
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    default = widget._table.horizontalHeader().defaultSectionSize()
+    needed = _text_width(widget._table, 0)
+    assert needed > default, "precondition: the name does not fit the default width"
+    assert widget._table.columnWidth(0) >= needed
+
+
+def test_FIBR0600_a_width_the_user_chose_is_kept(qtbot, service):
+    from finbreak.ui.accounts import AccountsWidget
+
+    AccountService(service.vault).add_account(_LONG_NAME, "savings")
+    first = AccountsWidget(service)
+    qtbot.addWidget(first)
+    first._table.setColumnWidth(0, 60)
+    first.refresh()
+    assert first._table.columnWidth(0) == 60, "a refill undid the user's width"
+    rebuilt = AccountsWidget(service)
+    qtbot.addWidget(rebuilt)
+    assert rebuilt._table.columnWidth(0) == 60
+
+
+def test_FIBR0600_one_huge_name_does_not_take_the_whole_table(qtbot, service):
+    from finbreak.ui.accounts import AccountsWidget
+
+    AccountService(service.vault).add_account("x" * 400, "savings")
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    default = widget._table.horizontalHeader().defaultSectionSize()
+    assert default < widget._table.columnWidth(0) <= 320
+
+
+@pytest.mark.parametrize("width", [900, 260])
+def test_FIBR0600_a_breakdown_name_never_pushes_the_amount_out(qtbot, width):
+    tree = QTreeWidget()
+    qtbot.addWidget(tree)
+    tree.setObjectName("fibr0600_tree")
+    tree.setHeaderLabels(["Name", "Amount"])
+    remember_columns(tree)
+    tree.addTopLevelItem(QTreeWidgetItem([_LONG_NAME, "R 32 000,00"]))
+    tree.resize(width, 200)
+    with qtbot.waitExposed(tree):
+        tree.show()
+    header, amount = tree.header(), _text_width(tree, 1)
+    assert header.sectionSize(1) >= amount
+    assert header.length() <= tree.viewport().width(), "the amount needs scrolling"
+    if width == 900:
+        assert header.sectionSize(0) >= _text_width(tree, 0)
+    else:
+        assert header.sectionSize(0) > header.defaultSectionSize()
+
+
+def test_FIBR0600_a_breakdown_held_back_widens_when_there_is_room(qtbot):
+    """Home is laid out narrow first and wide a moment later."""
+    tree = QTreeWidget()
+    qtbot.addWidget(tree)
+    tree.setObjectName("fibr0600_tree")
+    tree.setHeaderLabels(["Name", "Amount"])
+    remember_columns(tree)
+    tree.addTopLevelItem(QTreeWidgetItem([_LONG_NAME, "R 32 000,00"]))
+    tree.resize(260, 200)
+    with qtbot.waitExposed(tree):
+        tree.show()
+    needed = _text_width(tree, 0)
+    assert tree.header().sectionSize(0) < needed, "precondition: held back"
+    tree.resize(900, 200)
+    qtbot.waitUntil(lambda: tree.header().sectionSize(0) >= needed)
+
+
+def test_FIBR0600_reset_layout_fits_the_columns_again(qtbot, service):
+    from finbreak.ui.accounts import AccountsWidget
+
+    AccountService(service.vault).add_account(_LONG_NAME, "savings")
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    fitted = widget._table.columnWidth(0)
+    assert fitted > widget._table.horizontalHeader().defaultSectionSize()
+    widget._table.setColumnWidth(0, 60)
+    reset_columns(widget)
+    assert widget._table.columnWidth(0) == fitted
 
 
 # --------------------------------------------------------------------------- #

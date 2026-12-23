@@ -53,6 +53,12 @@ _SORT_KEY_ROLE = Qt.ItemDataRole.UserRole + 1
 # and leak across a workspace rebuild, two windows, or two tests in one session.
 _DEFAULT_STATE_PROP = "finbreak_default_header_state"
 
+# The width fit_columns last gave a column it had to hold back, on the view.
+_HELD_BACK_PROP = "finbreak_held_back_width"
+
+# The widest a column opens at by itself, so one long name cannot take the table.
+_FIT_MAX = 320
+
 
 class SortableItem(QTableWidgetItem):
     """A cell that displays ``text`` but sorts by ``sort_key`` — so an Amount cell
@@ -110,6 +116,7 @@ def fill_guard(table: QTableWidget) -> Iterator[None]:
         yield
     finally:
         table.setSortingEnabled(was_sorting)
+    fit_columns(table)
 
 
 def tag_row(table: QTableWidget, row: int, index: int) -> None:
@@ -174,6 +181,42 @@ def _header_of(view: QTableView | QTreeWidget) -> QHeaderView:
     return view.horizontalHeader() if isinstance(view, QTableView) else view.header()
 
 
+def fit_columns(view: QTableView | QTreeWidget) -> None:
+    """Widen each column still at Qt's default width to show its longest text
+    (FIBR-0600). Call after a fill; never narrows.
+
+    "Still at the default" is what leaves a width the user chose alone, and it needs
+    no saved flag: the layout is saved on events the user did not cause, such as a
+    window resize, so a saved layout does not mean a chosen one."""
+    header = _header_of(view)
+    default = header.defaultSectionSize()
+    # Enough rows to judge a width by; every row of a long history would be slow.
+    header.setResizeContentsPrecision(100)
+
+    def needed(column: int) -> int:
+        return max(view.sizeHintForColumn(column), header.sectionSizeHint(column))
+
+    limit = _FIT_MAX
+    if isinstance(view, QTreeWidget):
+        # A Home list is a third of the window, and its amounts must stay in sight.
+        # Qt does not stretch the last section below the default width.
+        others = sum(max(needed(c), default) for c in range(1, header.count()))
+        limit = min(limit, view.viewport().width() - others)
+    for column in range(header.count()):
+        untouched = (default, view.property(_HELD_BACK_PROP))
+        if (
+            header.isSectionHidden(column)
+            or header.sectionSize(column) not in untouched
+        ):
+            continue
+        width = min(needed(column), limit)
+        if width > header.sectionSize(column):
+            if isinstance(view, QTreeWidget) and width == limit:
+                # Room may come: Home is laid out narrow first, then wide.
+                view.setProperty(_HELD_BACK_PROP, width)
+            header.resizeSection(column, width)
+
+
 def remember_columns(view: QTableView | QTreeWidget) -> None:
     """Restore ``view``'s saved column layout (widths / order / sort) and re-save it
     on every resize, reorder, or sort. Keyed by ``objectName`` in the window INI —
@@ -215,6 +258,14 @@ def remember_columns(view: QTableView | QTreeWidget) -> None:
         settings.sync()  # flush now, so a same-process rebuild reads it back (INV-5)
 
     header.sectionResized.connect(_save)
+    if isinstance(view, QTreeWidget):
+        # A tree is filled before it has its real width, which fit_columns needs.
+        # The last section stretches, so it resizes whenever the tree does.
+        def _fit_when_laid_out(section: int, *_: object) -> None:
+            if section == header.count() - 1 and view.isVisible():
+                fit_columns(view)
+
+        header.sectionResized.connect(_fit_when_laid_out)
     header.sectionMoved.connect(_save)
     header.sortIndicatorChanged.connect(_save)
 
@@ -252,3 +303,4 @@ def reset_columns(root: QWidget) -> None:
         state = view.property(_DEFAULT_STATE_PROP)
         if state is not None:
             _header_of(view).restoreState(state)
+            fit_columns(view)

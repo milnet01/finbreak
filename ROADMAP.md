@@ -8601,13 +8601,16 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   Source: in-session-2026-12-23.
   Priority: 3 — it touches only the row under the mouse or the selected row.
 
-- 📋 [FIBR-0600] **Tables and the Home lists cut names short while half the window is empty.**
+- ✅ [FIBR-0600] **Tables and the Home lists cut names short while half the window is empty.**
   Seen 2026-12-23 in the published 1.2.0 on made-up data at 1600x1000: with no saved
   layout every Accounts column opens at Qt's default width, so "Cheque account" shows
   as "Cheque …" beside an empty half. The Home lists cut "Rent / Mortgage" and
   "Cheque account → Savings" the same way. No table but Transactions and the import
   review sets a resize mode. ui/_table_state.py remember_columns stores whatever is
   set before it, so a better default must be set first, and a saved layout must win.
+  Fixed 2026-12-23: ui/_table_state.py fit_columns widens a column still
+  at Qt's default width after a fill, up to 320 pixels. A chosen width
+  is kept; a Home name column leaves room for its amount.
   **Layman:** Account and category names are cut off with three dots even when there is plenty of room.
   Kind: ux.
   Source: in-session-2026-12-23.

@@ -75,7 +75,7 @@ from finbreak.ui._amount import (
     format_amount,
     format_count,
 )
-from finbreak.ui._table_state import remember_columns
+from finbreak.ui._table_state import fit_columns, remember_columns
 from finbreak.ui._widgets import select_combo_data
 from finbreak.ui.charts import (
     ChartTheme,
@@ -612,6 +612,8 @@ class HomeView(QWidget):
         branch_colour = self._branch_colour(key)
         for child in node.children:
             self._add_node(root, child, branch_colour)
+        if col.tree.isVisible():
+            fit_columns(col.tree)
 
     def _direction(self, key: str) -> str | None:
         """Column ``key``'s direction, or None where its amounts stay uncoloured."""

@@ -95,7 +95,7 @@ from finbreak.services.transactions import (
     to_display_decimal,
 )
 from finbreak.ui._amount import format_amount, format_count
-from finbreak.ui._table_state import remember_columns
+from finbreak.ui._table_state import fit_columns, remember_columns
 from finbreak.ui._widgets import account_label
 from finbreak.ui._worker import JobWorker, start_job
 from finbreak.ui.account_create import CreateAccountDialog, store_created_account
@@ -1728,6 +1728,7 @@ class ImportWizardWidget(QWidget):
                 if is_error:
                     item.setBackground(_ERROR_ROW_BRUSH)
                 self._preview_table.setItem(row, col, item)
+        fit_columns(self._preview_table)
 
     def _set_period_defaults(self, preview: ImportPreview) -> None:
         if preview.period_start is not None and preview.period_end is not None:

@@ -48,7 +48,7 @@ from finbreak.services.transactions import (
     to_display_decimal,
 )
 from finbreak.ui._amount import format_amount
-from finbreak.ui._table_state import remember_columns
+from finbreak.ui._table_state import fit_columns, remember_columns
 from finbreak.ui.charts import (
     ChartTheme,
     build_forecast_chart,
@@ -395,6 +395,7 @@ class ForecastWidget(QWidget):
             table.setItem(row, _COL_MERCHANT, QTableWidgetItem(event.merchant))
             table.setItem(row, _COL_AMOUNT, QTableWidgetItem(amount))
             table.setItem(row, _COL_BALANCE, QTableWidgetItem(balance))
+        fit_columns(table)
 
     # -- chart theme ----------------------------------------------------------
     def _chart_theme(self) -> ChartTheme:

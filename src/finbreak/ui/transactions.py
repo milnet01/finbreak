@@ -57,7 +57,7 @@ from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.ui._amount import amount_colours, format_amount
 from finbreak.ui._clipboard import ClipboardAutoClear, system_clipboard_guard
-from finbreak.ui._table_state import enable_sorting, remember_columns
+from finbreak.ui._table_state import enable_sorting, fit_columns, remember_columns
 from finbreak.ui._widgets import add_grouped_categories, select_combo_data
 from finbreak.ui.category_picker import CategoryPickerDialog
 from finbreak.ui.modal import show_modal
@@ -526,6 +526,7 @@ class TransactionsView(QWidget):
                 ),
             ),
         )
+        fit_columns(self._table)
 
     def _matches(self) -> Callable[[_Row], bool]:
         """The AND of the active filters (each inactive when unset, INV-9), as a
