@@ -769,7 +769,7 @@ def test_INV1_widget_never_renders_or_reads_the_secret(qtbot, service, monkeypat
     svc.set_pdf_password(default_id, _SENTINEL_PW)
 
     # Primary falsifier (a): the listing path must not read the plaintext — spy at
-    # the CLASS level BEFORE constructing, so the construction-time _refresh (the
+    # the CLASS level BEFORE constructing, so the construction-time refresh (the
     # shipping render path) is observed too, not just the manual one below.
     calls: list = []
     orig = AccountService.get_pdf_password
@@ -780,9 +780,9 @@ def test_INV1_widget_never_renders_or_reads_the_secret(qtbot, service, monkeypat
 
     monkeypatch.setattr(AccountService, "get_pdf_password", _spy)
 
-    widget = AccountsWidget(service)  # __init__ runs _refresh
+    widget = AccountsWidget(service)  # __init__ runs refresh
     qtbot.addWidget(widget)
-    widget._refresh()  # and an explicit re-render
+    widget.refresh()  # and an explicit re-render
     assert calls == [], "the listing path must not read the plaintext password"
 
     # Primary falsifier (b) + defense-in-depth: the sentinel is nowhere in the UI.
@@ -1218,7 +1218,7 @@ def test_INV7_handlers_act_on_the_selected_account_under_a_sort(
     _sort_desc_by_name(widget)
 
     # (1) Update lands on Alpha. Each drive re-selects by id first: every handler
-    # ends in _refresh(), which leaves no selection (INV-22), so handlers 2 and 3
+    # ends in refresh(), which leaves no selection (INV-22), so handlers 2 and 3
     # would otherwise take their no-selection early return and do nothing.
     widget._select_account(ids["Alpha"])
     widget._name.setText("Alpha renamed")  # selection pre-populated the old name
@@ -1351,7 +1351,7 @@ def test_INV12_form_stores_and_repopulates_account_number_and_note(qtbot, servic
     # BEFORE any selection. The only leg that observes that.
     assert widget._account_number.echoMode() == QLineEdit.EchoMode.Password
 
-    # Select an existing row FIRST, so the _refresh() after Add genuinely fires
+    # Select an existing row FIRST, so the refresh() after Add genuinely fires
     # the selection-cleared path rather than starting from no selection (where
     # no itemSelectionChanged is emitted at all).
     widget._select_account(existing.id)
@@ -1364,7 +1364,7 @@ def test_INV12_form_stores_and_repopulates_account_number_and_note(qtbot, servic
     type_before = widget._type.currentData()
     widget._add_button.click()
 
-    # (a) the post-Add state, which the _refresh() that follows must not undo
+    # (a) the post-Add state, which the refresh() that follows must not undo
     assert widget._name.text() == ""
     assert widget._account_number.text() == ""
     assert widget._note.text() == ""
@@ -1387,14 +1387,14 @@ def test_INV12_form_stores_and_repopulates_account_number_and_note(qtbot, servic
         "the echo character is platform-dependent, so only the difference is pinned"
     )
 
-    # (e) a _refresh() with the selection cleared LEAVES the form untouched. The
+    # (e) a refresh() with the selection cleared LEAVES the form untouched. The
     # only leg that falsifies that clause: (a) asserts the fields are empty at a
     # point where _on_add has already cleared them, so a handler that CLEARS the
     # form on a cleared selection passes (a) identically while wiping
     # in-progress input on every tab activation.
     widget._select_account(existing.id)
     widget._name.setText("typed but not saved")
-    widget._refresh()
+    widget.refresh()
     assert widget._name.text() == "typed but not saved"
 
 
@@ -1446,7 +1446,7 @@ def test_INV18_refresh_under_a_sort_never_mispairs_cells(qtbot, service):
     }
     for order in (Qt.SortOrder.DescendingOrder, Qt.SortOrder.AscendingOrder):
         widget._table.sortItems(_COL_NAME, order)
-        widget._refresh()
+        widget.refresh()
         assert widget._table.rowCount() == len(_SORTED_ACCOUNTS)
         for row in range(widget._table.rowCount()):
             name = cell_text(widget._table, row, _COL_NAME)
@@ -1476,7 +1476,7 @@ def test_INV20_account_number_column_is_masked_on_every_fill(qtbot, service):
     assert _cell(widget, "WithNumber", _COL_NUMBER) == "•••• 7890"
     assert _cell(widget, "NoNumber", _COL_NUMBER) == ""
 
-    # ...and again after a _refresh() driven by an Add.
+    # ...and again after a refresh() driven by an Add.
     widget._name.setText("Third")
     widget._add_button.click()
     assert _cell(widget, "WithNumber", _COL_NUMBER) == "•••• 7890"
@@ -1507,7 +1507,7 @@ def test_INV21_table_is_click_sortable(qtbot, service):
 
 # -- INV-22 — a refresh leaves NO selection --------------------------------- #
 def test_INV22_refresh_leaves_no_selection_on_any_row(qtbot, service):
-    """`_refresh()` leaves the table with no selection whatever sort is active,
+    """`refresh()` leaves the table with no selection whatever sort is active,
     so no stale selection can survive a repopulate and resolve to a DIFFERENT
     account (FIBR-0113 INV-22). Every row is driven, mirroring § 8's
     reproduction."""
@@ -1523,7 +1523,7 @@ def test_INV22_refresh_leaves_no_selection_on_any_row(qtbot, service):
     for row in range(widget._table.rowCount()):
         widget._table.selectRow(row)
         assert selected_index(widget._table) is not None, f"row {row} did not select"
-        widget._refresh()
+        widget.refresh()
         assert selected_index(widget._table) is None, f"row {row} survived the refresh"
         assert widget._table.selectedItems() == []
 
@@ -1630,7 +1630,7 @@ def test_INV2_reveal_auto_remasks_and_only_a_fresh_reveal_arms_the_timer(
     widget._reveal.setChecked(False)
     assert widget._reveal_timer.isActive() is False
 
-    # (d) an unrelated _refresh() neither restarts NOR stops the timer.
+    # (d) an unrelated refresh() neither restarts NOR stops the timer.
     widget._reveal.setChecked(True)
     qtbot.wait(50)  # so a restart is observable as a jump back up
     assert widget._reveal_timer.isActive() is True
@@ -1639,16 +1639,16 @@ def test_INV2_reveal_auto_remasks_and_only_a_fresh_reveal_arms_the_timer(
 
     rows_before = widget._table.rowCount()
     widget._name.setText("A brand new account")  # unused: _on_add returns BEFORE
-    widget._add_button.click()  # _refresh() on a rejected name
+    widget._add_button.click()  # refresh() on a rejected name
     assert widget._table.rowCount() == rows_before + 1, "the Add really happened"
 
     # isActive() is what makes the numeric clauses mean anything: QTimer returns
     # -1 from remainingTime() on an INACTIVE timer, so against an implementation
-    # that stops the timer in _refresh() both numbers hold while the reveal
+    # that stops the timer in refresh() both numbers hold while the reveal
     # never lapses at all.
     assert widget._reveal_timer.isActive() is True, "the reveal must still lapse"
     after = widget._reveal_timer.remainingTime()
-    assert after <= before, "a _refresh() must not restart the timer"
+    assert after <= before, "a refresh() must not restart the timer"
     assert after < _REVEAL_SECONDS * 1000
 
 
@@ -1686,7 +1686,7 @@ def test_INV3_form_field_echo_mode_follows_the_reveal(qtbot, service):
 
     widget._reveal.setChecked(False)
     assert widget._account_number.echoMode() == QLineEdit.EchoMode.Password
-    # Re-select first: the Update above ended in _refresh(), which leaves no
+    # Re-select first: the Update above ended in refresh(), which leaves no
     # selection (FIBR-0113 INV-22), so _on_update would early-return.
     widget._select_account(acct.id)
     widget._account_number.setText("8888999900")
@@ -1775,13 +1775,13 @@ def test_INV5_account_number_column_follows_the_reveal(qtbot, service):
     assert _cell(widget, "WithNumber", _COL_NUMBER) == "1234567890"
     assert _cell(widget, "NoNumber", _COL_NUMBER) == "", "a number-less row stays empty"
 
-    # Still revealed, drive a NON-toggle _refresh(). This is the only leg that
+    # Still revealed, drive a NON-toggle refresh(). This is the only leg that
     # exercises § 4.2's `self._reveal.isChecked()` requirement: a fill reading
     # the toggle's bool parameter instead would re-mask on every Add, Update,
     # Delete and tab activation while the box stayed ticked.
     rows_before = widget._table.rowCount()
     widget._name.setText("A brand new account")  # unused: _on_add returns BEFORE
-    widget._add_button.click()  # _refresh() on a rejected name
+    widget._add_button.click()  # refresh() on a rejected name
     assert widget._table.rowCount() == rows_before + 1, "the Add really happened"
     assert _cell(widget, "WithNumber", _COL_NUMBER) == "1234567890", (
         "a non-toggle refresh must not re-mask while the box is ticked"
@@ -1798,7 +1798,7 @@ def test_INV5_account_number_column_follows_the_reveal(qtbot, service):
 def test_FIBR0204_update_and_delete_disable_without_a_selection(qtbot, service):
     """A button that stays clickable with nothing selected is a dead button.
 
-    `_refresh()` clears the selection (the table is repopulated inside
+    `refresh()` clears the selection (the table is repopulated inside
     `fill_guard`), but only Forget password was ever gated on the selection —
     Update and Delete were never `setEnabled`-ed at all. So after any refill they
     stayed clickable, and their handlers hit `if account is None: return` and did
@@ -1806,7 +1806,7 @@ def test_FIBR0204_update_and_delete_disable_without_a_selection(qtbot, service):
 
     The user-visible shape: rename an account, click Update (works), notice a typo
     in what you just typed. The form still shows the account's details on purpose
-    — `_refresh` deliberately leaves the form alone so in-progress typing is not
+    — `refresh` deliberately leaves the form alone so in-progress typing is not
     wiped — and Update is still enabled. Correct the typo, click Update, and
     nothing happens. No change, no error, no message; the only cue is a row that
     is no longer highlighted, which is easy to miss with a full form in front of
@@ -1817,14 +1817,14 @@ def test_FIBR0204_update_and_delete_disable_without_a_selection(qtbot, service):
     widget = AccountsWidget(service)
     qtbot.addWidget(widget)
     AccountService(service.vault).add_account("Savings", "savings")
-    widget._refresh()
+    widget.refresh()
 
     widget._table.selectRow(0)
     assert widget._selected_account() is not None
     assert widget._update_button.isEnabled(), "a selected account can be updated"
     assert widget._delete_button.isEnabled(), "a selected account can be deleted"
 
-    widget._refresh()  # any refresh — a tab switch, a Settings save
+    widget.refresh()  # any refresh — a tab switch, a Settings save
 
     assert widget._selected_account() is None, "the refill clears the selection"
     assert not widget._update_button.isEnabled(), (
@@ -2322,7 +2322,7 @@ def test_FIBR0087_INV13_off_by_shows_the_accounts_own_currency(qtbot, service):
         read_minor_unit_exponent,
         to_display_decimal,
     )
-    from finbreak.ui._amount import _format_amount
+    from finbreak.ui._amount import format_amount
     from finbreak.ui.accounts import AccountsWidget
 
     usd = AccountService(service.vault).add_account(
@@ -2335,7 +2335,7 @@ def test_FIBR0087_INV13_off_by_shows_the_accounts_own_currency(qtbot, service):
     status = _cell(widget, "Offshore", _COL_STATUS)
     # Exact: a substring "500.00" also matches 1 500.00 or 2 500.00.
     exponent = read_minor_unit_exponent(service.vault.connection)
-    expected = "⚠ off by " + _format_amount(to_display_decimal(50_000, exponent), "USD")
+    expected = "⚠ off by " + format_amount(to_display_decimal(50_000, exponent), "USD")
     assert status == expected, f"expected {expected!r}, got {status!r}"
     assert "$" in status and "R" not in status.replace("Reconcil", "")
 
@@ -2370,7 +2370,7 @@ def test_FIBR0492_an_unoffered_currency_is_shown_not_the_last_accounts(qtbot, se
     widget._select_account(odd.id)
     widget._reveal.setChecked(True)
     assert widget._currency.currentData() == "XYZ", "a reveal keeps it"
-    widget._refresh()  # clears the selection
+    widget.refresh()  # clears the selection
     assert widget._currency.count() == offered
     assert widget._currency.currentIndex() == 0, "a new account starts at the base"
 

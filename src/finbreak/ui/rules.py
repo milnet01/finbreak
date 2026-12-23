@@ -163,14 +163,14 @@ class RulesWidget(QWidget):
         self._apply_button.clicked.connect(self._on_apply)
         self._table.itemSelectionChanged.connect(self._on_selection_changed)
 
-        self._refresh()
+        self.refresh()
 
     def clear_rows(self) -> None:
         """Drop the parallel row list at LOCK time (FIBR-0322) — the shell's
         item-model clear does not reach a Python list."""
         self._rows = []
 
-    def _refresh(self) -> None:
+    def refresh(self) -> None:
         # Two vault reads, and every handler below calls this AFTER its own guarded
         # write returns — so a lock between the two is exactly the case the sibling
         # guards cover, and this one had none (FIBR-0211). Nothing to redraw against
@@ -241,7 +241,7 @@ class RulesWidget(QWidget):
         except (ValueError, FinbreakError) as exc:
             self._error.setText(user_text(exc))
             return
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_edit(self) -> None:
@@ -271,7 +271,7 @@ class RulesWidget(QWidget):
         except (ValueError, FinbreakError) as exc:
             self._error.setText(user_text(exc))
             return
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_delete(self) -> None:
@@ -283,7 +283,7 @@ class RulesWidget(QWidget):
             self._categorization.delete_rule(self._rows[index].id)
         except VaultLockedError:
             return  # auto-lock fired; the workspace is being torn down (INV-14)
-        self._refresh()
+        self.refresh()
 
     def _on_move(self, direction: Literal["up", "down"]) -> None:
         index = self._selected_row()
@@ -294,7 +294,7 @@ class RulesWidget(QWidget):
             self._categorization.move_rule(rule_id, direction)
         except VaultLockedError:
             return
-        self._refresh()
+        self.refresh()
         self._select_rule(rule_id)  # keep the moved rule selected
 
     @Slot()
@@ -305,7 +305,7 @@ class RulesWidget(QWidget):
         except VaultLockedError:
             return  # auto-lock fired mid-apply (INV-14)
         self._status.setText(self.tr("Re-filed %Ln transaction(s).", "", count))
-        self._refresh()
+        self.refresh()
 
     # --- test / shell accessors -------------------------------------------- #
     def rule_count(self) -> int:

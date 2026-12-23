@@ -469,7 +469,7 @@ def _move_under_ids(widget):
 
 # INV-1 — the tree renders three levels.
 def test_INV1_tree_renders_three_levels(qtbot, service):
-    """INV-1: _refresh renders Type → Level-2 → Level-3 as nested items (seed
+    """INV-1: refresh renders Type → Level-2 → Level-3 as nested items (seed
     Expenditure › Groceries › Spar via the service)."""
     from finbreak.ui.categories import CategoriesWidget
 
@@ -895,7 +895,7 @@ def test_FIBR0390_selecting_after_a_real_lock_disables_move_under(qtbot, service
 def test_FIBR0390_clicking_add_or_delete_leaves_no_button_live(
     qtbot, service, monkeypatch, action
 ):
-    """Audit delivery C2: the test below calls ``_refresh()`` by hand. The
+    """Audit delivery C2: the test below calls ``refresh()`` by hand. The
     promise is about the buttons a user presses, so this presses them -- the
     real Add and Delete (its confirmation answered Yes) -- and checks the
     rebuilt tree leaves no button live with nothing selected."""
@@ -940,7 +940,7 @@ def test_FIBR0390_clicking_add_or_delete_leaves_no_button_live(
 
 
 def test_a_refresh_leaves_no_button_live_against_a_gone_selection(qtbot, service):
-    """`_refresh` clears the tree and rebuilds it, so nothing is selected
+    """`refresh` clears the tree and rebuilds it, so nothing is selected
     afterwards -- but Update and Delete stayed ENABLED, because
     `currentItemChanged` does not fire on the empty-to-populated rebuild. The
     constructor knew that and called the gating slot by hand; every later
@@ -964,7 +964,7 @@ def test_a_refresh_leaves_no_button_live_against_a_gone_selection(qtbot, service
         "leg cannot tell a stale enable from a correct one"
     )
 
-    widget._refresh()
+    widget.refresh()
 
     assert widget._tree.currentItem() is None, (
         "precondition: the rebuild must leave nothing selected -- that is the "
@@ -1094,12 +1094,12 @@ def test_FIBR0408_the_delete_question_is_composed_by_one_template(
 @pytest.mark.parametrize(
     ("module", "name", "refresh"),
     [
-        ("categories", "CategoriesWidget", "_refresh"),
+        ("categories", "CategoriesWidget", "refresh"),
         ("recurring", "RecurringWidget", "refresh"),
         ("statements", "StatementsWidget", "refresh"),
-        ("transfers", "TransfersWidget", "_refresh"),
-        ("accounts", "AccountsWidget", "_refresh"),
-        ("rules", "RulesWidget", "_refresh"),
+        ("transfers", "TransfersWidget", "refresh"),
+        ("accounts", "AccountsWidget", "refresh"),
+        ("rules", "RulesWidget", "refresh"),
         ("forecast", "ForecastWidget", "refresh"),
     ],
 )

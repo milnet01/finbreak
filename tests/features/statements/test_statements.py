@@ -385,15 +385,15 @@ def test_INV1_workspace_has_nine_tabs_in_order(qtbot, service):
 def test_INV2_nav_actions_switch_the_workspace_tab(qtbot, service):
     window = _shell(qtbot, service)
     workspace = _tabs(window)
-    for attr, index in (
-        ("_action_transactions", 1),
-        ("_action_statements", 2),
-        ("_action_accounts", 3),
-        ("_action_categories", 4),
-        ("_action_home", 0),
+    for name, index in (
+        ("transactions", 1),
+        ("statements", 2),
+        ("accounts", 3),
+        ("categories", 4),
+        ("home", 0),
     ):
-        getattr(window, attr).trigger()
-        assert workspace.currentIndex() == index, attr
+        window._tab_actions[name].trigger()
+        assert workspace.currentIndex() == index, name
 
 
 def test_INV2_toolbar_order_includes_statements(qtbot, service):
@@ -839,7 +839,9 @@ def test_INV11_statement_delete_refreshes_home_and_count(qtbot, service, monkeyp
         _csv(HEADER, [["2026-01-05", "a", "-1.00"], ["2026-01-06", "b", "-2.00"]]),
         acct,
     )
-    window._action_statements.trigger()  # activates + refreshes the Statements tab
+    window._tab_actions[
+        "statements"
+    ].trigger()  # activates + refreshes the Statements tab
     statements = _statements_tab(window)
     assert statements.statement_count() == 1
 
@@ -1318,7 +1320,7 @@ def test_FIBR0059_shell_reports_account_changed(qtbot, service, monkeypatch):
     imp, a = ImportService(service.vault), _acct(service)
     b = _second_account(service)
     _do_import(imp, _csv(HEADER, [["2026-01-05", "x", "-1.00"]]), a)
-    window._action_statements.trigger()
+    window._tab_actions["statements"].trigger()
     statements = _statements_tab(window)
     statements._select_period(statements._rows[0].id)
 

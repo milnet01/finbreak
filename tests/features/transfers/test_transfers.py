@@ -818,7 +818,7 @@ def test_FIBR0201_tab_rejects_every_selected_row(qtbot, service):
 
 def test_FIBR0201_INV3_bulk_confirm_resolves_ids_before_mutating(qtbot, service):
     """Resolve-before-mutate under an APPLIED SORT that actually reorders the rows
-    (§7): `_refresh()` rebuilds and re-sorts `_candidates`, so an index resolved
+    (§7): `refresh()` rebuilds and re-sorts `_candidates`, so an index resolved
     before the mutation and dereferenced after it can name a different pair
     (FIBR-0113). Here the visual order is the reverse of the insertion order, so an
     implementation that indexes as it goes confirms the wrong pairs — or raises."""

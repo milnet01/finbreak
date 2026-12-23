@@ -39,7 +39,7 @@ from finbreak.ui._worker import DeriveWorker
 from finbreak.ui.export_dialog import ExportDialog
 from finbreak.ui.first_run import FirstRunDialog
 from finbreak.ui.import_wizard import ImportWizardWidget
-from finbreak.ui.main_window import MainWindow
+from finbreak.ui.main_window import MainWindow, _wait_cursor
 from finbreak.ui.manual_entry import ManualEntryDialog
 from finbreak.ui.unlock import UnlockDialog
 
@@ -424,11 +424,9 @@ def test_INV4a_lock_drops_every_tab_reference(qtbot, service):
 
 
 def test_forecast_navigation_reports_its_own_destination(qtbot, service):
-    """Every `_open_*` handler names the tab it opens. `_open_forecast` was a
-    copy-paste of `_open_recurring` and reported "Recurring" while switching to
-    the Forecast tab, so clicking Forecast put the wrong word in the status bar."""
+    """Opening a tab puts that tab's own name in the status bar, not another's."""
     window = _unlocked_home_shell(qtbot, service)
-    window._action_forecast.trigger()
+    window._tab_actions["forecast"].trigger()
 
     message = window.statusBar().currentMessage()
     assert message == "Forecast", (
@@ -437,15 +435,34 @@ def test_forecast_navigation_reports_its_own_destination(qtbot, service):
 
 
 def test_FIBR0498_recurring_navigation_reports_its_destination(qtbot, service):
-    """`_open_recurring` was the one `_open_*` handler that set no status line,
-    so the bar kept the previous screen's word."""
+    """Recurring sets the status bar too, so it never keeps the previous word."""
     window = _unlocked_home_shell(qtbot, service)
-    window._action_recurring.trigger()
+    window._tab_actions["recurring"].trigger()
 
     message = window.statusBar().currentMessage()
     assert message == "Recurring", (
         f"the Recurring action must report Recurring, got {message!r}"
     )
+
+
+def test_refresh_ignores_the_no_tab_index(qtbot, service, monkeypatch):
+    """Qt reports index -1 once no tab is left; it must not reach the last tab."""
+    window = _unlocked_home_shell(qtbot, service)
+    refreshed: list[str] = []
+    monkeypatch.setattr(
+        type(window._forecast_tab), "refresh", lambda _self: refreshed.append("x")
+    )
+    window._refresh_tab(-1)
+    assert refreshed == []
+
+
+def test_wait_cursor_is_restored_after_an_exception(qtbot):
+    """A fault nobody caught must not leave the app under a stuck wait cursor."""
+    with pytest.raises(RuntimeError):
+        with _wait_cursor():
+            assert QApplication.overrideCursor() is not None
+            raise RuntimeError
+    assert QApplication.overrideCursor() is None
 
 
 def test_INV4b_autolock_closes_open_manual_dialog(qtbot, service):
@@ -484,21 +501,15 @@ def test_INV6a_content_routing_switches_tabs_stable_instances(qtbot, service):
     workspace = _workspace(window)
     assert workspace.objectName() == "workspace"
 
-    for attr, object_name in (
-        ("_action_transactions", "tab_transactions"),
-        ("_action_accounts", "tab_accounts"),
-        ("_action_categories", "tab_categories"),
-        ("_action_statements", "tab_statements"),
-        ("_action_home", "tab_home"),
-    ):
-        getattr(window, attr).trigger()
-        assert workspace.currentWidget().objectName() == object_name, attr
+    for name in ("transactions", "accounts", "categories", "statements", "home"):
+        window._tab_actions[name].trigger()
+        assert workspace.currentWidget().objectName() == f"tab_{name}", name
 
     # INV-2a: re-triggering returns the SAME instance (a switch, not a rebuild).
-    window._action_accounts.trigger()
+    window._tab_actions["accounts"].trigger()
     first = workspace.currentWidget()
-    window._action_home.trigger()
-    window._action_accounts.trigger()
+    window._tab_actions["home"].trigger()
+    window._tab_actions["accounts"].trigger()
     assert workspace.currentWidget() is first, (
         "the Accounts tab is switched, not rebuilt"
     )
@@ -624,7 +635,7 @@ def test_INV9_manual_entry_roundtrip_from_home(qtbot, service):
 def test_INV9_manual_entry_roundtrip_from_non_home(qtbot, service):
     window = _unlocked_home_shell(qtbot, service)
     workspace = _workspace(window)
-    window._action_accounts.trigger()
+    window._tab_actions["accounts"].trigger()
     assert workspace.currentWidget().objectName() == "tab_accounts"
 
     window._action_manual_entry.trigger()
@@ -1466,7 +1477,7 @@ def test_INV4c_autolock_empties_the_parallel_row_lists_too(qtbot, service):
     workspace = _workspace(window)
     assert window._transactions_tab is not None and window._accounts_tab is not None
     window._transactions_tab.refresh()
-    window._accounts_tab._refresh()
+    window._accounts_tab.refresh()
 
     def parallel_lists(root):
         # `_master` as well as `_rows`: TransactionsView derives the visible
@@ -1513,7 +1524,7 @@ def test_the_lock_time_wipe_reaches_the_widget_it_is_handed(qtbot, service):
     window = _unlocked_home_shell(qtbot, service)
     tab = window._accounts_tab
     assert tab is not None
-    tab._refresh()
+    tab.refresh()
     assert tab._rows, "precondition: the tab must hold rows before the wipe"
 
     main_window._clear_decrypted_rows(tab)

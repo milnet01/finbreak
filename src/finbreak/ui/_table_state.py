@@ -30,7 +30,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from PySide6.QtCore import QByteArray, QSettings, Qt
+from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtWidgets import (
     QHeaderView,
     QTableView,
@@ -168,10 +168,6 @@ def select_by_index(table: QTableWidget, index: int) -> None:
             return
 
 
-def _settings() -> QSettings:
-    return QSettings(str(paths.window_settings_path()), QSettings.Format.IniFormat)
-
-
 def _header_of(view: QTableView | QTreeWidget) -> QHeaderView:
     """The column header of either view kind — QTableView (and so QTableWidget)
     names it ``horizontalHeader``, QTreeWidget just ``header``."""
@@ -205,7 +201,7 @@ def remember_columns(view: QTableView | QTreeWidget) -> None:
     # After the movable flag, before the restore: this is the FIRST-RUN layout that
     # Reset layout returns to, not whatever the user last left behind.
     view.setProperty(_DEFAULT_STATE_PROP, header.saveState())
-    state = _settings().value(key)
+    state = paths.window_settings().value(key)
     if isinstance(state, (QByteArray, bytes, bytearray)):
         # Only a byte blob is a saved layout. A damaged INI hands back a plain
         # string, which raises TypeError inside Qt and takes down the tab being
@@ -214,7 +210,7 @@ def remember_columns(view: QTableView | QTreeWidget) -> None:
         header.restoreState(QByteArray(state))
 
     def _save(*_: object) -> None:
-        settings = _settings()
+        settings = paths.window_settings()
         settings.setValue(key, header.saveState())
         settings.sync()  # flush now, so a same-process rebuild reads it back (INV-5)
 

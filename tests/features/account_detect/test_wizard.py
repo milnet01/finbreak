@@ -454,7 +454,7 @@ def test_standard_bank_pdf_imports_into_the_account_it_names(qtbot, service):
         / "family_a_numbered.pdf"
     ).read_bytes()
 
-    widget._continue_after_decrypt(pdf)
+    widget._start_pdf_read(pdf)
     wait_for_pdf_read(qtbot, widget)
     assert widget._confirm_account_combo.currentData() == target
     widget._import_button.click()

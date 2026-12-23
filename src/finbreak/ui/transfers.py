@@ -112,7 +112,7 @@ class TransfersWidget(QWidget):
         self._suggested.itemSelectionChanged.connect(self._on_selection_changed)
         self._confirmed_table.itemSelectionChanged.connect(self._on_selection_changed)
 
-        self._refresh()
+        self.refresh()
 
     def _make_table(
         self, object_name: str, *, multi_select: bool = False
@@ -144,7 +144,7 @@ class TransfersWidget(QWidget):
         """Adopt new display prefs and re-render, so a Settings change takes
         effect without a relaunch (FIBR-0083 D7)."""
         self._prefs = prefs
-        self._refresh()
+        self.refresh()
 
     def clear_rows(self) -> None:
         """Drop the parallel pair lists at LOCK time (FIBR-0322) — the shell's
@@ -152,7 +152,7 @@ class TransfersWidget(QWidget):
         self._candidates = []
         self._confirmed = []
 
-    def _refresh(self) -> None:
+    def refresh(self) -> None:
         try:
             candidates = self._detection.candidates()
             confirmed = self._detection.confirmed_transfers()
@@ -218,7 +218,7 @@ class TransfersWidget(QWidget):
     def _selected_pairs(self) -> list[tuple[int, int]]:
         """The selected suggestions as ``(debit_id, credit_id)`` domain ids,
         resolved **before** any mutation (INV-3). Never dereference
-        ``self._candidates[i]`` mid-loop: ``_refresh()`` rebuilds and re-sorts it,
+        ``self._candidates[i]`` mid-loop: ``refresh()`` rebuilds and re-sorts it,
         so an index resolved before the mutation and used after it can name a
         different pair (FIBR-0113)."""
         return [
@@ -236,7 +236,7 @@ class TransfersWidget(QWidget):
         except VaultLockedError:
             return  # auto-lock fired mid-click; the workspace is being torn down
         self._status.setText(self._confirmed_status(len(pairs), count))
-        self._refresh()
+        self.refresh()
 
     def _confirmed_status(self, asked: int, confirmed: int) -> str:
         """The Confirmed status line, naming any pair the consumed-set skipped.
@@ -275,7 +275,7 @@ class TransfersWidget(QWidget):
             if count == 1
             else self.tr("Rejected %Ln transfer(s).", "", count)
         )
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_confirm_all(self) -> None:
@@ -284,7 +284,7 @@ class TransfersWidget(QWidget):
         except VaultLockedError:
             return
         self._status.setText(self.tr("Confirmed %Ln transfer(s).", "", count))
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_unlink(self) -> None:
@@ -296,7 +296,7 @@ class TransfersWidget(QWidget):
         except VaultLockedError:
             return
         self._status.setText(self.tr("Unlinked."))
-        self._refresh()
+        self.refresh()
 
     # --- test / shell accessors -------------------------------------------- #
     def _selected_rows(self) -> list[int]:

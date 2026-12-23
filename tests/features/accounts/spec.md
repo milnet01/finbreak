@@ -156,7 +156,7 @@ rather than omissions. INV-8 and INV-17 live in
 - **INV-12** — Typing an account number and a note and pressing Add stores both
   and clears the form; re-selecting repopulates both fields with the
   **normalised stored value**, the number field still in `Password` echo mode;
-  a `_refresh()` with the selection cleared leaves the form untouched. Source:
+  a `refresh()` with the selection cleared leaves the form untouched. Source:
   FIBR-0113 INV-12.
 - **INV-15** — `_select_account(account_id)` selects the row displaying that
   account whatever the sort — it resolves the id to a **position** in
@@ -174,7 +174,7 @@ rather than omissions. INV-8 and INV-17 live in
   narrows this to the reveal-off state.)
 - **INV-21** — The table is click-sortable: `isSortingEnabled()` is `True` and
   driving a header section reorders the rows. Source: FIBR-0113 INV-21.
-- **INV-22** — `_refresh()` leaves the table with **no selection**, whatever
+- **INV-22** — `refresh()` leaves the table with **no selection**, whatever
   sort is active, so no stale selection survives a repopulate and resolves to a
   different account. Source: FIBR-0113 INV-22.
 
@@ -194,7 +194,7 @@ except INV-1 leg (c), which builds a `MainWindow` solely to drive a lock cycle.
   FIBR-0198 INV-1.
 - **INV-2** — A reveal re-masks on its own after `_REVEAL_SECONDS`; a manual
   uncheck cancels the pending timer; and **nothing but a fresh reveal
-  (re)starts** it — not a `_refresh()` from any other cause. Leg (a) emits the
+  (re)starts** it — not a `refresh()` from any other cause. Leg (a) emits the
   timeout and asserts the re-mask, because every other leg observes the timer's
   *configuration* and would pass against an implementation that never connects
   `timeout`. Source: FIBR-0198 INV-2.
@@ -209,7 +209,7 @@ except INV-1 leg (c), which builds a `MainWindow` solely to drive a lock cycle.
   mid-edit. Source: FIBR-0198 INV-4.
 - **INV-5** — The Account-number **column** renders the raw stored value while
   reveal is on and returns to the mask when it goes off, for every row —
-  including across a non-toggle `_refresh()`, the only leg that exercises the
+  including across a non-toggle `refresh()`, the only leg that exercises the
   fill reading `self._reveal.isChecked()` rather than a toggle parameter.
   Source: FIBR-0198 INV-5.
 

@@ -142,7 +142,7 @@ class AccountsWidget(QWidget):
         super().__init__(parent)
         self._accounts = AccountService(service.vault)
         # The per-account balance-reconciliation health check (FIBR-0177 D6). The
-        # vault is kept so ``_refresh`` can read the money-display exponent (from the
+        # vault is kept so ``refresh`` can read the money-display exponent (from the
         # connection) + the base currency, which each row's own currency falls back
         # to, to render an "off by" magnitude (FIBR-0087 INV-13).
         self._vault = service.vault
@@ -217,7 +217,7 @@ class AccountsWidget(QWidget):
         self._bank.setPlaceholderText(self.tr("Bank (optional)"))
         self._bank.setAccessibleName(self.tr("Bank"))
         # Suggests the banks already recorded plus KNOWN_BANKS; the model is
-        # refilled in _refresh, so a newly typed bank is offered next time.
+        # refilled in refresh, so a newly typed bank is offered next time.
         self._bank_completer = QCompleter(self)
         self._bank_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._bank.setCompleter(self._bank_completer)
@@ -306,7 +306,7 @@ class AccountsWidget(QWidget):
         self._table.itemSelectionChanged.connect(self._on_selection_changed)
         self._reveal.toggled.connect(self._on_reveal_toggled)
 
-        self._refresh()
+        self.refresh()
 
     def _selected_account(self) -> Account | None:
         """The selected row's ``Account``, resolved through the row tag rather
@@ -317,7 +317,7 @@ class AccountsWidget(QWidget):
     def _apply_selection_gating(self) -> None:
         """Enable the selection-dependent buttons for the current selection.
 
-        **Never touch the form here.** This runs on every ``_refresh()`` and every
+        **Never touch the form here.** This runs on every ``refresh()`` and every
         reveal, so a write to the form would wipe in-progress typing.
 
         Update and Delete need a selected account; Forget additionally needs that
@@ -344,10 +344,10 @@ class AccountsWidget(QWidget):
         """The one handler that owns the reveal transition, over both surfaces.
 
         The order is partly forced: step 1 must precede step 4, because the
-        selected id has to be captured before ``_refresh()`` replaces
+        selected id has to be captured before ``refresh()`` replaces
         ``self._rows``, and steps 4 → 5 → 6 must run in that sequence.
         """
-        # (1) capture the selection before _refresh() replaces self._rows
+        # (1) capture the selection before refresh() replaces self._rows
         account = self._selected_account()
         selected_id = None if account is None else account.id
         currency_locked = not self._currency.isEnabled()
@@ -366,7 +366,7 @@ class AccountsWidget(QWidget):
         else:
             self._reveal_timer.stop()
         # (4) re-render both surfaces; clear-then-fill leaves no selection
-        self._refresh()
+        self.refresh()
         # (5) restore the selection WITHOUT waking _on_selection_changed, which
         # would repopulate every input from storage over a half-typed edit
         # (INV-4). The unblock is in a finally: a raise between the two would
@@ -410,7 +410,7 @@ class AccountsWidget(QWidget):
         self._account_number.clear()
         self._note.clear()
         self._bank.clear()
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_update(self) -> None:
@@ -435,18 +435,18 @@ class AccountsWidget(QWidget):
         except (ValueError, FinbreakError) as exc:
             self._error.setText(user_text(exc))
             return
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_selection_changed(self) -> None:
         # Gate the Forget button BEFORE the no-selection early-return, so a
-        # cleared selection (every _refresh clears it) actually disables the
+        # cleared selection (every refresh clears it) actually disables the
         # button rather than leaving it stale-enabled (FIBR-0128 D3).
         self._apply_selection_gating()
         account = self._selected_account()
         if account is None:
             # Leave the form untouched — a cleared selection must not wipe
-            # in-progress input, and _refresh() now clears the selection every
+            # in-progress input, and refresh() now clears the selection every
             # time (INV-22). Only the currency lock and a value the app does not
             # offer go: they belonged to the account that was selected, not to a
             # new one being added.
@@ -514,7 +514,7 @@ class AccountsWidget(QWidget):
             # An idle auto-lock can fire while the confirm box is open — silent,
             # like every other handler here (FIBR-0128 INV-5).
             return
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_delete(self) -> None:
@@ -556,7 +556,7 @@ class AccountsWidget(QWidget):
             # nothing (INV-6 reflected through the UI).
             self._error.setText(user_text(exc))
             return
-        self._refresh()
+        self.refresh()
 
     def _select_account(self, account_id: int) -> None:
         """Select the row displaying ``account_id``, whatever the sort order.
@@ -576,7 +576,7 @@ class AccountsWidget(QWidget):
 
         ``_rows`` holds ``Account`` objects, account numbers included, and the
         shell's item-model clear does not reach a Python list. ``_with_pw`` goes
-        with it because ``_refresh`` assigns the two together — leaving one
+        with it because ``refresh`` assigns the two together — leaving one
         populated beside an empty other is the asymmetry that invites a later
         bug, and it is ids only, so it is consistency rather than exposure.
         """
@@ -592,7 +592,7 @@ class AccountsWidget(QWidget):
             )
         return recon_text or key_text
 
-    def _refresh(self) -> None:
+    def refresh(self) -> None:
         # The guard wraps the WHOLE pre-fill read block, not a named subset. All
         # six reads reach ``Vault.connection``, which is where VaultLockedError
         # is raised, so whichever runs first is the one that raises — scoping it
@@ -651,7 +651,7 @@ class AccountsWidget(QWidget):
                         self._type_labels.get(account.type, account.type)
                     ),
                     # Reads self._reveal.isChecked(), NOT the bool _on_reveal_
-                    # toggled receives: _refresh() also runs from Add, Update,
+                    # toggled receives: refresh() also runs from Add, Update,
                     # Delete, Forget and MainWindow._refresh_tab, where there is
                     # no toggle event and so no parameter to read. Safe inside
                     # the handler too — QCheckBox updates its check state before

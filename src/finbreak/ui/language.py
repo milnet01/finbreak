@@ -25,7 +25,6 @@ from PySide6.QtCore import (
     QLibraryInfo,
     QLocale,
     QObject,
-    QSettings,
     QTranslator,
     Signal,
 )
@@ -51,10 +50,6 @@ _BARE_NAMES = {"es": "español"}
 # The language the installed translators speak. Module state rather than a
 # controller attribute so ``ui_locale()`` needs no reference to the controller.
 _active = SOURCE_LANGUAGE
-
-
-def _settings() -> QSettings:
-    return QSettings(str(paths.window_settings_path()), QSettings.Format.IniFormat)
 
 
 def available_languages() -> list[str]:
@@ -96,7 +91,7 @@ def load_qtbase(translator: QTranslator, lang: str) -> bool:
 def load_language_pref() -> str:
     """The stored choice, only if it is ``"system"`` or an available language;
     anything else, a removed language's token included, is ``"system"``."""
-    value = _settings().value(LANGUAGE_PREF_KEY)
+    value = paths.window_settings().value(LANGUAGE_PREF_KEY)
     if isinstance(value, str) and (
         value == LANGUAGE_SYSTEM or value in available_languages()
     ):
@@ -105,7 +100,7 @@ def load_language_pref() -> str:
 
 
 def save_language_pref(token: str) -> None:
-    _settings().setValue(LANGUAGE_PREF_KEY, token)
+    paths.window_settings().setValue(LANGUAGE_PREF_KEY, token)
 
 
 def resolve_language(pref: str, system: QLocale) -> str:

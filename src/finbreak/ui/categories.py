@@ -127,11 +127,11 @@ class CategoriesWidget(QWidget):
         # "Move under…" targets, and shows the current name as a placeholder.
         self._tree.currentItemChanged.connect(self._on_selection_changed)
 
-        # `_refresh` ends by syncing the button/combo state, which is what the
+        # `refresh` ends by syncing the button/combo state, which is what the
         # first-run case needs too: `currentItemChanged` does not fire on an
         # empty→populated tree with nothing selected. It used to be called here
         # by hand, and only here — so every LATER refresh skipped it.
-        self._refresh()
+        self.refresh()
 
     def _kind_of_item(self, item: QTreeWidgetItem) -> str | None:
         """The kind token of a Type root item (``None`` for a category)."""
@@ -166,7 +166,7 @@ class CategoriesWidget(QWidget):
             self._error.setText(user_text(exc))
             return
         self._name.clear()
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_update(self) -> None:
@@ -187,7 +187,7 @@ class CategoriesWidget(QWidget):
         except (ValueError, FinbreakError) as exc:
             self._error.setText(user_text(exc))
             return
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_delete(self) -> None:
@@ -246,7 +246,7 @@ class CategoriesWidget(QWidget):
             # message, remove nothing (INV-6 reflected through the UI).
             self._error.setText(user_text(exc))
             return
-        self._refresh()
+        self.refresh()
 
     @Slot()
     def _on_selection_changed(self) -> None:
@@ -390,7 +390,7 @@ class CategoriesWidget(QWidget):
             if walk(root):
                 return
 
-    def _refresh(self) -> None:
+    def refresh(self) -> None:
         # One read, grouped in memory, instead of a children_of query per node.
         # list_all orders siblings exactly as children_of does, by name.
         try:

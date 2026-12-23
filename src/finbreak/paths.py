@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QStandardPaths
+from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
 
 from finbreak.errors import FinbreakError
 
@@ -62,3 +62,8 @@ def window_settings_path() -> Path:
     the last-active tab index — non-sensitive, and must load *before* unlock — so
     it deliberately lives outside the encrypted vault. Tests monkeypatch this."""
     return data_dir() / WINDOW_SETTINGS_FILENAME
+
+
+def window_settings() -> QSettings:
+    """A fresh ``QSettings`` on the window INI: the one place its format is named."""
+    return QSettings(str(window_settings_path()), QSettings.Format.IniFormat)

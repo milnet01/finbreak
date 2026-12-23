@@ -23,11 +23,12 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import functools
 import logging
 import os
 import shutil
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -40,7 +41,6 @@ from PySide6.QtCore import (
     QDeadlineTimer,
     QEvent,
     QObject,
-    QSettings,
     QSize,
     QStringListModel,
     Qt,
@@ -198,17 +198,24 @@ _STATUS_TIMEOUT_MS = 4000
 _WORKER_DRAIN_MS = 1500
 
 
-# The workspace tab order (FIBR-0052 INV-1; Transactions inserted 2nd by FIBR-0012).
-# Fixed; the navigation actions and the import-done landing key on these indices.
-_TAB_HOME = 0
-_TAB_TRANSACTIONS = 1
-_TAB_STATEMENTS = 2
-_TAB_ACCOUNTS = 3
-_TAB_CATEGORIES = 4
-_TAB_RULES = 5
-_TAB_TRANSFERS = 6
-_TAB_RECURRING = 7
-_TAB_FORECAST = 8
+# The workspace tabs in order (FIBR-0052 INV-1). Each name gives a tab its action
+# and icon, and its widget's attribute (``_<name>_tab``); ``_tab_titles`` holds its
+# title. The actions, View menu, toolbar, tab bar, refresh and clear all follow this.
+_TABS = (
+    "home",
+    "transactions",
+    "statements",
+    "accounts",
+    "categories",
+    "rules",
+    "transfers",
+    "recurring",
+    "forecast",
+)
+_TAB_HOME = _TABS.index("home")
+_TAB_TRANSACTIONS = _TABS.index("transactions")
+_TAB_STATEMENTS = _TABS.index("statements")
+_TAB_ACCOUNTS = _TABS.index("accounts")
 
 # User-input event types that count as activity for the idle-lock reset (FIBR-0114).
 _ACTIVITY_EVENTS = frozenset(
@@ -244,6 +251,16 @@ def _is_wayland() -> bool:
     centre via the compositor's own API. A module function so tests can
     monkeypatch it to exercise both platform branches."""
     return QGuiApplication.platformName().startswith("wayland")
+
+
+@contextlib.contextmanager
+def _wait_cursor() -> Iterator[None]:
+    """Show the wait cursor for the block, and restore it on every way out."""
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        yield
+    finally:
+        QApplication.restoreOverrideCursor()
 
 
 def _restore_blob(restore: Callable[[QByteArray], bool], value: object) -> bool:
@@ -492,7 +509,7 @@ class MainWindow(QMainWindow):
         # What it did, for the unlock screen to say: the password that opens the
         # vault may not be the one the user expects (FIBR-0580).
         # Kept in the INI too: a user whose password is refused may well restart.
-        self._recovery = str(self._settings().value(_KEY_RECOVERY) or "")
+        self._recovery = str(paths.window_settings().value(_KEY_RECOVERY) or "")
         self._reconcile_interrupted_restore()
 
         # Read routing FIRST — a mixed vault/sidecar pair raises VaultStateError
@@ -538,21 +555,17 @@ class MainWindow(QMainWindow):
 
     # --- chrome ------------------------------------------------------------- #
     def _build_chrome(self) -> None:
-        self._action_home = self._make_action(
-            "action_home", self.tr("Home"), "home", self._show_home
-        )
-        self._action_transactions = self._make_action(
-            "action_transactions",
-            self.tr("Transactions"),
-            "transactions",
-            self._open_transactions,
-        )
-        self._action_statements = self._make_action(
-            "action_statements",
-            self.tr("Statements"),
-            "statements",
-            self._open_statements,
-        )
+        self._tab_actions: dict[str, QAction] = {
+            name: self._make_action(
+                f"action_{name}",
+                title,
+                name,
+                self._show_home
+                if name == "home"
+                else functools.partial(self._open_tab, name),
+            )
+            for name, title in self._tab_titles().items()
+        }
         self._action_manual_entry = self._make_action(
             "action_manual_entry",
             self.tr("Manual entry"),
@@ -570,27 +583,6 @@ class MainWindow(QMainWindow):
             self.tr("Export report as PDF…"),
             "export",
             self._open_export,
-        )
-        self._action_accounts = self._make_action(
-            "action_accounts", self.tr("Accounts"), "accounts", self._open_accounts
-        )
-        self._action_categories = self._make_action(
-            "action_categories",
-            self.tr("Categories"),
-            "categories",
-            self._open_categories,
-        )
-        self._action_rules = self._make_action(
-            "action_rules", self.tr("Rules"), "rules", self._open_rules
-        )
-        self._action_transfers = self._make_action(
-            "action_transfers", self.tr("Transfers"), "transfers", self._open_transfers
-        )
-        self._action_recurring = self._make_action(
-            "action_recurring", self.tr("Recurring"), "recurring", self._open_recurring
-        )
-        self._action_forecast = self._make_action(
-            "action_forecast", self.tr("Forecast"), "forecast", self._open_forecast
         )
         self._action_lock = self._make_action(
             "action_lock", self.tr("Lock"), "lock", self._lock
@@ -676,15 +668,8 @@ class MainWindow(QMainWindow):
         self._menu_file.addAction(self._action_quit)
 
         self._menu_view = menu.addMenu(self.tr("View"))
-        self._menu_view.addAction(self._action_home)
-        self._menu_view.addAction(self._action_transactions)
-        self._menu_view.addAction(self._action_statements)
-        self._menu_view.addAction(self._action_accounts)
-        self._menu_view.addAction(self._action_categories)
-        self._menu_view.addAction(self._action_rules)
-        self._menu_view.addAction(self._action_transfers)
-        self._menu_view.addAction(self._action_recurring)
-        self._menu_view.addAction(self._action_forecast)
+        for action in self._tab_actions.values():
+            self._menu_view.addAction(action)
 
         # Window: geometry actions that need no vault, so they stay enabled while
         # locked (INV-6/INV-6c) — never touched by _set_vault_chrome_enabled.
@@ -715,22 +700,32 @@ class MainWindow(QMainWindow):
         # warns and cannot restore the toolbar's position.
         self._toolbar.setObjectName("main_toolbar")
         self._toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        tabs = list(self._tab_actions.values())
         for action in (
-            self._action_home,
-            self._action_transactions,
-            self._action_statements,  # FIBR-0136 — matches the workspace tab order
+            *tabs[:_TAB_ACCOUNTS],
             self._action_manual_entry,
             self._action_import,
-            self._action_accounts,
-            self._action_categories,
-            self._action_rules,
-            self._action_transfers,
-            self._action_recurring,
-            self._action_forecast,  # FIBR-0171 — after Recurring (tab order)
+            *tabs[_TAB_ACCOUNTS:],
             self._action_export,  # FIBR-0013, before Lock (Lock stays last)
             self._action_lock,
         ):
             self._toolbar.addAction(action)
+
+    def _tab_titles(self) -> dict[str, str]:
+        """Each tab's title, in ``_TABS`` order. Spelled out because lupdate
+        extracts only a literal ``tr()`` argument."""
+        titles = {
+            "home": self.tr("Home"),
+            "transactions": self.tr("Transactions"),
+            "statements": self.tr("Statements"),
+            "accounts": self.tr("Accounts"),
+            "categories": self.tr("Categories"),
+            "rules": self.tr("Rules"),
+            "transfers": self.tr("Transfers"),
+            "recurring": self.tr("Recurring"),
+            "forecast": self.tr("Forecast"),
+        }
+        return {name: titles[name] for name in _TABS}
 
     def _make_action(
         self,
@@ -959,7 +954,7 @@ class MainWindow(QMainWindow):
 
     # --- workspace ---------------------------------------------------------- #
     def _build_workspace(self) -> QTabWidget:
-        """Build the nine-tab workspace once and install it as the live content,
+        """Build the tabbed workspace once and install it as the live content,
         returning it. Each tab page self-refreshes on construction; navigation
         switches the current index (D1), never rebuilds a tab."""
         workspace = QTabWidget()
@@ -985,7 +980,9 @@ class MainWindow(QMainWindow):
             amount_prefs=self._amount_prefs,
         )
         self._home_tab.setObjectName("tab_home")
-        self._home_tab.add_account_requested.connect(self._action_accounts.trigger)
+        self._home_tab.add_account_requested.connect(
+            self._tab_actions["accounts"].trigger
+        )
         self._home_tab.import_requested.connect(self._action_import.trigger)
         self._home_tab.add_transaction_requested.connect(
             self._action_manual_entry.trigger
@@ -1025,15 +1022,8 @@ class MainWindow(QMainWindow):
         # sets tab_forecast
         self._forecast_tab = ForecastWidget(self._service, self._prefs)
 
-        workspace.addTab(self._home_tab, self.tr("Home"))
-        workspace.addTab(self._transactions_tab, self.tr("Transactions"))
-        workspace.addTab(self._statements_tab, self.tr("Statements"))
-        workspace.addTab(self._accounts_tab, self.tr("Accounts"))
-        workspace.addTab(self._categories_tab, self.tr("Categories"))
-        workspace.addTab(self._rules_tab, self.tr("Rules"))
-        workspace.addTab(self._transfers_tab, self.tr("Transfers"))
-        workspace.addTab(self._recurring_tab, self.tr("Recurring"))
-        workspace.addTab(self._forecast_tab, self.tr("Forecast"))
+        for name, title in self._tab_titles().items():
+            workspace.addTab(getattr(self, f"_{name}_tab"), title)
 
         # Connect AFTER the tabs are added, so building fires no spurious refresh.
         workspace.currentChanged.connect(self._on_tab_changed)
@@ -1068,25 +1058,14 @@ class MainWindow(QMainWindow):
     def _refresh_tab(self, index: int) -> None:
         # The activated tab re-reads the vault (D4), so a change made elsewhere is
         # reflected when its tab is next shown — no need to wire every mutation.
-        if index == _TAB_HOME and self._home_tab is not None:
-            self._home_tab.refresh()
-            self._refresh_count(self._home_tab.transaction_count())
-        elif index == _TAB_TRANSACTIONS and self._transactions_tab is not None:
-            self._transactions_tab.refresh()
-        elif index == _TAB_STATEMENTS and self._statements_tab is not None:
-            self._statements_tab.refresh()
-        elif index == _TAB_ACCOUNTS and self._accounts_tab is not None:
-            self._accounts_tab._refresh()
-        elif index == _TAB_CATEGORIES and self._categories_tab is not None:
-            self._categories_tab._refresh()
-        elif index == _TAB_RULES and self._rules_tab is not None:
-            self._rules_tab._refresh()
-        elif index == _TAB_TRANSFERS and self._transfers_tab is not None:
-            self._transfers_tab._refresh()
-        elif index == _TAB_RECURRING and self._recurring_tab is not None:
-            self._recurring_tab.refresh()
-        elif index == _TAB_FORECAST and self._forecast_tab is not None:
-            self._forecast_tab.refresh()
+        if index < 0:  # Qt reports -1 once no tab is left
+            return
+        page = getattr(self, f"_{_TABS[index]}_tab")
+        if page is None:
+            return
+        page.refresh()
+        if index == _TAB_HOME:
+            self._refresh_count(page.transaction_count())
 
     def _refresh_count(self, count: int) -> None:
         self._count.setText(self.tr("%Ln transaction(s)", "", count))
@@ -1129,37 +1108,9 @@ class MainWindow(QMainWindow):
         else:
             workspace.setCurrentIndex(_TAB_HOME)
 
-    def _open_transactions(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_TRANSACTIONS)
-        self._status(self.tr("Transactions"))
-
-    def _open_statements(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_STATEMENTS)
-        self._status(self.tr("Statements"))
-
-    def _open_accounts(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_ACCOUNTS)
-        self._status(self.tr("Accounts"))
-
-    def _open_categories(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_CATEGORIES)
-        self._status(self.tr("Categories"))
-
-    def _open_rules(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_RULES)
-        self._status(self.tr("Rules"))
-
-    def _open_transfers(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_TRANSFERS)
-        self._status(self.tr("Transfers"))
-
-    def _open_recurring(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_RECURRING)
-        self._status(self.tr("Recurring"))
-
-    def _open_forecast(self) -> None:
-        self._ensure_workspace().setCurrentIndex(_TAB_FORECAST)
-        self._status(self.tr("Forecast"))
+    def _open_tab(self, name: str) -> None:
+        self._ensure_workspace().setCurrentIndex(_TABS.index(name))
+        self._status(self._tab_titles()[name])
 
     def _open_manual_entry(self) -> None:
         dialog = ManualEntryDialog(self._service, self)
@@ -1214,7 +1165,7 @@ class MainWindow(QMainWindow):
             self._home_tab.set_alert_count(open_count)
 
     def _open_settings(self) -> None:
-        # Vault-dependent (File menu is disabled while locked, INV-6). The shell
+        # Vault-dependent (this action is disabled while locked, INV-6). The shell
         # reads the currency and hands it to the dialog, which holds no vault ref.
         currency = TransactionService(self._service.vault).base_currency()
         dialog = SettingsDialog(
@@ -1262,7 +1213,7 @@ class MainWindow(QMainWindow):
             self._open_settings()
 
     def _open_export(self) -> None:
-        # Vault-dependent (File menu disabled while locked, INV-11). The dialog
+        # Vault-dependent (this action is disabled while locked, INV-11). The dialog
         # holds no vault ref — it is handed the account list + Home's pre-fill.
         if self._home_tab is None:  # only reachable unlocked, but keep it total
             return
@@ -1311,9 +1262,9 @@ class MainWindow(QMainWindow):
         if self._locked_during_picker(dialog):
             return
         failure = ""  # shown once the wait cursor is gone (FIBR-0572)
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            PdfExportService(self._service.vault).export(options, path, today)
+            with _wait_cursor():
+                PdfExportService(self._service.vault).export(options, path, today)
         except (VaultLockedError, OSError, pikepdf.PdfError):
             # The INV-12 failure set: a vault auto-lock mid-export, an unwritable
             # path / disk-full (OSError), or a pikepdf encryption error. export()
@@ -1325,13 +1276,6 @@ class MainWindow(QMainWindow):
                 "Sorry, the report couldn't be saved there. Please choose "
                 "another location and try again."
             )
-        finally:
-            # `finally`, not a restore on each of the three exits (FIBR-0216). The
-            # two enumerated paths each had one and the "genuine bug propagates"
-            # path had none — so exactly the case that leaves the app wedged under a
-            # wait cursor was the one not covered. Both backup handlers already got
-            # this right; this one is now their shape.
-            QApplication.restoreOverrideCursor()
         if failure:
             QMessageBox.warning(self, self.tr("Export failed"), failure)
             return  # the dialog stays open to retry
@@ -1376,11 +1320,11 @@ class MainWindow(QMainWindow):
         if self._locked_during_picker(dialog):
             return
         failure = ""  # shown once the wait cursor is gone (FIBR-0572)
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            BackupService(self._service.vault, self._service).export_backup(
-                Path(path), dialog.password()
-            )
+            with _wait_cursor():
+                BackupService(self._service.vault, self._service).export_backup(
+                    Path(path), dialog.password()
+                )
         except BackupDestinationError:
             # The picked file IS the vault (or beside it, owned by the open
             # connection); writing there would destroy what is being backed up.
@@ -1414,10 +1358,6 @@ class MainWindow(QMainWindow):
                 "Sorry, the backup couldn't be saved there. Please choose "
                 "another location and try again."
             )
-        finally:
-            # Restore on EVERY path — success, the caught set, or an uncaught bug —
-            # so a stuck wait cursor never survives the export.
-            QApplication.restoreOverrideCursor()
         if failure:
             QMessageBox.warning(self, self.tr("Backup failed"), failure)
             return  # the dialog stays open to retry
@@ -1447,15 +1387,10 @@ class MainWindow(QMainWindow):
         source = dialog.source_path()
         if source is None:
             return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
+        with _wait_cursor():
             result = BackupService(self._service.vault, self._service).verify_backup(
                 source, dialog.backup_password()
             )
-        finally:
-            # Restore on every path (incl. an unexpected bug that propagates) so a
-            # stuck wait cursor never survives the verify.
-            QApplication.restoreOverrideCursor()
         dialog.show_result(result)
 
     # --- optional password hint (FIBR-0029) -------------------------------- #
@@ -1472,8 +1407,8 @@ class MainWindow(QMainWindow):
     def _hold_recovery_code(self, code: str) -> None:
         """Take first-run's freshly generated code, for the offer below.
 
-        Session state and nothing more: it is shown once, on the next line of
-        ``_enter_unlocked``, and cleared whether or not the user keeps it.
+        Session state and nothing more: ``_show_recovery_offer`` shows it once,
+        and clears it whether or not the user keeps it.
         """
         self._pending_recovery_code = code
 
@@ -1507,18 +1442,20 @@ class MainWindow(QMainWindow):
         if code is None:
             return False
         dialog = build_recovery_offer(self._service, code, self)
-        # The code is consumed above and never re-offered, so an idle auto-lock
-        # tearing this dialog down mid-transcription destroys it: the user is
-        # left believing they hold a working credential. Copying 28 characters
-        # onto paper generates no input events, so notify_activity never fires
-        # and the default 10-minute timer runs out while the user is plainly
-        # present. Held for as long as the dialog is up, re-armed from finished
-        # so an abnormal close still restores it.
+        self._open_recovery_code_dialog(dialog)
+        return True
+
+    def _open_recovery_code_dialog(self, dialog: QDialog) -> None:
+        """Open a dialog showing a recovery code once, with auto-lock held off.
+
+        Copying the code onto paper makes no input events, so the idle timer would
+        tear the dialog down mid-copy and leave the user with a code that was never
+        saved. Resumed from ``finished``, so any way of closing it re-arms the lock
+        (FIBR-0337 M6)."""
         self._service.suspend_idle_lock()
         dialog.finished.connect(lambda _r: self._service.resume_idle_lock())
         dialog.finished.connect(self._teardown_dialog)
         self._open_dialog(dialog, defer=False)
-        return True
 
     def _on_change_recovery_key(self) -> None:
         """§ 4.7 Add / Replace, driven from Settings.
@@ -1541,18 +1478,7 @@ class MainWindow(QMainWindow):
             self._reopen_settings_if_idle()  # Cancel at the password gate
             return
         dialog.saved.connect(lambda: self._status(self.tr("Recovery code saved")))
-        # The same one-time display `_show_recovery_offer` protects — this route
-        # ends in the same `build_recovery_offer` — so it needs the same hold:
-        # transcribing the code generates no input events, and the countdown
-        # runs out while the user is plainly present. Worse here, because the
-        # user came to REPLACE a code they believe is exposed: a teardown
-        # mid-copy leaves the queued Keep failing closed and silent, so they
-        # hold a code that was never written while the old one stays live
-        # (FIBR-0337 M6).
-        self._service.suspend_idle_lock()
-        dialog.finished.connect(lambda _r: self._service.resume_idle_lock())
-        dialog.finished.connect(self._teardown_dialog)
-        self._open_dialog(dialog, defer=False)
+        self._open_recovery_code_dialog(dialog)
 
     def _on_remove_recovery_key(self) -> None:
         # Same teardown, for a second reason: the confirmation below is
@@ -1692,8 +1618,8 @@ class MainWindow(QMainWindow):
         def _by_stamp(base: str) -> dict[str, Path]:
             return {
                 stamp: path
-                for stamp, paths in sets.items()
-                for path in paths
+                for stamp, copies in sets.items()
+                for path in copies
                 if path.name == f"{base}.{stamp}.old"
             }
 
@@ -1725,16 +1651,10 @@ class MainWindow(QMainWindow):
             if not db_olds and not sidecar_olds:
                 self._finish_crashed_first_restore()
             return  # no complete *.old pair — leave routing to state()
-        # Three routes, and only the first is "leave it alone":
-        #   "unlock"          -> a clean live pair; the *.old are safety leftovers.
-        #   "first_run"       -> NEITHER live file present. Previously read as
-        #                        healthy (state() returns "first_run" here too),
-        #                        so a crash inside this function's own critical
-        #                        section routed the user to CREATE A NEW VAULT
-        #                        over a complete, recoverable *.old pair.
-        #   VaultStateError   -> a mixed live pair; the original interrupted-
-        #                        restore case.
-        # The last two both recover below.
+        # Only a clean live pair ("unlock") is left alone: its *.old are safety
+        # leftovers. A mixed pair (VaultStateError) is the interrupted restore, and
+        # neither file live ("first_run") must recover too, or the user would be
+        # asked to create a new vault over a complete *.old pair.
         try:
             if self._service.vault.presence_state() == "unlock":
                 return
@@ -1809,7 +1729,7 @@ class MainWindow(QMainWindow):
 
     def _set_recovery(self, what: str) -> None:
         self._recovery = what
-        settings = self._settings()
+        settings = paths.window_settings()
         if what:
             settings.setValue(_KEY_RECOVERY, what)
         else:
@@ -1913,9 +1833,9 @@ class MainWindow(QMainWindow):
         new_master = dialog.new_master_password()
         stranded: VaultStateError | None = None
         failure = ""  # shown once the wait cursor is gone (FIBR-0572)
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            backups.restore_backup(source, dialog.backup_password(), new_master)
+            with _wait_cursor():
+                backups.restore_backup(source, dialog.backup_password(), new_master)
         except VaultStateError as exc:  # broke off, and could not be undone
             stranded = exc
         except BackupStorageError:
@@ -1940,8 +1860,6 @@ class MainWindow(QMainWindow):
                 "That backup couldn't be restored. Check the file and the "
                 "backup password, then try again."
             )
-        finally:
-            QApplication.restoreOverrideCursor()  # every path — no stuck cursor
         if stranded is not None:
             # What a start in this state says and does. Any screen here would
             # offer a new vault, or a second restore, over the only copy of the
@@ -1987,14 +1905,12 @@ class MainWindow(QMainWindow):
     def _unlock_restored(self, new_master: str) -> bool:
         """Open the vault a restore just installed; ``False``, logged, on any
         failure, so the caller always has its one message to show (FIBR-0566)."""
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            return self._service.unlock(bytearray(new_master, "utf-8"))
+            with _wait_cursor():
+                return self._service.unlock(bytearray(new_master, "utf-8"))
         except Exception:
             log.exception("the restored vault could not be opened")
             return False
-        finally:
-            QApplication.restoreOverrideCursor()
 
     def _on_settings_saved(self) -> None:
         # Persist the opt-in update flag from the checkbox (D5) — the dialog already
@@ -2316,7 +2232,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(
                     self,
                     self.tr("Update"),
-                    self._install_failure_text(exc),
+                    self._update_failure_text(exc),
                 )
         else:
             # The prompt was torn down (auto-lock) — drop the verified temp so it
@@ -2324,7 +2240,7 @@ class MainWindow(QMainWindow):
             with contextlib.suppress(OSError):
                 Path(path).unlink(missing_ok=True)
 
-    def _install_failure_text(self, exc: UpdateError) -> str:
+    def _update_failure_text(self, exc: UpdateError) -> str:
         """Why the swap or the download's save failed, in translated words
         chosen by the OS error under the ``UpdateError``. Its own message is
         English — formatting it into a ``tr()`` sentence left half the dialog
@@ -2374,7 +2290,7 @@ class MainWindow(QMainWindow):
                 "You are still on the current version."
             )
         elif isinstance(exc, UpdateError):
-            text = self._install_failure_text(exc)  # names a full disk (FIBR-0500)
+            text = self._update_failure_text(exc)  # names a full disk (FIBR-0500)
         else:
             text = self.tr(
                 "The update could not be installed. You are still on the "
@@ -2465,9 +2381,6 @@ class MainWindow(QMainWindow):
         QMessageBox.about(self, self.tr("About finbreak"), self._about_text())
 
     # --- window geometry (INV-5/INV-6) -------------------------------------- #
-    def _settings(self) -> QSettings:
-        return QSettings(str(paths.window_settings_path()), QSettings.Format.IniFormat)
-
     def _restore_geometry(self) -> int:
         """Apply saved size/position/state; return the saved last-tab index (0 when
         none). Called in __init__, before the window is shown (INV-5). On Wayland
@@ -2485,7 +2398,7 @@ class MainWindow(QMainWindow):
         ``restoreState`` raise TypeError. Same defensive posture as ``auth.py``'s
         ``auto_lock_minutes`` and ``UnlockThrottle.load``: a corrupt value is the
         default, never a crash."""
-        settings = self._settings()
+        settings = paths.window_settings()
         if _is_wayland():
             size = settings.value(_KEY_SIZE)
             self.resize(size if isinstance(size, QSize) else _DEFAULT_WINDOW_SIZE)
@@ -2500,7 +2413,7 @@ class MainWindow(QMainWindow):
             return _TAB_HOME  # missing or non-integer → the Home tab
 
     def _save_geometry(self) -> None:
-        settings = self._settings()
+        settings = paths.window_settings()
         settings.setValue(_KEY_GEOMETRY, self.saveGeometry())
         settings.setValue(_KEY_STATE, self.saveState())
         # Save the bare size too, so the Wayland restore path has a size to apply
@@ -2656,7 +2569,7 @@ class MainWindow(QMainWindow):
         self.resize(_DEFAULT_WINDOW_SIZE)
         self._center_window()  # a no-op on Wayland; the resize above still applies
         reset_columns(self)  # live headers back to their build-time defaults
-        settings = self._settings()
+        settings = paths.window_settings()
         settings.remove(_KEY_GEOMETRY)
         settings.remove(_KEY_STATE)
         settings.remove(_KEY_SIZE)
@@ -2678,22 +2591,15 @@ class MainWindow(QMainWindow):
             # a rebuild is forced and no stale (deleted) tab is touched.
             if self._live is self._workspace:
                 self._workspace = None
-                self._home_tab = None
-                self._transactions_tab = None
-                self._statements_tab = None
-                self._accounts_tab = None
-                self._categories_tab = None
-                self._rules_tab = None
-                self._transfers_tab = None
-                self._recurring_tab = None
-                self._forecast_tab = None
+                for name in _TABS:
+                    setattr(self, f"_{name}_tab", None)
             self._content.removeWidget(self._live)
             _clear_decrypted_rows(self._live)
             self._live.deleteLater()
             self._live = None
 
     def _open_dialog(self, dialog: QDialog, *, defer: bool = True) -> None:
-        # One app-modal per slot, enforced HERE rather than trusted to fifteen
+        # One app-modal per slot, enforced HERE rather than trusted to the
         # callers remembering to tear down first -- forgetting is FP02 finding
         # 10, and it leaves a live modal with nothing holding it (FIBR-0310
         # P12). A no-op for the callers that already do it: the slot is None by
@@ -2741,15 +2647,7 @@ class MainWindow(QMainWindow):
         # a save changes the amount and timezone prefs the open wizard was built
         # with. Lock stays on — a lock is meant to destroy the wizard.
         for action in (
-            self._action_home,
-            self._action_transactions,
-            self._action_statements,
-            self._action_accounts,
-            self._action_categories,
-            self._action_rules,
-            self._action_transfers,
-            self._action_recurring,
-            self._action_forecast,
+            *self._tab_actions.values(),
             self._action_manual_entry,
             self._action_import,
             self._action_export,

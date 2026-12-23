@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from argon2.exceptions import HashingError
-from PySide6.QtCore import QCoreApplication, QSettings
+from PySide6.QtCore import QCoreApplication
 
 from finbreak import paths
 from finbreak.errors import KdfPolicyError
@@ -50,12 +50,8 @@ class UnlockThrottle:
     ``paths.window_settings_path()`` (monkeypatched in tests), so a new instance —
     i.e. a relaunched app — always sees the latest persisted state."""
 
-    @staticmethod
-    def _settings() -> QSettings:
-        return QSettings(str(paths.window_settings_path()), QSettings.Format.IniFormat)
-
     def load(self) -> ThrottleState:
-        settings = self._settings()
+        settings = paths.window_settings()
         try:
             fail_count = int(settings.value(_FAIL_COUNT_KEY))
         except (TypeError, ValueError):
@@ -83,7 +79,7 @@ class UnlockThrottle:
         state = self.load()
         last_fail = state.last_fail
         if state.fail_count > 0 and (last_fail is None or last_fail > now):
-            settings = self._settings()
+            settings = paths.window_settings()
             settings.setValue(_LAST_FAIL_KEY, now.isoformat())
             settings.sync()
             last_fail = now
@@ -92,7 +88,7 @@ class UnlockThrottle:
     def record_failure(self, now: datetime) -> None:
         """Increment ``fail_count`` by one and stamp ``last_fail = now``."""
         state = self.load()
-        settings = self._settings()
+        settings = paths.window_settings()
         settings.setValue(_FAIL_COUNT_KEY, state.fail_count + 1)
         settings.setValue(_LAST_FAIL_KEY, now.isoformat())
         settings.sync()
@@ -100,7 +96,7 @@ class UnlockThrottle:
     def reset(self) -> None:
         """Clear both keys — called on a successful unlock, so a correct password
         never leaves the owner locked out (spec INV-5)."""
-        settings = self._settings()
+        settings = paths.window_settings()
         settings.remove(_FAIL_COUNT_KEY)
         settings.remove(_LAST_FAIL_KEY)
         settings.sync()

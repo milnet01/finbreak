@@ -893,7 +893,7 @@ def test_INV11_add_lists_and_apply_reports_count(qtbot, service, monkeypatch):
 @pytest.mark.parametrize(
     ("method", "slot"),
     [
-        ("list_rules", "_refresh"),
+        ("list_rules", "refresh"),
         ("leaf_categories_grouped", "_on_add"),
         ("leaf_categories_grouped", "_on_edit"),
     ],
@@ -902,7 +902,7 @@ def test_rules_vault_reads_swallow_vault_locked(
     qtbot, service, monkeypatch, method, slot
 ):
     """FIBR-0211 — three vault reads in RulesWidget sat outside every guard: the
-    ``_refresh`` pair (every handler calls it AFTER its own guarded write returns)
+    ``refresh`` pair (every handler calls it AFTER its own guarded write returns)
     and the ``leaf_categories_grouped`` call that builds the edit dialog in both
     ``_on_add`` and ``_on_edit``. Each must swallow like its siblings; no
     ``sys.excepthook`` is installed anywhere in ``src/``, so an escape reaches Qt."""

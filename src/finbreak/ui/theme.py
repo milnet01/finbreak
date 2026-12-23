@@ -20,7 +20,7 @@ from __future__ import annotations
 import contextlib
 from dataclasses import dataclass
 
-from PySide6.QtCore import QObject, QSettings, Qt, Signal, Slot
+from PySide6.QtCore import QObject, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QWidget
 
@@ -30,12 +30,13 @@ from finbreak import paths
 @dataclass(frozen=True)
 class ThemeTokens:
     """The nine semantic colours a theme is built from, plus ``is_dark``. Every
-    field has a consumer this cut (INV-3): eight feed ``build_palette``'s roles
-    (INV-4) and ``build_stylesheet`` (D7); ``attention`` is stylesheet-only — the
-    per-theme warning colour the Home Alerts button fills with (FIBR-0185), so no
-    hard-coded red leaks past the theme. ``is_dark`` drives the picker's Light/Dark
-    grouping (INV-9) and the stylesheet gradient direction (D7). No ``positive`` /
-    ``negative`` amount tokens — amounts keep their fixed mid-tones (D9)."""
+    field has a consumer (INV-3): most feed ``build_palette``'s roles (INV-4) and
+    ``build_stylesheet`` (D7). Two are stylesheet-only: ``accent_soft``, and
+    ``attention`` — the per-theme warning colour the Home Alerts button fills with
+    (FIBR-0185), so no hard-coded red leaks past the theme. ``is_dark`` drives the
+    picker's Light/Dark grouping (INV-9) and the stylesheet gradient direction (D7).
+    No ``positive`` / ``negative`` amount tokens — amounts keep their fixed
+    mid-tones (D9)."""
 
     window: QColor
     base: QColor
@@ -169,16 +170,12 @@ THEME_PREF_KEY = "theme"
 # --------------------------------------------------------------------------- #
 # The non-vault preference (INV-2)
 # --------------------------------------------------------------------------- #
-def _settings() -> QSettings:
-    return QSettings(str(paths.window_settings_path()), QSettings.Format.IniFormat)
-
-
 def load_theme_pref() -> str:
     """The stored theme mode from the non-vault window INI, guarded: a value is
     returned **only** if it names a known theme id or ``"system"``; an absent key or
     any unknown/garbage value returns ``"system"`` (the safe default, INV-2). Never
     reads the vault."""
-    value = _settings().value(THEME_PREF_KEY)
+    value = paths.window_settings().value(THEME_PREF_KEY)
     if isinstance(value, str) and (value in THEMES or value == "system"):
         return value
     return "system"
@@ -188,7 +185,7 @@ def save_theme_pref(theme_id: str) -> None:
     """UPSERT the theme mode into the non-vault window INI (INV-2). Does **not**
     ``sync()`` / inspect ``status()`` — a UI look-pref does not warrant surfacing a
     disk error (D4); ``ThemeController.set_theme`` wraps this best-effort."""
-    _settings().setValue(THEME_PREF_KEY, theme_id)
+    paths.window_settings().setValue(THEME_PREF_KEY, theme_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -219,15 +216,9 @@ def _highlighted_text(accent: QColor) -> QColor:
     """The selected-row text colour: whichever of near-white / near-black actually
     contrasts the accent fill better (INV-4/INV-4a).
 
-    This used to branch on ``accent.lightnessF() < 0.5``. HSL lightness is not
-    perceptual luminance, and the two disagree exactly where it matters — a
-    saturated mid-hue accent scores under 0.5, so it was classed "dark" and given
-    near-white text it does not contrast. Measured on the shipped palettes, four
-    of six themes landed under WCAG 2.2 SC 1.4.3's 4.5:1 on the most-read string
-    in the app (emerald worst, 2.63:1), while the *other* candidate this same
-    function already returns cleared the bar on all six. Choosing by the real
-    contrast ratio fixes every failing theme and is a no-op on the two that
-    passed, so no palette had to be redesigned.
+    Chosen by contrast ratio, not by HSL lightness: a saturated mid-hue accent has
+    a low lightness, yet near-white text on it falls short of WCAG 2.2 SC 1.4.3's
+    4.5:1.
     """
     light, dark = QColor("#f5f5f7"), QColor("#111119")
     return (
@@ -239,7 +230,8 @@ def _highlighted_text(accent: QColor) -> QColor:
 
 def build_palette(tokens: ThemeTokens) -> QPalette:
     """A full ``QPalette`` mapped from the tokens (INV-4). Every colour token is
-    some role's source; ``HighlightedText`` is computed from the accent."""
+    some role's source except ``accent_soft`` and ``attention``, which only the
+    stylesheet uses; ``HighlightedText`` is computed from the accent."""
     palette = QPalette()
     role = QPalette.ColorRole
     palette.setColor(role.Window, tokens.window)
@@ -413,12 +405,9 @@ def polish_item_views(root: QWidget) -> None:
     ``alternate-background-color`` on across all the tab views. A ``root`` with no
     item-view descendants is a defined no-op.
 
-    "Visible" overstated it and this docstring used to say so (FIBR-0214):
-    ``alt_base`` sits 1.16-1.27:1 from ``base`` on the six themes, a subtle tint
-    rather than a stripe you would pick out. That is a deliberate palette choice —
-    striping is decorative and carries no information, so it is outside SC 1.4.11 —
-    and the measured figures are recorded in FIBR-0127 so the gap reads as a
-    decision rather than an oversight."""
+    The stripe is a subtle tint, on purpose: it is decorative and carries no
+    information, so it is outside SC 1.4.11. FIBR-0127 has the measured contrast
+    (FIBR-0214)."""
     for view in root.findChildren(QAbstractItemView):
         view.setAlternatingRowColors(True)
 

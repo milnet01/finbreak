@@ -19,7 +19,6 @@ from __future__ import annotations
 import logging
 
 from argon2.exceptions import HashingError
-from PySide6.QtCore import QSettings
 
 from finbreak import paths
 from finbreak.crypto import derive_key, read_sidecar_v2, validate_slot
@@ -42,24 +41,20 @@ log = logging.getLogger(__name__)
 _HINT_KEY = "hint/text"
 
 
-def _settings() -> QSettings:
-    return QSettings(str(paths.window_settings_path()), QSettings.Format.IniFormat)
-
-
 def read_hint() -> str:
     """The stored hint, or ``""`` when unset (callable pre-unlock, no key)."""
-    value = _settings().value(_HINT_KEY)
+    value = paths.window_settings().value(_HINT_KEY)
     return value if isinstance(value, str) else ""
 
 
 def write_hint(text: str) -> None:
-    settings = _settings()
+    settings = paths.window_settings()
     settings.setValue(_HINT_KEY, text)
     settings.sync()
 
 
 def clear_hint() -> None:
-    settings = _settings()
+    settings = paths.window_settings()
     settings.remove(_HINT_KEY)
     settings.sync()
 
