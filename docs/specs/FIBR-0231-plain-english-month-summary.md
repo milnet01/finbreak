@@ -202,9 +202,9 @@ long enough that one unusual month does not become "usual", short enough to trac
 a real change in circumstances. It is **deliberately a separate constant, not an
 import**, and so is `_MIN_MONTH_BASELINE_MAJOR` (§4.5), which is the one an
 implementer is most likely to get wrong: `alerts.py` already defines a
-`_MIN_BASELINE_MAJOR = 50`, and `alerts.py` itself sets the visible precedent for
-importing private names across services (`from finbreak.services.reporting import
-_month_bounds, _prev_month`). The two floors are **not** the same quantity —
+`_MIN_BASELINE_MAJOR = 50`, and `forecast.py` sets the visible precedent for
+importing private names across services (`from finbreak.services.recurring import
+RecurringService, _add_cadence_n`). The two floors are **not** the same quantity —
 `alerts.py`'s floors *one category's* three-month average, this one floors a
 *whole month's* spend, so they should not share a value by accident and must not
 share a symbol. Hence the different name. `alerts.py` documents its thresholds as
@@ -1201,7 +1201,7 @@ Stated, not hidden. Each is a consequence the design accepts.
    direction.
 7. **The strip's window and the Net tile's differ for a partial month.**
    `resolve_period` gives the tile the full month bounds
-   (`_month_bounds(today.year, today.month)` for `MODE_CURRENT_MONTH`); §4.4
+   (`month_bounds(today.year, today.month)` for `MODE_CURRENT_MONTH`); §4.4
    stops the strip at `head`, which is capped below `today.day` near month end.
    The `partial` flag drives the "so far" phrasing, and INV-10 is scoped to the
    complete state, where the two now agree exactly.

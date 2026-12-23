@@ -24,7 +24,7 @@ from finbreak.repositories.recurring import RecurringRepository, RecurRow
 from finbreak.services.currency import accounts_in
 from finbreak.services.transactions import read_minor_unit_exponent, to_display_decimal
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.text import merchant_name, normalise_text
+from finbreak.text import merchant_key, merchant_name
 from finbreak.vault import Vault
 
 # Stored recurring_decisions statuses (INV-8). The repository takes/returns these
@@ -204,7 +204,7 @@ def detect_recurring(
         direction = Direction.OUT if row.amount_minor < 0 else Direction.IN
         key = keys.get(row.description)
         if key is None:
-            key = normalise_text(merchant_name(row.description))
+            key = merchant_key(row.description)
             keys[row.description] = key
         groups[(direction, key)].append(row)
 

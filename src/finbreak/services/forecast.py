@@ -52,8 +52,8 @@ if TYPE_CHECKING:  # the annotation only; vault.py imports it at runtime
 # personal loan) prints its closing in the **owed** convention — the opposite sign —
 # so the roll-forward would move it the wrong way AND fold an owed figure into a cash
 # total; an investment balance moves with the market, not with transactions; ``other``
-# has no guaranteed convention. ``reconciliation.py`` gates on the same set for the
-# same reason (FIBR-0177 D1) — keep the two in step.
+# has no guaranteed convention. ``reconciliation.py`` gates on this set too, for the
+# same reason (FIBR-0177 D1).
 CASH_TYPES = frozenset({AccountType.CURRENT, AccountType.SAVINGS})
 
 

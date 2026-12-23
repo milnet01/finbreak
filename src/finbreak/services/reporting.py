@@ -12,7 +12,8 @@ a transaction. Three parts:
   the tests are hermetic (the `datetime_format.py` precedent). Month arithmetic is
   stdlib `calendar.monthrange` only — no new dependency (D3).
 * `ReportingService` — the vault-scoped aggregator (D4): `summary`,
-  `spending_by_category`, `monthly_trend`, `base_currency`, `transaction_count`.
+  `spending_by_category`, `monthly_trend`, `drill_down` (the dashboard tree),
+  `base_currency`, `transaction_count`.
   It builds the transfer-exclusion set once per call and drops those ids from
   every figure (INV-1). All arithmetic is on integer `amount_minor`; the only
   crossing to `Decimal` is the display scaling reused from `TransactionService`.
@@ -45,7 +46,7 @@ from finbreak.services.transactions import (
     to_display_decimal,
 )
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.text import merchant_name, normalise_text
+from finbreak.text import merchant_key, merchant_name
 from finbreak.vault import Vault
 
 # The five period modes. The token is the stored, non-translated value (D2).
@@ -68,14 +69,14 @@ class ReportPrefs:
     month: int | None = None
 
 
-def _month_bounds(year: int, month: int) -> tuple[date, date]:
+def month_bounds(year: int, month: int) -> tuple[date, date]:
     """The first and last calendar day of ``year``-``month`` (leap-aware via
     ``calendar.monthrange``, so Feb is 28 or 29 correctly)."""
     last_day = calendar.monthrange(year, month)[1]
     return date(year, month, 1), date(year, month, last_day)
 
 
-def _prev_month(year: int, month: int) -> tuple[int, int]:
+def prev_month(year: int, month: int) -> tuple[int, int]:
     """The calendar month before ``year``-``month`` (crosses the year boundary)."""
     return (year - 1, 12) if month == 1 else (year, month - 1)
 
@@ -91,20 +92,20 @@ def resolve_period(prefs: ReportPrefs, today: date) -> tuple[date, date]:
     optionals for the type checker.
     """
     if prefs.mode == MODE_CURRENT_MONTH:
-        return _month_bounds(today.year, today.month)
+        return month_bounds(today.year, today.month)
     if (
         prefs.mode == MODE_SPECIFIC_MONTH
         and prefs.year is not None
         and prefs.month is not None
     ):
-        return _month_bounds(prefs.year, prefs.month)
+        return month_bounds(prefs.year, prefs.month)
     if prefs.mode == MODE_YEAR_TO_DATE:
         return date(today.year, 1, 1), today
     if prefs.mode == MODE_SPECIFIC_YEAR and prefs.year is not None:
         return date(prefs.year, 1, 1), date(prefs.year, 12, 31)
     # MODE_PREVIOUS_MONTH, an unrecognised mode, or a specific mode missing a field.
-    year, month = _prev_month(today.year, today.month)
-    return _month_bounds(year, month)
+    year, month = prev_month(today.year, today.month)
+    return month_bounds(year, month)
 
 
 def resolve_trend_months(prefs: ReportPrefs, today: date) -> list[tuple[int, int]]:
@@ -116,7 +117,7 @@ def resolve_trend_months(prefs: ReportPrefs, today: date) -> list[tuple[int, int
     year, month = end.year, end.month
     for _ in range(12):
         months.append((year, month))
-        year, month = _prev_month(year, month)
+        year, month = prev_month(year, month)
     months.reverse()
     return months
 
@@ -152,6 +153,63 @@ def _sorted_nodes(items: list[tuple[DrillNode, str]]) -> tuple[DrillNode, ...]:
     ``(node, key)``; returns just the ordered nodes."""
     items.sort(key=lambda item: (-item[0].amount, item[0].label, item[1]))
     return tuple(node for node, _key in items)
+
+
+def _top_of_chain(category_id: int, by_id: dict[int, Category], roots: set[int]) -> int:
+    """Climb ``parent_id`` until the parent is a root; that direct-child-of-a-root
+    is the top-of-chain (FIBR-0138 D4a).
+
+    Total on corrupt data, so every row stays placed (no drop, INV-1): a root or an
+    unknown id is its own top-of-chain, a missing parent stops the climb, and every
+    category in or under one cycle gets the same answer, the cycle's lowest id: each
+    member contains the rest, so two answers would count their rows twice."""
+    cat = by_id.get(category_id)
+    if cat is None or cat.parent_id is None:
+        return category_id
+    seen = {cat.id}
+    while cat.parent_id not in roots:
+        parent = by_id.get(cat.parent_id)
+        if parent is None:
+            return cat.id  # orphan — stop, stay total
+        if parent.id in seen:
+            return _lowest_in_cycle(parent, by_id)
+        seen.add(parent.id)
+        cat = parent
+    return cat.id
+
+
+def _merchant_nodes(
+    rows: list[_DrillRow], exponent: int
+) -> list[tuple[DrillNode, str]]:
+    """The merchant nodes (FIBR-0138 D3) for one category's own rows — grouped by
+    ``merchant_key``, each drilling to its individual transactions. The display
+    label is the lexicographically smallest ``merchant_name`` in the group
+    (deterministic, the read has no ORDER BY)."""
+    groups: dict[str, list[_DrillRow]] = {}
+    for row in rows:
+        groups.setdefault(merchant_key(row.description), []).append(row)
+    built: list[tuple[DrillNode, str]] = []
+    for key, group in groups.items():
+        display = min(merchant_name(r.description) for r in group)
+        leaves = [
+            (
+                DrillNode(
+                    r.occurred_on,
+                    to_display_decimal(r.magnitude_minor, exponent),
+                    1,
+                    (),
+                ),
+                f"txn:{r.id}",
+            )
+            for r in group
+        ]
+        amount = sum(
+            (to_display_decimal(r.magnitude_minor, exponent) for r in group),
+            to_display_decimal(0, exponent),
+        )
+        node = DrillNode(display, amount, len(group), _sorted_nodes(leaves))
+        built.append((node, f"mer:{key}"))
+    return built
 
 
 class ReportingService:
@@ -194,7 +252,8 @@ class ReportingService:
         """Income / expenditure / net over the period's non-transfer rows (INV-4).
         All arithmetic on integer ``amount_minor``; only the returned ``Decimal``s
         cross to display scaling (INV-13)."""
-        scope_currency(self._conn, account_ids)  # FIBR-0087 INV-7
+        # Called for its refusal: raises on a mixed-currency scope (FIBR-0087 INV-7).
+        scope_currency(self._conn, account_ids)
         start, end = resolve_period(prefs, today)
         excluded = self._excluded()
         income_minor = 0
@@ -226,7 +285,8 @@ class ReportingService:
         is **appended last**, so the sort key never compares ``None``. Returns the
         full uncapped list — the ≤8-wedge cap + Other collapse is a UI-render step
         (D9)."""
-        scope_currency(self._conn, account_ids)  # FIBR-0087 INV-7
+        # Called for its refusal: raises on a mixed-currency scope (FIBR-0087 INV-7).
+        scope_currency(self._conn, account_ids)
         start, end = resolve_period(prefs, today)
         excluded = self._excluded()
         # Names resolved once (grouping is by id, so two same-named leaves under
@@ -276,10 +336,11 @@ class ReportingService:
         """Exactly 12 ``(month, income, expenditure)`` points, oldest first, ending
         at the period's end month; an empty month is a **zero** point, not omitted
         (INV-6). Buckets whole calendar months by ``occurred_on[:7]``."""
-        scope_currency(self._conn, account_ids)  # FIBR-0087 INV-7
+        # Called for its refusal: raises on a mixed-currency scope (FIBR-0087 INV-7).
+        scope_currency(self._conn, account_ids)
         months = resolve_trend_months(prefs, today)
-        start, _ = _month_bounds(*months[0])
-        _, end = _month_bounds(*months[-1])
+        start, _ = month_bounds(*months[0])
+        _, end = month_bounds(*months[-1])
         excluded = self._excluded()
         income_by_month: dict[str, int] = {}
         expenditure_by_month: dict[str, int] = {}
@@ -326,7 +387,8 @@ class ReportingService:
         tree per call so a change elsewhere shows on next view (INV-3). ``labels``
         carries the five ``tr()``-ed fixed strings (this service is not a
         ``QObject``, D2/INV-9)."""
-        scope_currency(self._conn, account_ids)  # FIBR-0087 INV-7
+        # Called for its refusal: raises on a mixed-currency scope (FIBR-0087 INV-7).
+        scope_currency(self._conn, account_ids)
         start, end = resolve_period(prefs, today)
         excluded = self._excluded()
         exponent = read_minor_unit_exponent(self._conn)
@@ -400,63 +462,6 @@ class ReportingService:
             known = row.category_id if row.category_id in by_id else None
             own_rows.setdefault(known, []).append(row)
 
-        def top_of_chain(category_id: int) -> int:
-            """Climb ``parent_id`` until the parent is a root; that direct-child-of-a-
-            root is the top-of-chain. Defensively total: a root (or an unknown id) is
-            its own top-of-chain, and a broken chain **or a corrupt-data cycle** stops
-            the climb — the loop never spins (the ``seen`` set breaks a cycle, mirroring
-            the ``seen``-set parent-chain guard in
-            ``categorization.leaf_categories_grouped``). Every category in or under one
-            cycle gets the same answer, its lowest id: each member contains the rest,
-            so two answers would count their rows twice. Staying total here keeps
-            every row placed (no drop, INV-1) even on data the write path rejects."""
-            cat = by_id.get(category_id)
-            if cat is None or cat.parent_id is None:
-                return category_id
-            seen = {cat.id}
-            while cat.parent_id not in roots:
-                parent = by_id.get(cat.parent_id)
-                if parent is None:
-                    return cat.id  # orphan — stop, stay total
-                if parent.id in seen:
-                    return _lowest_in_cycle(parent, by_id)
-                seen.add(parent.id)
-                cat = parent
-            return cat.id
-
-        def merchant_nodes(bucket: list[_DrillRow]) -> list[tuple[DrillNode, str]]:
-            """The merchant nodes (D3) for one category's own rows — grouped by the
-            ``normalise_text(merchant_name(...))`` key, each drilling to its individual
-            transactions. The display label is the lexicographically smallest
-            ``merchant_name`` in the group (deterministic, the read has no ORDER BY)."""
-            groups: dict[str, list[_DrillRow]] = {}
-            for row in bucket:
-                groups.setdefault(
-                    normalise_text(merchant_name(row.description)), []
-                ).append(row)
-            built: list[tuple[DrillNode, str]] = []
-            for key, group in groups.items():
-                display = min(merchant_name(r.description) for r in group)
-                leaves = [
-                    (
-                        DrillNode(
-                            r.occurred_on,
-                            to_display_decimal(r.magnitude_minor, exponent),
-                            1,
-                            (),
-                        ),
-                        f"txn:{r.id}",
-                    )
-                    for r in group
-                ]
-                amount = sum(
-                    (to_display_decimal(r.magnitude_minor, exponent) for r in group),
-                    zero,
-                )
-                node = DrillNode(display, amount, len(group), _sorted_nodes(leaves))
-                built.append((node, f"mer:{key}"))
-            return built
-
         def category_node(
             category: Category, ancestry: frozenset[int] = frozenset()
         ) -> DrillNode | None:
@@ -480,7 +485,7 @@ class ReportingService:
                 node = category_node(child, ancestry)
                 if node is not None:
                     child_items.append((node, f"cat:{child.id}"))
-            child_items.extend(merchant_nodes(own_rows.get(category.id, [])))
+            child_items.extend(_merchant_nodes(own_rows.get(category.id, []), exponent))
             if not child_items:
                 return None
             children = _sorted_nodes(child_items)
@@ -489,12 +494,14 @@ class ReportingService:
             return DrillNode(category.name, amount, count, children)
 
         top_items: list[tuple[DrillNode, str]] = []
-        for top_id in {top_of_chain(cid) for cid in own_rows if cid is not None}:
+        for top_id in {
+            _top_of_chain(cid, by_id, roots) for cid in own_rows if cid is not None
+        }:
             node = category_node(by_id[top_id])
             if node is not None:
                 top_items.append((node, f"cat:{top_id}"))
         if own_rows.get(None):
-            uncat_children = _sorted_nodes(merchant_nodes(own_rows[None]))
+            uncat_children = _sorted_nodes(_merchant_nodes(own_rows[None], exponent))
             top_items.append(
                 (
                     DrillNode(

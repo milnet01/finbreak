@@ -462,7 +462,7 @@ class RecurringItem:
     widget + tests can't diverge. ``amount`` is the representative (``median_low``)
     magnitude as a display ``Decimal``; ``monthly_equivalent`` is it normalised to
     per-month by cadence (D8). ``merchant`` is the earliest member's cleaned name;
-    ``merchant_key`` the ``normalise_text(merchant_name(...))`` group key."""
+    ``merchant_key`` the ``text.merchant_key`` group key."""
 
     merchant: str
     merchant_key: str

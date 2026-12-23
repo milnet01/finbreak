@@ -27,23 +27,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from finbreak.models import (
-    AccountReconciliation,
-    AccountType,
-    ReconciliationStatus,
-)
+from finbreak.models import AccountReconciliation, ReconciliationStatus
 from finbreak.repositories.accounts import AccountRepository
 from finbreak.repositories.statement_periods import StatementPeriodRepository
 from finbreak.repositories.transactions import TransactionRepository
+from finbreak.services.forecast import CASH_TYPES
 from finbreak.vault import Vault
 
 if TYPE_CHECKING:  # the annotation only; vault.py imports it at runtime
     from sqlcipher3 import dbapi2
-
-# The account types whose printed closing balance follows the canonical
-# ``amount_minor`` convention, so ``C_prev + Σ`` holds directly (FIBR-0177 D1).
-# Every other type is quietly NOT_SUPPORTED in v1.
-_RECONCILABLE_TYPES = {AccountType.CURRENT, AccountType.SAVINGS}
 
 
 def reconcile_account(
@@ -112,7 +104,9 @@ class ReconciliationService:
         conn = self._conn
         period_repo = StatementPeriodRepository(conn)
         txn_repo = TransactionRepository(conn)
-        supported = {t.value for t in _RECONCILABLE_TYPES}
+        # Only these types' printed closing balance follows the ``amount_minor``
+        # sign, so ``C_prev + Σ`` holds (FIBR-0177 D1).
+        supported = {t.value for t in CASH_TYPES}
         statuses: dict[int, AccountReconciliation] = {}
         for account in AccountRepository(conn).list_all():
             # account.type is the stored STR token — compare to the enum .values.

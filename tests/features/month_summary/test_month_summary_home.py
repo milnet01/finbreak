@@ -40,7 +40,7 @@ from finbreak.services.reporting import (
     MODE_YEAR_TO_DATE,
     ReportingService,
     ReportPrefs,
-    _prev_month,
+    prev_month,
 )
 from finbreak.ui.home import HomeView
 from finbreak.ui.month_summary import MonthSummaryStrip
@@ -72,7 +72,7 @@ def _months_back(count: int, today: date = _TODAY) -> list[tuple[int, int]]:
     months: list[tuple[int, int]] = []
     for _ in range(count):
         months.append((year, month))
-        year, month = _prev_month(year, month)
+        year, month = prev_month(year, month)
     months.reverse()
     return months
 
@@ -250,7 +250,7 @@ def test_the_strip_shows_exactly_what_the_service_says(
     home = _home(service)
     qtbot.addWidget(home)
     if mode == MODE_SPECIFIC_MONTH:
-        year, month = _prev_month(today.year, today.month)
+        year, month = prev_month(today.year, today.month)
         home._year_picker.setValue(year)
         home._month_picker.setCurrentIndex(home._month_picker.findData(month))
     _select(home, mode)

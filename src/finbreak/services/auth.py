@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Literal
 
 from PySide6.QtCore import QCoreApplication, QTimer
-from sqlcipher3.dbapi2 import DatabaseError
+from sqlcipher3.dbapi2 import Connection, DatabaseError
 
 from finbreak.crypto import (
     ARGON2_MEMORY_KIB,
@@ -214,6 +214,39 @@ def _amount_values(prefs: AmountPrefs) -> dict[str, str]:
         "amount_negative_style": prefs.negative_style,
         "amount_colour": "true" if prefs.colour else "false",
     }
+
+
+# The reads, with their fallbacks. Module functions, so the PDF export reads the
+# same prefs from a connection without an ``AuthService``.
+def read_datetime_prefs(conn: Connection) -> DateTimePrefs:
+    """The three display prefs from the vault settings, each defaulting to
+    ``"system"`` when absent (a fresh / pre-FIBR-0083 vault). The ``"system"``
+    sentinel is kept verbatim — expanded to a concrete zone/locale only at
+    display time (D4)."""
+    repo = SettingsRepository(conn)
+    return DateTimePrefs(
+        timezone=repo.get("timezone") or DATETIME_SYSTEM,
+        date_format=repo.get("date_format") or DATETIME_SYSTEM,
+        time_format=repo.get("time_format") or DATETIME_SYSTEM,
+    )
+
+
+def read_amount_prefs(conn: Connection) -> AmountPrefs:
+    """The two amount-display prefs from the vault settings. Each falls back to
+    its default independently (INV-5): an ``amount_negative_style`` outside
+    ``ALLOWED_NEGATIVE_STYLES`` resolves to ``"minus"``; an ``amount_colour`` that
+    isn't exactly ``"true"`` / ``"false"`` resolves to ON — a bad/absent stored
+    value never crashes the display."""
+    repo = SettingsRepository(conn)
+    style = repo.get("amount_negative_style")
+    if style not in ALLOWED_NEGATIVE_STYLES:
+        style = DEFAULT_NEGATIVE_STYLE
+    stored_colour = repo.get("amount_colour")
+    if stored_colour in ("true", "false"):
+        colour = stored_colour == "true"
+    else:
+        colour = DEFAULT_AMOUNT_COLOUR
+    return AmountPrefs(negative_style=style, colour=colour)
 
 
 def _wipe(buffer: bytearray | None) -> None:
@@ -1047,16 +1080,8 @@ class AuthService:
 
     # --- datetime display prefs config (FIBR-0083) ------------------------- #
     def datetime_prefs(self) -> DateTimePrefs:
-        """Read the three display prefs from the vault settings, each defaulting
-        to ``"system"`` when absent (a fresh / pre-FIBR-0083 vault). The
-        ``"system"`` sentinel is kept verbatim — expanded to a concrete
-        zone/locale only at display time (D4)."""
-        repo = SettingsRepository(self._vault.connection)
-        return DateTimePrefs(
-            timezone=repo.get("timezone") or DATETIME_SYSTEM,
-            date_format=repo.get("date_format") or DATETIME_SYSTEM,
-            time_format=repo.get("time_format") or DATETIME_SYSTEM,
-        )
+        """The display prefs, with ``read_datetime_prefs``' fallbacks."""
+        return read_datetime_prefs(self._vault.connection)
 
     def set_datetime_prefs(self, prefs: DateTimePrefs) -> None:
         """Persist the three display prefs (mirrors ``set_auto_lock_minutes``). A
@@ -1066,21 +1091,8 @@ class AuthService:
 
     # --- amount display prefs config (FIBR-0105) --------------------------- #
     def amount_prefs(self) -> AmountPrefs:
-        """Read the two amount-display prefs from the vault settings. Each falls
-        back to its default independently (INV-5): an ``amount_negative_style``
-        outside ``ALLOWED_NEGATIVE_STYLES`` resolves to ``"minus"``; an
-        ``amount_colour`` that isn't exactly ``"true"`` / ``"false"`` resolves to
-        ON — a bad/absent stored value never crashes the display."""
-        repo = SettingsRepository(self._vault.connection)
-        style = repo.get("amount_negative_style")
-        if style not in ALLOWED_NEGATIVE_STYLES:
-            style = DEFAULT_NEGATIVE_STYLE
-        stored_colour = repo.get("amount_colour")
-        if stored_colour in ("true", "false"):
-            colour = stored_colour == "true"
-        else:
-            colour = DEFAULT_AMOUNT_COLOUR
-        return AmountPrefs(negative_style=style, colour=colour)
+        """The amount prefs, with ``read_amount_prefs``' fallbacks."""
+        return read_amount_prefs(self._vault.connection)
 
     def set_amount_prefs(self, prefs: AmountPrefs) -> None:
         """Persist both amount-display prefs (mirrors ``set_datetime_prefs``); the

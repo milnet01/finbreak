@@ -26,7 +26,7 @@ from finbreak.repositories.categories import CategoryRepository
 from finbreak.repositories.reporting import ReportingRepository
 from finbreak.services.currency import accounts_in, vault_currencies
 from finbreak.services.recurring import RecurringService
-from finbreak.services.reporting import _month_bounds, _prev_month
+from finbreak.services.reporting import month_bounds, prev_month
 from finbreak.services.transactions import (
     read_base_currency,
     read_minor_unit_exponent,
@@ -68,7 +68,8 @@ class NewRecurringInput:
 class CategorySpikeInput:
     """(b) — one spending category's monthly series (FIBR-0172 § 3). ``current_minor``
     is the last-complete-month OUT spend (transfer-excluded); ``prior_minor`` the
-    ``_SPIKE_WINDOW`` prior months' spend, integer minor units throughout (D3)."""
+    spend of each of the ``_SPIKE_WINDOW`` prior months that holds data, so it can
+    have fewer entries than that. Integer minor units throughout (D3)."""
 
     category_id: int
     category_name: str
@@ -268,21 +269,21 @@ class AlertService:
     def _spike_inputs(
         self, today: date, account_ids: frozenset[int]
     ) -> tuple[str, list[CategorySpikeInput]]:
-        """(b) the per-category OUT-spend series over the 4-month window (D3): the
-        last COMPLETE month (``_prev_month(today)`` — reused so the year boundary is
+        """(b) the per-category OUT-spend series over the comparison window (D3): the
+        last COMPLETE month (``prev_month(today)`` — reused so the year boundary is
         handled) plus the ``_SPIKE_WINDOW`` complete months before it. Buckets by
         ``category_id`` exactly as ``spending_by_category`` does — summing OUT
         magnitudes, excluding confirmed transfers (the ``_excluded()`` set) and the
         ``None`` (uncategorised) bucket — over ``account_ids``' rows, one
         currency's accounts (INV-4/INV-5, FIBR-0087 INV-9). Returns
         ``(current_month_str, inputs)``."""
-        cur_year, cur_month = _prev_month(today.year, today.month)
+        cur_year, cur_month = prev_month(today.year, today.month)
         month = f"{cur_year:04d}-{cur_month:02d}"
-        # months = 3 priors (oldest-first) + the current complete month (last).
+        # window = the priors (oldest-first) + the last complete month (last).
         priors: list[tuple[int, int]] = []
         year, mon = cur_year, cur_month
         for _ in range(_SPIKE_WINDOW):
-            year, mon = _prev_month(year, mon)
+            year, mon = prev_month(year, mon)
             priors.append((year, mon))
         priors.reverse()
         window = priors + [(cur_year, cur_month)]
@@ -293,13 +294,13 @@ class AlertService:
         # per (year, month) -> {category_id -> summed OUT magnitude}
         totals: dict[tuple[int, int], dict[int, int]] = {}
         # Months holding at least one spend row that is no transfer. A prior month
-        # with none was never imported: it is missing data, not a zero-spend month,
-        # and averaging it in as 0 made every category look like a spike on a
-        # vault with under four months imported (full audit 2026-09-27, row 13;
-        # the same rule as FIBR-0231 § 4.8 condition 1).
+        # with none is missing data, not a zero-spend month: averaged in as 0 it
+        # would make every category look like a spike on a newly started vault.
+        # ``MonthSummaryService.summary`` applies the same rule (FIBR-0231 § 4.8
+        # condition 1): change both together.
         has_data: set[tuple[int, int]] = set()
         for ym in window:
-            start, end = _month_bounds(*ym)
+            start, end = month_bounds(*ym)
             bucket: dict[int, int] = {}
             for txn_id, _occurred, amount_minor, category_id in repo.rows_in_range(
                 start.isoformat(), end.isoformat(), account_ids

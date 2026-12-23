@@ -217,8 +217,8 @@ def merchant_name(description: str) -> str:
     Steps: strip; shed leading
     noise prefixes; drop digit-heavy reference tokens (a run of ≥ 3 digits, or a
     majority-digit token); strip edge punctuation; title-case, else fall back to the
-    trimmed raw text (never a blank label — a stored description is non-empty). The
-    grouping key callers compare is ``normalise_text(merchant_name(desc))``.
+    trimmed raw text (never a blank label — a stored description is non-empty).
+    Callers group by ``merchant_key(desc)``, not by this display name.
     """
     stripped = description.strip()
     if not stripped:
@@ -239,6 +239,14 @@ def merchant_name(description: str) -> str:
             tokens.append(token)
     cleaned = " ".join(tokens)
     return _title_case(cleaned) if cleaned else stripped
+
+
+def merchant_key(description: str) -> str:
+    """The key that groups a description's shop: ``merchant_name``, folded.
+
+    Recurring detection, the month summary and the dashboard drill-down share it,
+    so the three agree on what counts as one shop."""
+    return normalise_text(merchant_name(description))
 
 
 # A word for title-casing: letters/digits, with an apostrophe allowed INSIDE it.

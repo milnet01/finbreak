@@ -30,12 +30,10 @@ from PySide6.QtGui import QColor, QImage, QPageSize, QPdfWriter, QTextDocument
 from finbreak.collation import name_sort_key
 from finbreak.datetime_format import format_date, format_year
 from finbreak.models import Account, Summary
-from finbreak.repositories.settings import SettingsRepository
 from finbreak.services.accounts import AccountService
 from finbreak.services.auth import (
-    ALLOWED_NEGATIVE_STYLES,
-    DATETIME_SYSTEM,
-    DEFAULT_NEGATIVE_STYLE,
+    read_amount_prefs,
+    read_datetime_prefs,
 )
 from finbreak.services.currency import scope_currency
 from finbreak.services.reporting import (
@@ -244,19 +242,12 @@ class PdfExportService:
     # -- header ---------------------------------------------------------------
 
     def _date_pref(self) -> str:
-        return (
-            SettingsRepository(self._vault.connection).get("date_format")
-            or DATETIME_SYSTEM
-        )
+        return read_datetime_prefs(self._vault.connection).date_format
 
     def _negative_style(self) -> str:
-        """The user's FIBR-0105 negative-amount style, read the way
-        ``AuthService.amount_prefs`` reads it. FIBR-0013 D6 says the PDF reuses
-        the amount display prefs; only the date pref was honoured, so a brackets
-        user saw ``(R 420.00)`` on screen and ``-R 420.00`` in the PDF (full
-        audit 2026-09-27, row 16)."""
-        style = SettingsRepository(self._vault.connection).get("amount_negative_style")
-        return style if style in ALLOWED_NEGATIVE_STYLES else DEFAULT_NEGATIVE_STYLE
+        """The user's negative-amount style (FIBR-0105), so an amount reads the
+        same in the PDF as on screen (FIBR-0013 D6)."""
+        return read_amount_prefs(self._vault.connection).negative_style
 
     def _accounts_in_scope(self, options: ExportOptions) -> list[Account]:
         """The live accounts the export covers, **sorted by name** (INV-5). ``None``
@@ -366,15 +357,15 @@ class PdfExportService:
         # escape() the formatted amount too (defence in depth): the currency symbol
         # is a fixed whitelist today, but the header escapes it, so the cells match.
         style = self._negative_style()
-        inc = escape(format_amount(s.income, symbol, style))
-        spend = escape(format_amount(s.expenditure, symbol, style))
-        net = escape(format_amount(s.net, symbol, style))
-        income, spending, net_label = _income_spending_net()
+        income_amount = escape(format_amount(s.income, symbol, style))
+        spending_amount = escape(format_amount(s.expenditure, symbol, style))
+        net_amount = escape(format_amount(s.net, symbol, style))
+        income_label, spending_label, net_label = _income_spending_net()
         return (
             "<table>"
-            f"<tr><td>{income}</td><td>{inc}</td></tr>"
-            f"<tr><td>{spending}</td><td>{spend}</td></tr>"
-            f"<tr><td>{net_label}</td><td>{net}</td></tr>"
+            f"<tr><td>{income_label}</td><td>{income_amount}</td></tr>"
+            f"<tr><td>{spending_label}</td><td>{spending_amount}</td></tr>"
+            f"<tr><td>{net_label}</td><td>{net_amount}</td></tr>"
             "</table>"
         )
 

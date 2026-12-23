@@ -33,7 +33,7 @@ from finbreak.services.reporting import (
     ReportPrefs,
 )
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.text import merchant_name, normalise_text
+from finbreak.text import merchant_key, merchant_name, normalise_text
 
 pytestmark = pytest.mark.features
 
@@ -147,7 +147,7 @@ def _assert_parent_sums_children(node):
 )
 def test_INV5_noisy_descriptions_fold_to_one_key(noisy):
     """All the D3-foldable Woolworths variants share one grouping key."""
-    assert normalise_text(merchant_name(noisy)) == "woolworths"
+    assert merchant_key(noisy) == "woolworths"
 
 
 def test_INV5_blank_or_whitespace_returns_empty_never_raises():

@@ -38,13 +38,13 @@ from finbreak.services.reporting import (
     MODE_PREVIOUS_MONTH,
     MODE_SPECIFIC_MONTH,
     ReportPrefs,
-    _month_bounds,
-    _prev_month,
+    month_bounds,
+    prev_month,
     resolve_period,
 )
 from finbreak.services.transactions import read_minor_unit_exponent
 from finbreak.services.transfer_detection import TransferDetectionService
-from finbreak.text import merchant_name, normalise_text
+from finbreak.text import merchant_key, merchant_name
 from finbreak.vault import Vault
 
 # Documented default thresholds (§ 3 decision 6) — one home, so v2 can lift them
@@ -68,9 +68,9 @@ _MONTH_MODES = (MODE_PREVIOUS_MONTH, MODE_CURRENT_MONTH, MODE_SPECIFIC_MONTH)
 
 # _BASELINE_MONTHS and _MIN_MONTH_BASELINE_MAJOR are deliberately NOT imported
 # from alerts.py, which defines a _SPIKE_WINDOW of 3 and its own
-# _MIN_BASELINE_MAJOR. The floors are not the same quantity — alerts.py floors
-# ONE category's three-month average, this one floors a whole month's spend — so
-# they must not share a symbol even while they happen to share a value.
+# _MIN_BASELINE_MAJOR. The two windows happen to share a value but are tuned
+# apart. The two floors are different quantities with different values: alerts.py
+# floors ONE category's average, this one floors a whole month's spend.
 
 
 def _minor(major: int, exponent: int) -> int:
@@ -230,7 +230,8 @@ class MonthSummaryService:
         ``today`` is required rather than defaulted — as ``ReportingService``'s is
         since FIBR-0391 — because the strip and the tiles must not straddle
         midnight (INV-10)."""
-        scope_currency(self._conn, account_ids)  # FIBR-0087 INV-7
+        # Called for its refusal: raises on a mixed-currency scope (FIBR-0087 INV-7).
+        scope_currency(self._conn, account_ids)
         if prefs.mode not in _MONTH_MODES:
             return None
         if prefs.mode == MODE_SPECIFIC_MONTH and (
@@ -242,7 +243,7 @@ class MonthSummaryService:
 
         _start, end = resolve_period(prefs, today)
         year, month = end.year, end.month
-        first, last = _month_bounds(year, month)
+        first, last = month_bounds(year, month)
         started = first <= today
         partial = started and today <= last
 
@@ -250,7 +251,7 @@ class MonthSummaryService:
         months = [(year, month)]
         cursor = (year, month)
         for _ in range(_BASELINE_MONTHS):
-            cursor = _prev_month(*cursor)
+            cursor = prev_month(*cursor)
             months.append(cursor)
 
         lengths = [calendar.monthrange(y, m)[1] for y, m in months]
@@ -279,6 +280,7 @@ class MonthSummaryService:
 
         spend_minor = sum(magnitude for _id, _on, magnitude, _desc in windows[0])
         # Only baseline months that HELD a spend row; a month with none is a gap.
+        # ``alerts._spike_inputs`` applies the same rule: change both together.
         prior_minor = tuple(
             sum(magnitude for _id, _on, magnitude, _desc in window)
             for window in windows[1:]
@@ -318,7 +320,7 @@ class MonthSummaryService:
         A row that is not spend is not a family member either: positive rows are
         never netted against a family, so a refund does not cancel a charge and
         the strip's total stays equal to the Net tile's (INV-10)."""
-        start, end = _month_bounds(year, month)
+        start, end = month_bounds(year, month)
         if head is not None:
             end = date(year, month, head)
         return [
@@ -344,7 +346,7 @@ class MonthSummaryService:
         prior: dict[str, int] = {}
         for window in baselines:
             for _id, _on, magnitude, description in window:
-                key = self._key(description)
+                key = merchant_key(description)
                 prior[key] = prior.get(key, 0) + magnitude
 
         best: MonthCause | None = None
@@ -359,18 +361,12 @@ class MonthSummaryService:
                 )
         return best
 
-    @staticmethod
-    def _key(description: str) -> str:
-        """The grouping key ``RecurringService`` already uses. That service keys
-        on ``(direction, merchant_key)`` because it groups inflows and outflows
-        alike; every row here is an outflow, so the direction component is
-        constant and the key reduces to the merchant half (§ 4.5)."""
-        return normalise_text(merchant_name(description))
-
     def _group(self, rows: list[_SpendRow]) -> dict[str, _Family]:
+        """The rows as merchant families. ``RecurringService`` also keys on the
+        direction; every row here is an outflow, so the merchant is enough (§ 4.5)."""
         families: dict[str, _Family] = {}
         for row_id, occurred_on, magnitude, description in rows:
-            key = self._key(description)
+            key = merchant_key(description)
             anchor = (occurred_on, row_id)
             family = families.get(key)
             if family is None:
