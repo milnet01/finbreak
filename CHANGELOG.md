@@ -37,6 +37,10 @@ signaling per
 
 ### Changed
 
+- **Saving a backup is quicker, most of all on a slow disk** (FIBR-0543)
+  finbreak now writes the copy in one go. The one-time vault upgrade uses the same
+  step.
+- **Home, Recurring and Forecast open faster on a long history** (FIBR-0540)
 - **The libraries finbreak is built with are updated** (FIBR-0560)
   This covers the window toolkit, the PDF reader and the encryption library. The
   PDF one carries security fixes.

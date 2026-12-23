@@ -26,7 +26,7 @@ import sqlcipher3
 from sqlcipher3.dbapi2 import DatabaseError
 
 import finbreak
-from conftest import _PW, default_cipher_level
+from conftest import _PW, default_cipher_level, raising_conn
 from finbreak.crypto import (
     ARGON2_PARALLELISM_CEILING,
     SALT_LEN,
@@ -183,6 +183,34 @@ def test_export_to_restores_prior_temp_store(paths, tmp_path):
         "export must leave the live connection's temp_store as it was"
     )
     vault.close()
+
+
+def test_FIBR0543_the_whole_export_is_one_transaction(paths, tmp_path):
+    """Table by table, each was flushed on its own: 100 flushes for a small vault,
+    and seconds of frozen window on a slow disk."""
+    vault, _key = _make_vault(paths)
+    ran: list[str] = []
+    vault.connection.set_trace_callback(ran.append)
+    vault.export_to(tmp_path / "backup.db", bytearray(secrets.token_bytes(KEY_LEN)))
+    vault.connection.set_trace_callback(None)
+    begin, commit = ran.index("BEGIN"), ran.index("COMMIT")
+    assert any("sqlcipher_export" in sql for sql in ran[begin:commit])
+
+
+def test_FIBR0543_a_failed_export_leaves_the_session_usable(
+    paths, tmp_path, monkeypatch
+):
+    vault, _key = _make_vault(paths)
+    real = vault.connection
+    with monkeypatch.context() as scoped:
+        scoped.setattr(
+            vault, "_conn", raising_conn(real, "sqlcipher_export", "disk failed")
+        )
+        with pytest.raises(RuntimeError, match="disk failed"):
+            vault.export_to(tmp_path / "a.db", bytearray(secrets.token_bytes(KEY_LEN)))
+    assert not real.in_transaction
+    assert [row[1] for row in real.execute("PRAGMA database_list")] == ["main"]
+    vault.export_to(tmp_path / "b.db", bytearray(secrets.token_bytes(KEY_LEN)))
 
 
 def test_export_to_on_locked_vault_raises(paths, tmp_path):

@@ -77,7 +77,7 @@ FIBR-0014's INV-1..13 above) — see [`docs/specs/FIBR-0033.md`](../../../docs/s
 
 | Helper | What it pins |
 |--------|--------------|
-| `Vault.export_to(dest_db, backup_key)` | ATTACH-and-`sqlcipher_export` a backup DB onto the live master-keyed connection: pre-creates the target `0o600`, sets `temp_store=MEMORY`, writes at `SQLCIPHER_COMPAT` with HMAC on, DETACHes, and restores the connection's prior `temp_store`. Reopening the target with the backup key reproduces the tables + `schema_version`; a wrong key fails page-1. A locked vault raises `VaultLockedError`. |
+| `Vault.export_to(dest_db, backup_key)` | ATTACH-and-`sqlcipher_export` a backup DB onto the live master-keyed connection: pre-creates the target `0o600`, sets `temp_store=MEMORY`, writes at `SQLCIPHER_COMPAT` with HMAC on, copies in one transaction (rolled back on a failure), DETACHes, and restores the connection's prior `temp_store`. Reopening the target with the backup key reproduces the tables + `schema_version`; a wrong key fails page-1. A locked vault raises `VaultLockedError`. |
 | `Vault.rekey(new_key)` | `PRAGMA rekey` in place — after it, the old key fails and the new key opens with data intact. |
 | `Vault.open(key, *, in_memory_temp, cipher_compat)` | `in_memory_temp=True` sets `temp_store=MEMORY` before `run_migrations` (INV-1b); `cipher_compat` applies the recorded level **before** `cipher_use_hmac=ON` (INV-13). |
 

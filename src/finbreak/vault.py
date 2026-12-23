@@ -611,11 +611,17 @@ class Vault:
             # be reset by the level change; both on the attached `backup` schema.
             conn.execute(f"PRAGMA backup.cipher_compatibility = {SQLCIPHER_COMPAT}")
             conn.execute("PRAGMA backup.cipher_use_hmac = ON")
+            # One transaction for the whole copy. Without it every table and
+            # index is its own, each flushed to disk (FIBR-0543).
+            conn.execute("BEGIN")
             conn.execute("SELECT sqlcipher_export('backup')")
+            conn.execute("COMMIT")
         finally:
             # Always DETACH a successful ATTACH and restore temp_store, even on a
             # mid-export failure — else a dangling `backup` schema / changed
             # temp_store would corrupt the still-open live session.
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")  # an open one refuses the DETACH
             if attached:
                 conn.execute("DETACH DATABASE backup")
             conn.execute(f"PRAGMA temp_store = {prior_temp_store}")
