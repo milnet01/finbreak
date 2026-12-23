@@ -6,7 +6,7 @@ it **after** the user's own rules and only on unclaimed (auto) rows, so a user r
 a manual pick always wins (INV-2/INV-3); a guessed row is stamped ``'library'`` and
 shown with a "~ guess" marker the user can override.
 
-Loading is **fail-safe** (INV-8). ``parse_library`` is pure and **total** — it never
+Loading is **fail-safe** (INV-8). ``parse_library`` is **total** — it never
 raises for any ``str``, so every content-shape failure (unparseable JSON, a non-array
 top level, a malformed entry) is swallowed here into an empty-or-shorter list.
 ``load_library``'s ``try/except`` covers only the *file read* (a missing/unreadable or

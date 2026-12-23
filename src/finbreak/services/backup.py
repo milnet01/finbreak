@@ -148,8 +148,12 @@ def _assembly_dir(parent: Path) -> Iterator[str]:
     finally:
         try:
             shutil.rmtree(path)
-        except OSError:
-            log.warning("could not remove the restore assembly %s", Path(path).name)
+        except OSError as exc:
+            log.warning(
+                "could not remove the restore assembly %s: %s",
+                Path(path).name,
+                exc.strerror,
+            )
 
 
 def _noop_on_key(role: str, buffer: bytearray) -> None:
@@ -546,9 +550,10 @@ class BackupService:
             return VerifyResult(False, None, None, "too_new")
         except BackupError:
             return VerifyResult(False, None, None, "invalid")
-        except OSError:
+        except OSError as exc:
             # A temp-write failure (disk-full / read-only temp); the helper raises
             # it raw, so verify must catch it here (D7).
+            log.warning("could not verify the backup: %s", exc.strerror)
             return VerifyResult(False, None, None, "io_error")
 
     def _open_backup_vault(
@@ -700,8 +705,12 @@ class BackupService:
             for path in sets[stamp]:
                 try:
                     path.unlink(missing_ok=True)
-                except OSError:
-                    log.warning("could not remove superseded copy %s", path.name)
+                except OSError as exc:
+                    log.warning(
+                        "could not remove superseded copy %s: %s",
+                        path.name,
+                        exc.strerror,
+                    )
 
     def _prune_migration_artefacts(self) -> None:
         """Drop FIBR-0019's on-disk artefacts, which this restore supersedes.
@@ -722,8 +731,12 @@ class BackupService:
         ):
             try:
                 path.unlink(missing_ok=True)
-            except OSError:
-                log.warning("could not remove migration artefact %s", path.name)
+            except OSError as exc:
+                log.warning(
+                    "could not remove migration artefact %s: %s",
+                    path.name,
+                    exc.strerror,
+                )
 
     def _install(self, new_db: Path, new_sidecar: Path, on_key: OnKey) -> str | None:
         """Move any existing vault + sidecar aside to timestamped ``*.old`` copies,

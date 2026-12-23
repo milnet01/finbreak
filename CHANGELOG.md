@@ -55,7 +55,7 @@ signaling per
 
 - **Small fixes to repeating payments and categories** (FIBR-0503)
   A repeating payment is found even if its stored dates mix two formats, and a
-  damaged category no longer stops you choosing any category.
+  category whose parent is missing no longer stops you choosing the others.
 
 - **Chart labels stay readable when you switch theme** (FIBR-0573)
   Charts on Home and Forecast kept the old theme's label colour until redrawn.
