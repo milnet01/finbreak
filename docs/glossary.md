@@ -33,13 +33,13 @@ Sorted alphabetically; added during Phases B–C.
 | **Account** | One of the user's bank accounts, tagged with a **type**: current, savings, credit card, personal loan, home loan, investment, or other. A profile holds many accounts. |
 | **AppImage** | A single-file portable Linux application format — download, mark executable, run; no install. One of finbreak's Linux delivery formats. |
 | **Auto-lock** | Dropping the in-memory database key after a configurable idle period, returning the app to the unlock screen so an unattended session can't be read. |
-| **Base currency** | The single currency a profile is denominated in, chosen at first run. v1 does not convert between currencies. |
-| **Category tree** | The hierarchy that classifies transactions: Type (Income / Expenditure) → Category → (optional, future) Sub-category. Stored self-referentially so depth can grow; v1's UI shows two levels. |
+| **Base currency** | The currency chosen at first run. Each account has its own currency (FIBR-0087), and a new one takes the base currency unless another is chosen. finbreak does not convert between currencies. |
+| **Category tree** | The hierarchy that classifies transactions: Type (Income / Expenditure) → Category → Sub-category (optional). Stored self-referentially; the app offers these three levels (FIBR-0154). |
 | **Coverage period** | The date range (start/end) a statement covers, captured per account at import time and stored as a **statement period** row. The reliable input for statement-gap detection. See FIBR-0007 / FIBR-0038. |
 | **Dedup (de-duplication)** | Detecting that an imported row already exists (same account + date + amount + normalised description) so re-importing an overlapping statement adds no duplicates. |
 | **Draft (transaction draft)** | A normalised, not-yet-saved transaction an importer produces (date, amount, description; the sign is carried in the signed amount, plus its source row number) before dedup and persistence. |
 | **Expenditure** | Money flowing out to an external party (a purchase, a bill). Distinct from a **transfer**. |
-| **Flatpak / Flathub** | Flatpak is a sandboxed Linux app package; Flathub is the cross-distro store that distributes it, reaching distro software centres. |
+| **Flatpak / Flathub** | (Retired: Flathub was dropped, FIBR-0159.) Flatpak is a sandboxed Linux app package; Flathub is the cross-distro store that distributes it, reaching distro software centres. |
 | **Income** | Money flowing in from an external party (salary, sales). Distinct from a **transfer**. |
 | **Mapping profile** | A saved, user-confirmed description of one bank's CSV layout (which column is date / description / amount — a single signed amount column **or** a debit/credit pair, with an optional sign-invert — plus the date format) so future imports of that layout parse automatically. See ADR-0005. |
 | **Master password** | The secret the user sets at first run; stretched via Argon2id into a KEK that unwraps the master slot, which yields the data key that decrypts the database. Never stored. Forgetting it is recoverable with the recovery code (FIBR-0019); losing both is not. |

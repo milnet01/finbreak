@@ -21,8 +21,9 @@ invented.*
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Current version: **1.1.0**. The [CHANGELOG](CHANGELOG.md) lists what each
-version added, and the [ROADMAP](ROADMAP.md) what is planned. Your vault, your
-backups and your saved import settings will keep working with every 1.x update.
+version added, and the [ROADMAP](ROADMAP.md) what is planned. Your encrypted
+vault, your backups and your saved import settings will keep working with every
+1.x update.
 
 ## What it does
 
@@ -164,12 +165,11 @@ a Mac.
 
 1. **Launch finbreak.** The first time, you'll create your vault by
    choosing a **master password**. finbreak then shows you a **recovery
-   code** — one line of letters and numbers, shown once. Write it down or
-   save it somewhere away from this computer: it can unlock your vault if
-   you ever forget your password. finbreak keeps no copy, so if you lose
-   **both** your password and your recovery code, your data cannot be
-   recovered.
-2. **Add an account** (for example, your current account).
+   code**, a line of letters and numbers, once only. Write it down or save it
+   somewhere away from this computer.
+2. **Add an account** on the **Accounts** tab, for example your everyday bank
+   account. If a statement shows an account number, the import can offer to
+   create the account for you instead.
 3. **Import a statement** — point finbreak at a CSV, OFX, or PDF file from
    your bank. It reads the transactions and files them into categories.
 4. **Fix anything it got wrong.** Change a transaction's category and
@@ -179,7 +179,8 @@ a Mac.
    finbreak spots the matching pair and lists it under the **Transfers**
    tab — confirm it so it isn't counted as spending or income.
 6. **Lock it when you're done.** finbreak also locks itself automatically
-   after a period of inactivity (you can set how long in **Settings**).
+   after a period of inactivity (you can set how long in **Settings**). To lock
+   by hand, choose **File → Lock**.
 
 ### Staying up to date (optional)
 
@@ -191,6 +192,20 @@ one that didn't. To look just once, choose **Help → Check for updates**.
 
 This works for the Windows `.exe` and the Linux AppImage. If you installed from
 your package manager, that does the updating.
+
+## Your data: where it is, backups and uninstalling
+
+Your vault and settings are in one folder:
+
+- Windows: `%APPDATA%\finbreak`
+- Linux: `~/.local/share/finbreak`
+
+To back up, choose **Export backup…** in **Settings** and keep the file
+somewhere else.
+
+Uninstalling means deleting the `.exe` or AppImage (and any shortcut you
+made), or removing the package. Your data folder stays. Delete it too only if
+you want your data gone.
 
 ## Why Windows shows a warning
 
