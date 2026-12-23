@@ -118,11 +118,11 @@ list and the importer's friendly date error) are in
   preview — **the caller** calls `_update_date_preview` right after (one owner, no
   double refresh), so a `None` result still shows the "couldn't read" nudge. Every
   caller runs that pair through `_refresh_date_ui(detect=True)`, which is the
-  guarded owner D8 requires; `_select_file` is the one exception and D8 says why.
+  guarded owner D8 requires; `_load_source` is the one exception and D8 says why.
   It fires at four points:
-  - **(a) unmatched CSV** — in `_select_file`'s no-match branch (before
+  - **(a) unmatched CSV** — in `_load_source`'s no-match branch (before
     `_goto_step(_STEP_MAP)`).
-  - **(b) generic (non-SB) PDF** — in `_continue_after_decrypt`'s no-match branch
+  - **(b) generic (non-SB) PDF** — in `_show_pdf_tables`'s no-match branch
     (before showing the map step) **and** in `_on_pdf_table_changed`'s no-match
     branch, so switching to a *different unmatched* PDF table re-detects for the new
     table (never a stale format/preview from the previous one).
@@ -153,16 +153,16 @@ list and the importer's friendly date error) are in
   "ambiguous") and its caller refreshes `_update_date_preview`, so switching a PDF
   from an ambiguous *unmatched* table to a *matched* one clears the stale nudge +
   preview. **On-entry detection (a/b) runs over the *currently-selected* date
-  column**, which on a fresh map step is the combo default (`header[0]`) — the date
-  column is **not** role-guessed (out of scope, like the amount column). So when the
-  statement's date isn't the first column, on-entry detection sees a non-date column
-  → `fmt = None` → the picker keeps whatever it last held — the ISO default on a
-  fresh wizard, and **the previous file's format on a second pick**, since nothing
-  in `_select_file` or `_populate_mapping_combos` resets it — and the preview shows
-  "couldn't be read" until the user selects the real date column, at which point (c)
-  re-detects. The common case (date in the first column) just works; anything else
-  self-corrects on the user's column pick, never a wrong-day. The D5 fixture places
-  the date **off** column 0 so a green test can't mask this.
+  column**. `_guess_mapping_combos` picks it from the header's own words first
+  (FIBR-0297); where the header names no date column, it stays the combo default
+  (`header[0]`). If that is not the date column, on-entry detection sees a
+  non-date column → `fmt = None` → the picker keeps whatever it last held — the
+  ISO default on a fresh wizard, and **the previous file's format on a second
+  pick**, since nothing on the pick path resets it — and the preview shows
+  "couldn't be read" until the user selects the real date column, at which point
+  (c) re-detects. Never a wrong-day. The D5 fixture places the date **off**
+  column 0 under a header the guess does not know, so a green test can't mask
+  this.
 
 - **D6 — Live "how the dates read" preview (the *confirm* affordance).** A read-only
   `QLabel` (`import_date_preview`) under the picker, refreshed by
@@ -224,8 +224,8 @@ list and the importer's friendly date error) are in
   rows), so keying the remedy on CSV-ness would deny it to the very user it was
   written for. So the sentence above is the **mapped-source** wording, chosen per
   preview by `_banner_text()` from `_has_mapping_step` — cleared on every pick in
-  `_select_file`, set on its CSV fall-through and in `_continue_after_decrypt`
-  past the SB reader. An unmapped source gets `tr("None of the rows could be
+  `_load_source`, set on its CSV fall-through and in `_show_pdf_tables`. An
+  unmapped source gets `tr("None of the rows could be
   imported. Each row below says what went wrong with it.")`, pointing at the
   per-row reasons the preview table already renders. The trigger is unchanged.
 
@@ -260,10 +260,10 @@ list and the importer's friendly date error) are in
   `ValueError` this module's boundary uses, **and the caller must still catch
   it**. `_autodetect_date_format` (D5) and `_update_date_preview` (D6) both
   consume `_date_samples`, so either can raise, and there are exactly two
-  catchers. D5(a)'s CSV pick runs inside `_select_file`'s `try`, which **refuses
+  catchers. D5(a)'s CSV pick runs inside `_load_source`'s `try`, which **refuses
   the file** — the message is shown, `_text` is cleared, the map step is not
   reached, and the picker is left untouched. Every other caller — D5(b)
-  (`_continue_after_decrypt`, `_on_pdf_table_changed`), D5(c)
+  (`_show_pdf_tables`, `_on_pdf_table_changed`), D5(c)
   (`_on_date_column_changed`), D6's `_on_date_format_changed`, and the batch ask
   step (`_ask_mapping`, FIBR-0085 § 4.1) — is a Qt slot or a batch step with no
   net of its own, so each calls the pair through **`_refresh_date_ui(detect=)`**,
@@ -288,9 +288,9 @@ self._date_ambiguous: bool  # initialised False in __init__; set by _autodetect
                             # manual format change (D6)
 self._has_mapping_step: bool  # False in __init__ AND cleared on every pick; set
                             # on the two MAPPED-SOURCE routes — the whole CSV
-                            # fall-through in _select_file (matched or not, since
+                            # fall-through in _load_source (matched or not, since
                             # a matched CSV's remedy is still the mapping) and
-                            # _continue_after_decrypt past the SB reader (D7). The
+                            # _show_pdf_tables (D7). The
                             # batch ask step reaches the map step and does NOT set
                             # it, correctly: it never reaches the banner (D5(d)).
                             # False is the safe default: it
@@ -302,7 +302,7 @@ def _selected_date_format(self) -> str: ...      # combo data, or the custom fie
 def _date_samples(self, column: str) -> list[str]: ...   # up to _MAX_DATE_SAMPLES stripped, non-blank values of `column`
 def _autodetect_date_format(self) -> None: ...   # detect on the selected date column, seed the picker + _date_ambiguous (D5)
 def _update_date_preview(self) -> None: ...      # refresh the "Dates read as: …" label (D6)
-def _refresh_date_ui(self, *, detect: bool) -> None: ...  # the pair above under ONE ValueError guard — every caller but _select_file (D8)
+def _refresh_date_ui(self, *, detect: bool) -> None: ...  # the pair above under ONE ValueError guard — every caller but _load_source (D8)
 @Slot(int)
 def _on_date_column_changed(self, index: int) -> None: ...   # user date-column change -> re-detect (D5)
 @Slot()  # no-arg so BOTH currentIndexChanged(int) and the custom field's textChanged(str) connect here (extra arg dropped) — single owner

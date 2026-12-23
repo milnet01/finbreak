@@ -16,7 +16,7 @@ along.
 | INV-3 | `_arm_timer` uses the persisted value — a live `QApplication` timer is armed to `n * 60_000` ms. |
 | INV-4 | The value survives lock → unlock (same `AuthService`) and a fresh `AuthService` over the same files (real restart). |
 | INV-5 | A fresh `first_run` vault (no `auto_lock_minutes` row, no migration) reports the 10-minute default. |
-| INV-6 | The `Settings…` action is vault-dependent chrome: in `_menu_file.actions()`; the File menu is enabled unlocked, disabled on lock. |
+| INV-6 | The `Settings…` action is vault-dependent chrome: in `_menu_file.actions()`; the action is enabled unlocked and disabled on lock, while the File menu stays enabled (FIBR-0216). |
 | INV-7 | An idle auto-lock while Settings is open tears the tracked dialog down (`_dialog is None`); `set_auto_lock_minutes` on a locked vault raises `VaultLockedError`. |
 | INV-8 | The dialog preselects the current timeout (`currentData()`), offers only `ALLOWED_AUTO_LOCK_MINUTES`, and shows the base currency in a read-only `QLabel` (no editable field). An out-of-set stored value still preselects the default. |
 | INV-9 | Save applies via the service in one transaction — a write refused part-way leaves every setting and the running timer as they were (FIBR-0505) + the shell tears down + reports "Settings saved"; Cancel changes nothing. The shell path reads + passes the real vault currency. |
