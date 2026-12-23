@@ -70,12 +70,7 @@ from finbreak.models import (
 )
 from finbreak.services.account_match import match_account
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import (
-    SYSTEM_DATETIME_PREFS,
-    AmountPrefs,
-    AuthService,
-    DateTimePrefs,
-)
+from finbreak.services.auth import AuthService
 from finbreak.services.batch_import import (
     CANCELLED,
     BatchFile,
@@ -88,6 +83,11 @@ from finbreak.services.import_ import (
     ImportService,
     PdfTables,
     read_pdf,
+)
+from finbreak.services.preferences import (
+    SYSTEM_DATETIME_PREFS,
+    AmountPrefs,
+    DateTimePrefs,
 )
 from finbreak.services.transactions import (
     TransactionService,

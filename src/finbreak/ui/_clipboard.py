@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QClipboard, QGuiApplication
 
 from finbreak.errors import VaultLockedError
-from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS
+from finbreak.services.preferences import DEFAULT_CLIPBOARD_CLEAR_SECONDS
 
 
 def system_clipboard_guard(

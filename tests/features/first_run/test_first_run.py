@@ -10,7 +10,8 @@ from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QCheckBox, QComboBox
 
 from conftest import _PW
-from finbreak.services.auth import AmountPrefs, AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
+from finbreak.services.preferences import AmountPrefs, DateTimePrefs, PreferencesService
 from finbreak.ui._worker import DeriveWorker
 from finbreak.ui.first_run import FirstRunDialog
 
@@ -69,7 +70,7 @@ def test_first_run_persists_selected_datetime_prefs(qtbot, service, monkeypatch)
     dialog._submit.click()  # synchronous stub -> _on_derived runs inline
 
     assert completed == [True], "the vault was created and completed fired"
-    assert service.datetime_prefs() == DateTimePrefs(
+    assert PreferencesService(service.vault).datetime_prefs() == DateTimePrefs(
         "Africa/Johannesburg", "yyyy/MM/dd", "HH:mm"
     )
 
@@ -77,7 +78,9 @@ def test_first_run_persists_selected_datetime_prefs(qtbot, service, monkeypatch)
 def test_first_run_cancel_never_persists(qtbot, service, monkeypatch):
     calls = []
     monkeypatch.setattr(
-        AuthService, "set_datetime_prefs", lambda self, prefs: calls.append(prefs)
+        PreferencesService,
+        "set_datetime_prefs",
+        lambda self, prefs: calls.append(prefs),
     )
     dialog = FirstRunDialog(service)
     qtbot.addWidget(dialog)
@@ -118,13 +121,15 @@ def test_first_run_persists_selected_amount_prefs(qtbot, service, monkeypatch):
     dialog._confirm.setText(_PW.decode())
     dialog._submit.click()  # synchronous stub -> _on_derived runs inline
 
-    assert service.amount_prefs() == AmountPrefs("brackets", False)
+    assert PreferencesService(service.vault).amount_prefs() == AmountPrefs(
+        "brackets", False
+    )
 
 
 def test_first_run_cancel_never_persists_amount(qtbot, service, monkeypatch):
     calls = []
     monkeypatch.setattr(
-        AuthService, "set_amount_prefs", lambda self, prefs: calls.append(prefs)
+        PreferencesService, "set_amount_prefs", lambda self, prefs: calls.append(prefs)
     )
     dialog = FirstRunDialog(service)
     qtbot.addWidget(dialog)
@@ -148,7 +153,7 @@ def test_FIBR0367_prefs_failure_after_creation_keeps_the_recovery_code(
     def _disk_full(self, prefs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(AuthService, "set_datetime_prefs", _disk_full)
+    monkeypatch.setattr(PreferencesService, "set_datetime_prefs", _disk_full)
     dialog = FirstRunDialog(service)
     qtbot.addWidget(dialog)
     codes: list[str] = []
@@ -170,9 +175,9 @@ def test_FIBR0367_prefs_failure_after_creation_keeps_the_recovery_code(
     assert len(warnings) == 1 and "could not be saved" in warnings[0]
     assert "disk full" not in warnings[0], "untranslated error text (FIBR-0395)"
     assert "could not create the vault" not in dialog._error.text().lower()
-    assert service.amount_prefs().negative_style == "brackets", (
-        "the amount prefs are still written when the datetime write fails"
-    )
+    assert (
+        PreferencesService(service.vault).amount_prefs().negative_style == "brackets"
+    ), "the amount prefs are still written when the datetime write fails"
 
 
 def test_FIBR0367_shell_shows_the_prefs_warning_after_first_run(
@@ -189,7 +194,7 @@ def test_FIBR0367_shell_shows_the_prefs_warning_after_first_run(
     def _disk_full(self, prefs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(AuthService, "set_datetime_prefs", _disk_full)
+    monkeypatch.setattr(PreferencesService, "set_datetime_prefs", _disk_full)
     window = MainWindow(service)  # no vault yet, so it opens first run
     qtbot.addWidget(window)
     first_run = window._dialog
@@ -288,7 +293,11 @@ def test_INV10_first_run_refuses_a_typed_zone_that_names_no_zone(
 
     monkeypatch.setattr(module, "DeriveWorker", _Spy)
     writes: list[object] = []
-    monkeypatch.setattr(service, "set_datetime_prefs", writes.append)
+    monkeypatch.setattr(
+        PreferencesService,
+        "set_datetime_prefs",
+        lambda self, prefs: writes.append(prefs),
+    )
     dialog = FirstRunDialog(service)
     qtbot.addWidget(dialog)
     tz, _date, _time = _combos(dialog)

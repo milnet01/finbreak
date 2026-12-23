@@ -5,9 +5,9 @@ a transaction. Three parts:
 
 * `ReportPrefs` + the five `MODE_*` tokens — the persisted period selection (D2).
   Co-located with the period resolver that consumes it (unlike the flat
-  `AmountPrefs` / `DateTimePrefs` in `auth.py`, this drives a non-trivial period
-  model that belongs beside `resolve_period`). `AuthService` imports `ReportPrefs`
-  from here (acyclic: this module never imports `auth.py`).
+  `AmountPrefs` / `DateTimePrefs` in `preferences.py`, this drives a non-trivial
+  period model that belongs beside `resolve_period`). `preferences.py` imports
+  `ReportPrefs` from here (acyclic: this module never imports it).
 * `resolve_period` / `resolve_trend_months` — **pure**, with `today` injected so
   the tests are hermetic (the `datetime_format.py` precedent). Month arithmetic is
   stdlib `calendar.monthrange` only — no new dependency (D3).

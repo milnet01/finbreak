@@ -833,7 +833,7 @@ def test_FIBR0328_next_due_reads_in_the_user_format_and_still_sorts(
     detector does not let a test choose them.
     """
     from finbreak.models import Cadence, Direction, RecurringItem
-    from finbreak.services.auth import DateTimePrefs
+    from finbreak.services.preferences import DateTimePrefs
     from finbreak.ui.recurring import _COL_NEXT_DUE, RecurringWidget
 
     def _item(merchant: str, due: date) -> RecurringItem:

@@ -23,5 +23,5 @@ Covers:
 - **INV-13 — money exact** (integer `amount_minor` throughout; the only float is
   the display string).
 
-`ReportPrefs` + `AuthService.report_prefs` / `set_report_prefs` (INV-2) live in
+`ReportPrefs` + `PreferencesService.report_prefs` / `set_report_prefs` (INV-2) live in
 the settings suite.

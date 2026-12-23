@@ -22,6 +22,7 @@ from finbreak.services.accounts import AccountService
 from finbreak.services.alerts import AlertService
 from finbreak.services.auth import AuthService
 from finbreak.services.month_summary import MonthSummaryService
+from finbreak.services.preferences import PreferencesService
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import ReportingService
 
@@ -48,7 +49,7 @@ def _home(svc: AuthService):
     return HomeView(
         ReportingService(svc.vault),
         AccountService(svc.vault),
-        svc,
+        PreferencesService(svc.vault),
         RecurringService(svc.vault),
         AlertService(svc.vault),
         MonthSummaryService(svc.vault),

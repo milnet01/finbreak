@@ -44,7 +44,11 @@ from PySide6.QtWidgets import (
 from finbreak.crypto import fsync_dir, replace_owner_only
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
-from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS, AuthService
+from finbreak.services.auth import AuthService
+from finbreak.services.preferences import (
+    DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+    PreferencesService,
+)
 from finbreak.services.recovery_code import CODE_SYMBOLS, format_code, generate_code
 from finbreak.ui._clipboard import ClipboardAutoClear, system_clipboard_guard
 from finbreak.ui._unlock_throttle import (
@@ -568,7 +572,7 @@ def build_recovery_offer(
 
     def clear_seconds() -> int:
         try:
-            chosen = service.clipboard_clear_seconds()
+            chosen = PreferencesService(service.vault).clipboard_clear_seconds()
         except VaultLockedError:
             # An idle auto-lock between opening this dialog and pressing Copy.
             # The guard still has to arm, so fall back to the default rather

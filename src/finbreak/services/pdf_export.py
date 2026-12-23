@@ -31,11 +31,8 @@ from finbreak.collation import name_sort_key
 from finbreak.datetime_format import format_date, format_year
 from finbreak.models import Account, Summary
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import (
-    read_amount_prefs,
-    read_datetime_prefs,
-)
 from finbreak.services.currency import scope_currency
+from finbreak.services.preferences import read_amount_prefs, read_datetime_prefs
 from finbreak.services.reporting import (
     MODE_CURRENT_MONTH,
     MODE_PREVIOUS_MONTH,

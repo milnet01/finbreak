@@ -190,7 +190,7 @@ def test_INV9_pinned_formats_render_in_the_users_language(qtbot):
     rows render the same way (INV-9)."""
     from PySide6.QtWidgets import QComboBox
 
-    from finbreak.services.auth import DATETIME_SYSTEM, DateTimePrefs
+    from finbreak.services.preferences import DATETIME_SYSTEM, DateTimePrefs
     from finbreak.ui._datetime_prefs import populate_datetime_combos
 
     original = QLocale()

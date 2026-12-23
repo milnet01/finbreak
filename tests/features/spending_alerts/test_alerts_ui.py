@@ -31,6 +31,7 @@ from finbreak.services.accounts import AccountService
 from finbreak.services.alerts import AlertService
 from finbreak.services.auth import AuthService
 from finbreak.services.month_summary import MonthSummaryService
+from finbreak.services.preferences import PreferencesService
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import ReportingService
 from finbreak.services.transactions import read_minor_unit_exponent
@@ -69,7 +70,7 @@ def _home(svc: AuthService, alerts: AlertService):
     return HomeView(
         ReportingService(svc.vault),
         AccountService(svc.vault),
-        svc,
+        PreferencesService(svc.vault),
         RecurringService(svc.vault),
         alerts,
         MonthSummaryService(svc.vault),
@@ -322,7 +323,7 @@ def test_FIBR0328_missed_payment_due_date_reads_in_the_users_format(qtbot, servi
     from datetime import date
 
     from finbreak.models import AlertKind, SpendingAlert
-    from finbreak.services.auth import DateTimePrefs
+    from finbreak.services.preferences import DateTimePrefs
 
     alert = SpendingAlert(
         kind=AlertKind.MISSED_DEBIT,

@@ -141,7 +141,7 @@ def scope_currency(conn, account_ids: frozenset[int] | None) -> str:
     MixedCurrencyError, whose UserMessage asks for accounts in one currency."""
 
 def account_currency_choices(conn) -> list[str]:
-    """The codes in auth.CURRENCY_EXPONENTS whose exponent equals the vault's
+    """The codes in CURRENCY_EXPONENTS whose exponent equals the vault's
     minor_unit_exponent: base first, then code order."""
 ```
 

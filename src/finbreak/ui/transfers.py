@@ -30,7 +30,8 @@ from PySide6.QtWidgets import (
 from finbreak.datetime_format import format_date
 from finbreak.errors import VaultLockedError
 from finbreak.models import ConfirmedTransfer, TransferCandidate
-from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
+from finbreak.services.preferences import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.ui._amount import format_amount
 from finbreak.ui._table_state import (

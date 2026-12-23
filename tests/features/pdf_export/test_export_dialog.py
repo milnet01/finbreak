@@ -62,8 +62,9 @@ def test_the_period_list_matches_homes_and_every_stored_mode(qtbot, paths):
     from conftest import _PW
     from finbreak.services.accounts import AccountService
     from finbreak.services.alerts import AlertService
-    from finbreak.services.auth import _REPORT_MODES, AuthService
+    from finbreak.services.auth import AuthService
     from finbreak.services.month_summary import MonthSummaryService
+    from finbreak.services.preferences import _REPORT_MODES, PreferencesService
     from finbreak.services.recurring import RecurringService
     from finbreak.services.reporting import ReportingService
     from finbreak.ui.home import HomeView
@@ -73,7 +74,7 @@ def test_the_period_list_matches_homes_and_every_stored_mode(qtbot, paths):
     home = HomeView(
         ReportingService(service.vault),
         AccountService(service.vault),
-        service,
+        PreferencesService(service.vault),
         recurring=RecurringService(service.vault),
         alerts=AlertService(service.vault),
         month_summary=MonthSummaryService(service.vault),

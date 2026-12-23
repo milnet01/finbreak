@@ -29,9 +29,10 @@ from finbreak.datetime_format import format_date, format_timestamp
 from finbreak.models import AccountType, ColumnMapping
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
 from finbreak.services.batch_import import BatchImportService
 from finbreak.services.import_ import ImportService
+from finbreak.services.preferences import DateTimePrefs
 from finbreak.services.statements import StatementService
 from finbreak.ui import import_wizard
 from finbreak.ui.import_wizard import _STEP_PICK, _STEP_PREVIEW, ImportWizardWidget

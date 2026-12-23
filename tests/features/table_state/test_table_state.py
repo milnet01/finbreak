@@ -344,6 +344,7 @@ def _home_view(service: AuthService):
     """The five-service HomeView construction, following tests/features/dashboard/."""
     from finbreak.services.alerts import AlertService
     from finbreak.services.month_summary import MonthSummaryService
+    from finbreak.services.preferences import PreferencesService
     from finbreak.services.recurring import RecurringService
     from finbreak.services.reporting import ReportingService
     from finbreak.ui.home import HomeView
@@ -351,7 +352,7 @@ def _home_view(service: AuthService):
     return HomeView(
         ReportingService(service.vault),
         AccountService(service.vault),
-        service,
+        PreferencesService(service.vault),
         recurring=RecurringService(service.vault),
         alerts=AlertService(service.vault),
         month_summary=MonthSummaryService(service.vault),

@@ -140,6 +140,7 @@ from finbreak.services.auth import AuthService  # noqa: E402
 from finbreak.services.categories import CategoryService  # noqa: E402
 from finbreak.services.categorization import CategorizationService  # noqa: E402
 from finbreak.services.month_summary import MonthSummaryService  # noqa: E402
+from finbreak.services.preferences import PreferencesService  # noqa: E402
 from finbreak.services.recurring import RecurringService  # noqa: E402
 from finbreak.services.reporting import (  # noqa: E402
     MODE_SPECIFIC_MONTH,
@@ -237,7 +238,7 @@ def _home(service, amount_prefs=None):
     return HomeView(
         ReportingService(service.vault),
         AccountService(service.vault),
-        service,
+        PreferencesService(service.vault),
         recurring=RecurringService(service.vault),
         alerts=AlertService(service.vault),
         month_summary=MonthSummaryService(service.vault),
@@ -257,7 +258,7 @@ def _seed_full(service):
     debit = _add(service, a, -100000, "2026-01-10", "to savings")
     credit = _add(service, b, 100000, "2026-01-10", "from current")
     TransferDetectionService(service.vault).confirm(debit, credit)
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     return a, b
 
 
@@ -369,7 +370,7 @@ def test_INV4_empty_branch_hides_pie_shows_placeholder(qtbot, service):
 
     a, _b = _two_accounts(service)
     _add(service, a, 500000, "2026-01-03", "SALARY")  # income only
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     home.show()
@@ -384,7 +385,7 @@ def test_INV4_empty_branch_hides_pie_shows_placeholder(qtbot, service):
 def test_D7_header_colour_gated_on_pref(qtbot, service):
     from PySide6.QtWidgets import QLabel
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
 
     _seed_full(service)
     home = _home(service, amount_prefs=AmountPrefs("minus", True))  # colour on
@@ -408,7 +409,7 @@ def test_D7_header_colour_gated_on_pref(qtbot, service):
 def test_INV6_net_strip_shows_summary_net_coloured(qtbot, service):
     from PySide6.QtWidgets import QLabel
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
 
     _seed_full(service)  # income 3000, spend 550 -> net 2450 (transfers excluded)
     home = _home(service, amount_prefs=AmountPrefs("minus", True))
@@ -426,12 +427,12 @@ def test_INV6_net_strip_shows_summary_net_coloured(qtbot, service):
 def test_INV5_recurring_card_sums_confirmed_and_forces_role_colour(qtbot, service):
     from PySide6.QtWidgets import QLabel
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
 
     a, _b = _two_accounts(service)
     _add(service, a, 300000, "2026-01-03", "SALARY")  # some ordinary data
     _confirm_recurring(service, a, -19900, "Netflix REF")  # a confirmed OUT
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service, amount_prefs=AmountPrefs("minus", True))
     qtbot.addWidget(home)
     summary = RecurringService(service.vault).summary(_TODAY, "ZAR")
@@ -452,7 +453,7 @@ def test_INV5_recurring_card_hint_when_no_confirmed(qtbot, service):
 
     a, _b = _two_accounts(service)
     _add(service, a, 300000, "2026-01-03", "SALARY")  # data, but nothing confirmed
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     card = home.findChild(QWidget, "dashboard_recurring")
@@ -467,14 +468,14 @@ def test_INV5_recurring_card_shows_figures_when_net_zero(qtbot, service):
     confirmed OUT (net == 0, both directionals > 0) shows figures, not the hint."""
     from PySide6.QtWidgets import QLabel
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
 
     a, _b = _two_accounts(service)
     _confirm_recurring(service, a, -19900, "Netflix REF")  # OUT 199/mo
     _confirm_recurring(
         service, a, 19900, "Netflix REF"
     )  # IN 199/mo (same key, other dir)
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service, amount_prefs=AmountPrefs("minus", True))  # colour on
     qtbot.addWidget(home)
     summary = RecurringService(service.vault).summary(_TODAY, "ZAR")
@@ -496,7 +497,7 @@ def test_INV3_recurring_card_unscoped_by_period(qtbot, service):
     a, _b = _two_accounts(service)
     _add(service, a, 300000, "2026-01-03", "SALARY")
     _confirm_recurring(service, a, -19900, "Netflix REF")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     before = home.findChild(QLabel, "dashboard_recurring_out").text()
@@ -518,7 +519,7 @@ def test_INV3_recurring_card_reflects_a_confirm_on_next_refresh(qtbot, service):
     for k in range(4):
         when = (today - timedelta(days=30 * k)).isoformat()
         _add(service, a, -19900, when, "Netflix REF")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     assert home.findChild(QLabel, "dashboard_recurring_out") is None  # hint mode

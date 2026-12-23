@@ -26,6 +26,7 @@ from finbreak.services.auth import AuthService
 from finbreak.services.categories import CategoryService
 from finbreak.services.categorization import CategorizationService
 from finbreak.services.month_summary import MonthSummaryService
+from finbreak.services.preferences import PreferencesService
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import (
     MODE_SPECIFIC_MONTH,
@@ -611,7 +612,7 @@ def _home(service):
     return HomeView(
         ReportingService(service.vault),
         AccountService(service.vault),
-        service,
+        PreferencesService(service.vault),
         recurring=RecurringService(service.vault),
         alerts=AlertService(service.vault),
         month_summary=MonthSummaryService(service.vault),
@@ -628,7 +629,7 @@ def test_INV9_refresh_populates_tree_with_three_translated_tops(qtbot, service):
     leaf = _expenditure_leaf(service, "Ztest Groceries")
     _set_cat(service, _add(service, a, -40000, "2026-01-05", "POS WOOLWORTHS"), leaf)
     _add(service, a, -15000, "2026-01-06", "CORNER SHOP")  # uncategorised
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
 
@@ -682,7 +683,7 @@ def test_INV9_single_transaction_merchant_shows_bare_label_no_count(qtbot, servi
     a, _b = _two_accounts(service)
     leaf = _expenditure_leaf(service, "Ztest Groceries")
     _set_cat(service, _add(service, a, -10000, "2026-01-05", "POS WOOLWORTHS"), leaf)
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     tree = home.findChild(QTreeWidget, "dashboard_breakdown_expenditure")
@@ -697,7 +698,7 @@ def test_INV9_merchant_node_shows_count_suffix_category_stays_bare(qtbot, servic
     leaf = _expenditure_leaf(service, "Ztest Groceries")
     _set_cat(service, _add(service, a, -10000, "2026-01-05", "POS WOOLWORTHS"), leaf)
     _set_cat(service, _add(service, a, -20000, "2026-01-06", "woolworths"), leaf)
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     tree = home.findChild(QTreeWidget, "dashboard_breakdown_expenditure")
@@ -713,7 +714,7 @@ def test_INV9_tree_is_read_only(qtbot, service):
 
     a, _b = _two_accounts(service)
     _add(service, a, -10000, "2026-01-05", "SHOP")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     tree = home.findChild(QTreeWidget, "dashboard_breakdown_expenditure")
@@ -736,7 +737,7 @@ def test_ripple_scrollarea_wrap_keeps_charts_and_tiles_resolvable(qtbot, service
 
     a, _b = _two_accounts(service)
     _add(service, a, 100000, "2026-01-03")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     assert home.current_page().objectName() == "home_page_dashboard"

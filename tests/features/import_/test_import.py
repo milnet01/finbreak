@@ -1263,7 +1263,7 @@ def test_FIBR0327_preview_honours_the_negative_style_preference(
     Asserted on the style the user actually chose, so the pref reaching the
     widget is what is being pinned — not merely that some formatter ran.
     """
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
     from finbreak.ui.import_wizard import ImportWizardWidget
 
     acct = _acct(service)

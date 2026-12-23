@@ -16,6 +16,23 @@ from finbreak.services.transactions import (
     read_minor_unit_exponent,
 )
 
+# The offered first-run base currencies, each 2-decimal (D1). ZAR leads so it is
+# the default. Extended (incl. 0-/3-decimal currencies) in a later phase.
+CURRENCY_EXPONENTS = {"ZAR": 2, "USD": 2, "EUR": 2, "GBP": 2, "AUD": 2, "CAD": 2}
+
+# Display symbol per ISO code — the same 6 currencies as CURRENCY_EXPONENTS (INV-8),
+# so "which currencies we support and their properties" stays single-homed here.
+# The dollar variants take A$/C$ so they read unambiguously without the Currency
+# column (FIBR-0153). ui/_amount.py imports this (a clean one-way ui → services edge).
+CURRENCY_SYMBOLS: dict[str, str] = {
+    "ZAR": "R",
+    "USD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    "AUD": "A$",
+    "CAD": "C$",
+}
+
 
 def account_currency(account: Account, base: str) -> str:
     """``account.currency``, or ``base`` when it is NULL or blank.
@@ -74,10 +91,6 @@ def account_currency_choices(conn: dbapi2.Connection) -> list[str]:
 
     Amounts are stored at the vault's one exponent, so a code with another
     would be stored at the wrong scale."""
-    # Imported here, not at module level: services.auth imports
-    # services.reporting, which imports this module.
-    from finbreak.services.auth import CURRENCY_EXPONENTS
-
     exponent = read_minor_unit_exponent(conn)
     base = read_base_currency(conn)
     codes = sorted(c for c, e in CURRENCY_EXPONENTS.items() if e == exponent)

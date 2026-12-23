@@ -99,16 +99,17 @@ from finbreak.errors import (
 from finbreak.models import NegativeStyle
 from finbreak.services.accounts import AccountService
 from finbreak.services.alerts import AlertService
-from finbreak.services.auth import (
-    SYSTEM_DATETIME_PREFS,
-    AmountPrefs,
-    AuthService,
-)
+from finbreak.services.auth import AuthService
 from finbreak.services.backup import BackupService
 from finbreak.services.categorization import CategorizationService
 from finbreak.services.month_summary import MonthSummaryService
 from finbreak.services.password_hint import HintPolicyError
 from finbreak.services.pdf_export import PdfExportService, period_filename_slug
+from finbreak.services.preferences import (
+    SYSTEM_DATETIME_PREFS,
+    AmountPrefs,
+    PreferencesService,
+)
 from finbreak.services.recovery_code import generate_code
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import ReportingService
@@ -428,6 +429,7 @@ class MainWindow(QMainWindow):
     ):
         super().__init__(parent)
         self._service = service
+        self._preferences = PreferencesService(service.vault)
         # The live language switch (FIBR-0017). Optional like the theme: with
         # None, Settings shows no picker and nothing is ever rebuilt.
         self._language = language_controller
@@ -488,7 +490,7 @@ class MainWindow(QMainWindow):
         # a guard and a timer behind per unlock (FIBR-0313 L9).
         self._txn_clipboard = ClipboardAutoClear(
             QGuiApplication.clipboard(),
-            seconds_provider=self._service.clipboard_clear_seconds,
+            seconds_provider=self._preferences.clipboard_clear_seconds,
             parent=self,
         )
         # The display prefs, read once post-unlock (the vault is locked here) and
@@ -964,18 +966,18 @@ class MainWindow(QMainWindow):
 
         # Read the stored display prefs once, before building the tabs (D7). The
         # "system" sentinels are kept verbatim (expanded only at display time).
-        self._prefs = self._service.datetime_prefs()
-        self._amount_prefs = self._service.amount_prefs()
+        self._prefs = self._preferences.datetime_prefs()
+        self._amount_prefs = self._preferences.amount_prefs()
         set_app_timezone(self._prefs.timezone)
 
         # Home is now the dashboard (FIBR-0012 D6): reporting aggregates, the account
-        # list, and the AuthService (for the persisted report-period prefs).
+        # list, and the preferences (for the persisted report period).
         # amount_prefs passes by keyword: FIBR-0143 inserts the required `recurring`
         # arg before it, so a positional pass would silently bind to `recurring`.
         self._home_tab = HomeView(
             ReportingService(self._service.vault),
             AccountService(self._service.vault),
-            self._service,
+            self._preferences,
             RecurringService(self._service.vault),
             AlertService(self._service.vault),
             MonthSummaryService(self._service.vault),
@@ -1924,8 +1926,8 @@ class MainWindow(QMainWindow):
             self._update_service.set_enabled(dialog.update_enabled())
         # Re-read the datetime prefs and push them to the open display tabs, so a
         # format/zone change takes effect live without a relaunch (FIBR-0083 D7).
-        self._prefs = self._service.datetime_prefs()
-        self._amount_prefs = self._service.amount_prefs()
+        self._prefs = self._preferences.datetime_prefs()
+        self._amount_prefs = self._preferences.amount_prefs()
         set_app_timezone(self._prefs.timezone)
         # Home is the dashboard now — it shows amounts (tiles) but no dates, so only
         # the amount prefs apply; the Transactions table shows both (FIBR-0012 D6/D7).

@@ -32,8 +32,9 @@ from finbreak.datetime_format import format_date
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.models import Cadence, Direction, RecurringItem
-from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
 from finbreak.services.currency import vault_currencies
+from finbreak.services.preferences import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.recurring import RecurringService
 from finbreak.ui._amount import format_amount, format_count
 from finbreak.ui._table_state import (

@@ -29,7 +29,8 @@ from finbreak.datetime_format import format_date, format_timestamp
 from finbreak.errors import CurrencyMismatchError, VaultLockedError
 from finbreak.models import StatementRow
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
+from finbreak.services.preferences import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.statements import StatementService
 from finbreak.ui._amount import format_count
 from finbreak.ui._table_state import (

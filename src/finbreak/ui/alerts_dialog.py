@@ -30,7 +30,7 @@ from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.models import AlertKind, SpendingAlert
 from finbreak.services.alerts import AlertService
-from finbreak.services.auth import SYSTEM_DATETIME_PREFS, DateTimePrefs
+from finbreak.services.preferences import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.transactions import to_display_decimal
 from finbreak.ui._amount import format_amount
 from finbreak.ui._widgets import as_typed

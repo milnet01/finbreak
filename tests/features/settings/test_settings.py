@@ -26,10 +26,9 @@ from finbreak.repositories.settings import SettingsRepository
 from finbreak.services.auth import (
     ALLOWED_AUTO_LOCK_MINUTES,
     DEFAULT_AUTO_LOCK_MINUTES,
-    AmountPrefs,
     AuthService,
-    DateTimePrefs,
 )
+from finbreak.services.preferences import AmountPrefs, DateTimePrefs, PreferencesService
 from finbreak.services.transactions import TransactionService
 from finbreak.ui.main_window import MainWindow
 from finbreak.ui.settings import SettingsDialog
@@ -361,23 +360,29 @@ def test_on_save_swallows_vault_locked_silently(qtbot, service, monkeypatch):
 # FIBR-0083 — datetime prefs round-trip (INV-5): timezone/date_format/time_format
 # --------------------------------------------------------------------------- #
 def test_datetime_prefs_default_to_system_when_absent(service):
-    assert service.datetime_prefs() == DateTimePrefs("system", "system", "system")
+    assert PreferencesService(service.vault).datetime_prefs() == DateTimePrefs(
+        "system", "system", "system"
+    )
 
 
 def test_datetime_prefs_round_trip(service):
     prefs = DateTimePrefs("Africa/Johannesburg", "yyyy/MM/dd", "HH:mm")
-    service.set_datetime_prefs(prefs)
-    assert service.datetime_prefs() == prefs
+    PreferencesService(service.vault).set_datetime_prefs(prefs)
+    assert PreferencesService(service.vault).datetime_prefs() == prefs
 
 
 def test_datetime_prefs_each_key_defaults_independently(service):
     # Only the timezone key present -> the other two still resolve to "system".
     SettingsRepository(service.vault.connection).set("timezone", "Europe/Paris")
-    assert service.datetime_prefs() == DateTimePrefs("Europe/Paris", "system", "system")
+    assert PreferencesService(service.vault).datetime_prefs() == DateTimePrefs(
+        "Europe/Paris", "system", "system"
+    )
 
 
 def test_set_datetime_prefs_writes_the_three_named_keys(service):
-    service.set_datetime_prefs(DateTimePrefs("UTC", "dd/MM/yyyy", "h:mm AP"))
+    PreferencesService(service.vault).set_datetime_prefs(
+        DateTimePrefs("UTC", "dd/MM/yyyy", "h:mm AP")
+    )
     repo = SettingsRepository(service.vault.connection)
     assert repo.get("timezone") == "UTC"
     assert repo.get("date_format") == "dd/MM/yyyy"
@@ -385,7 +390,7 @@ def test_set_datetime_prefs_writes_the_three_named_keys(service):
 
 
 def test_datetime_prefs_is_frozen(service):
-    prefs = service.datetime_prefs()
+    prefs = PreferencesService(service.vault).datetime_prefs()
     with pytest.raises(FrozenInstanceError):
         prefs.timezone = "UTC"  # type: ignore[misc]
 
@@ -395,17 +400,19 @@ def test_datetime_prefs_is_frozen(service):
 # --------------------------------------------------------------------------- #
 def test_amount_prefs_default_when_absent(service):
     # Fresh / pre-FIBR-0105 vault -> friendly default: minus + colour ON.
-    assert service.amount_prefs() == AmountPrefs("minus", True)
+    assert PreferencesService(service.vault).amount_prefs() == AmountPrefs(
+        "minus", True
+    )
 
 
 def test_amount_prefs_round_trip(service):
     prefs = AmountPrefs("brackets", False)
-    service.set_amount_prefs(prefs)
-    assert service.amount_prefs() == prefs
+    PreferencesService(service.vault).set_amount_prefs(prefs)
+    assert PreferencesService(service.vault).amount_prefs() == prefs
 
 
 def test_set_amount_prefs_writes_the_named_keys(service):
-    service.set_amount_prefs(AmountPrefs("brackets", False))
+    PreferencesService(service.vault).set_amount_prefs(AmountPrefs("brackets", False))
     repo = SettingsRepository(service.vault.connection)
     assert repo.get("amount_negative_style") == "brackets"
     assert repo.get("amount_colour") == "false"  # bool -> "true"/"false" token
@@ -416,17 +423,17 @@ def test_amount_prefs_bad_negative_style_falls_back_to_minus(service):
     SettingsRepository(service.vault.connection).set(
         "amount_negative_style", "octagons"
     )
-    assert service.amount_prefs().negative_style == "minus"
+    assert PreferencesService(service.vault).amount_prefs().negative_style == "minus"
 
 
 def test_amount_prefs_bad_colour_falls_back_to_true(service):
     # INV-5: an unknown stored colour token resolves to ON (True), independently.
     SettingsRepository(service.vault.connection).set("amount_colour", "maybe")
-    assert service.amount_prefs().colour is True
+    assert PreferencesService(service.vault).amount_prefs().colour is True
 
 
 def test_amount_prefs_is_frozen(service):
-    prefs = service.amount_prefs()
+    prefs = PreferencesService(service.vault).amount_prefs()
     with pytest.raises(FrozenInstanceError):
         prefs.colour = False  # type: ignore[misc]
 
@@ -457,7 +464,7 @@ def test_amount_controls_present_and_default(qtbot, service):
 
 
 def test_amount_controls_preselect_current_prefs(qtbot, service):
-    service.set_amount_prefs(AmountPrefs("brackets", False))
+    PreferencesService(service.vault).set_amount_prefs(AmountPrefs("brackets", False))
     dialog = SettingsDialog(service, "ZAR")
     qtbot.addWidget(dialog)
     negative, colour = _amount_controls(dialog)
@@ -535,9 +542,9 @@ def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
     )
     before = (
         service.auto_lock_minutes(),
-        service.clipboard_clear_seconds(),
-        service.datetime_prefs(),
-        service.amount_prefs(),
+        PreferencesService(service.vault).clipboard_clear_seconds(),
+        PreferencesService(service.vault).datetime_prefs(),
+        PreferencesService(service.vault).amount_prefs(),
     )
     service.vault.connection.execute(
         "CREATE TEMP TRIGGER refuse BEFORE INSERT ON main.settings "
@@ -554,9 +561,9 @@ def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
 
     assert before == (
         service.auto_lock_minutes(),
-        service.clipboard_clear_seconds(),
-        service.datetime_prefs(),
-        service.amount_prefs(),
+        PreferencesService(service.vault).clipboard_clear_seconds(),
+        PreferencesService(service.vault).datetime_prefs(),
+        PreferencesService(service.vault).amount_prefs(),
     )
     assert service._timer.interval() == 5 * 60 * 1000, "the lock timer kept its time"
 
@@ -568,13 +575,15 @@ def test_amount_controls_persist_on_save(qtbot, service):
     negative.setCurrentIndex(negative.findData("brackets"))
     colour.setChecked(False)
     dialog._on_save()
-    assert service.amount_prefs() == AmountPrefs("brackets", False)
+    assert PreferencesService(service.vault).amount_prefs() == AmountPrefs(
+        "brackets", False
+    )
 
 
 def test_shell_passes_stored_amount_prefs_to_home(qtbot, service):
     # Build-time read: the shell reads amount_prefs once post-unlock and hands it
     # to the Home tab (beside the FIBR-0083 datetime read).
-    service.set_amount_prefs(AmountPrefs("brackets", False))
+    PreferencesService(service.vault).set_amount_prefs(AmountPrefs("brackets", False))
     window = _shell(qtbot, service)
     assert _home_amount_prefs(window) == AmountPrefs("brackets", False)
 
@@ -584,7 +593,7 @@ def test_shell_repushes_amount_prefs_to_home_on_save(qtbot, service):
     # relaunch (mirrors the datetime live push).
     window = _shell(qtbot, service)
     assert _home_amount_prefs(window) == AmountPrefs("minus", True)  # default
-    service.set_amount_prefs(AmountPrefs("brackets", False))
+    PreferencesService(service.vault).set_amount_prefs(AmountPrefs("brackets", False))
     window._on_settings_saved()
     assert _home_amount_prefs(window) == AmountPrefs("brackets", False)
 
@@ -615,7 +624,7 @@ def test_datetime_combos_present_and_default_to_system(qtbot, service):
 
 
 def test_datetime_combos_preselect_current_prefs(qtbot, service):
-    service.set_datetime_prefs(
+    PreferencesService(service.vault).set_datetime_prefs(
         DateTimePrefs("Africa/Johannesburg", "yyyy/MM/dd", "HH:mm")
     )
     dialog = SettingsDialog(service, "ZAR")
@@ -634,7 +643,7 @@ def test_datetime_combos_persist_selection_on_save(qtbot, service):
     date.setCurrentIndex(date.findData("yyyy/MM/dd"))
     time.setCurrentIndex(time.findData("HH:mm"))
     dialog._on_save()
-    assert service.datetime_prefs() == DateTimePrefs(
+    assert PreferencesService(service.vault).datetime_prefs() == DateTimePrefs(
         "Africa/Johannesburg", "yyyy/MM/dd", "HH:mm"
     )
 
@@ -648,7 +657,7 @@ def test_datetime_freetyped_valid_zone_recovered_on_save(qtbot, service):
     tz.setCurrentIndex(-1)
     tz.setEditText("Europe/Paris")
     dialog._on_save()
-    assert service.datetime_prefs().timezone == "Europe/Paris"
+    assert PreferencesService(service.vault).datetime_prefs().timezone == "Europe/Paris"
 
 
 def test_datetime_freetyped_garbage_zone_is_refused(qtbot, service, monkeypatch):
@@ -657,14 +666,19 @@ def test_datetime_freetyped_garbage_zone_is_refused(qtbot, service, monkeypatch)
     import finbreak.ui.settings as settings_module
 
     monkeypatch.setattr(settings_module.QMessageBox, "warning", lambda *a: None)
-    service.set_datetime_prefs(DateTimePrefs("Africa/Johannesburg", "system", "system"))
+    PreferencesService(service.vault).set_datetime_prefs(
+        DateTimePrefs("Africa/Johannesburg", "system", "system")
+    )
     dialog = SettingsDialog(service, "ZAR")
     qtbot.addWidget(dialog)
     tz, _date, _time = _dt_combos(dialog)
     tz.setCurrentIndex(-1)
     tz.setEditText("Not A Zone")
     dialog._on_save()
-    assert service.datetime_prefs().timezone == "Africa/Johannesburg"
+    assert (
+        PreferencesService(service.vault).datetime_prefs().timezone
+        == "Africa/Johannesburg"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -673,14 +687,18 @@ def test_datetime_freetyped_garbage_zone_is_refused(qtbot, service, monkeypatch)
 def test_report_prefs_default_previous_month_when_absent(service):
     from finbreak.services.reporting import MODE_PREVIOUS_MONTH, ReportPrefs
 
-    assert service.report_prefs() == ReportPrefs(MODE_PREVIOUS_MONTH)
+    assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
+        MODE_PREVIOUS_MONTH
+    )
 
 
 def test_report_prefs_round_trip_specific_year(service):
     from finbreak.services.reporting import MODE_SPECIFIC_YEAR, ReportPrefs
 
-    service.set_report_prefs(ReportPrefs(MODE_SPECIFIC_YEAR, year=2025))
-    assert service.report_prefs() == ReportPrefs(
+    PreferencesService(service.vault).set_report_prefs(
+        ReportPrefs(MODE_SPECIFIC_YEAR, year=2025)
+    )
+    assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
         MODE_SPECIFIC_YEAR, year=2025, month=None
     )
 
@@ -688,8 +706,10 @@ def test_report_prefs_round_trip_specific_year(service):
 def test_report_prefs_round_trip_specific_month(service):
     from finbreak.services.reporting import MODE_SPECIFIC_MONTH, ReportPrefs
 
-    service.set_report_prefs(ReportPrefs(MODE_SPECIFIC_MONTH, year=2024, month=2))
-    assert service.report_prefs() == ReportPrefs(
+    PreferencesService(service.vault).set_report_prefs(
+        ReportPrefs(MODE_SPECIFIC_MONTH, year=2024, month=2)
+    )
+    assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
         MODE_SPECIFIC_MONTH, year=2024, month=2
     )
 
@@ -698,12 +718,14 @@ def test_report_prefs_persists_across_fresh_authservice(service, paths):
     from finbreak.services.auth import AuthService
     from finbreak.services.reporting import MODE_YEAR_TO_DATE, ReportPrefs
 
-    service.set_report_prefs(ReportPrefs(MODE_YEAR_TO_DATE))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_YEAR_TO_DATE))
     service.lock()
     fresh = AuthService(*paths)  # a real restart over the same vault files
     assert fresh.unlock(bytearray(_PW)) is True
     try:
-        assert fresh.report_prefs() == ReportPrefs(MODE_YEAR_TO_DATE)
+        assert PreferencesService(fresh.vault).report_prefs() == ReportPrefs(
+            MODE_YEAR_TO_DATE
+        )
     finally:
         fresh.lock()
 
@@ -712,7 +734,9 @@ def test_report_prefs_garbage_mode_falls_back_to_previous_month(service):
     from finbreak.services.reporting import MODE_PREVIOUS_MONTH, ReportPrefs
 
     SettingsRepository(service.vault.connection).set("report_period_mode", "nonsense")
-    assert service.report_prefs() == ReportPrefs(MODE_PREVIOUS_MONTH)
+    assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
+        MODE_PREVIOUS_MONTH
+    )
 
 
 def test_report_prefs_specific_month_missing_field_downgrades(service):
@@ -724,7 +748,9 @@ def test_report_prefs_specific_month_missing_field_downgrades(service):
     repo.set("report_period_mode", "specific_month")
     repo.set("report_period_year", "2025")
     repo.set("report_period_month", "")  # missing required field
-    assert service.report_prefs() == ReportPrefs(MODE_PREVIOUS_MONTH)
+    assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
+        MODE_PREVIOUS_MONTH
+    )
 
 
 def test_report_prefs_out_of_range_month_downgrades(service):
@@ -734,13 +760,15 @@ def test_report_prefs_out_of_range_month_downgrades(service):
     repo.set("report_period_mode", "specific_month")
     repo.set("report_period_year", "2025")
     repo.set("report_period_month", "13")  # out of 1..12 -> None -> downgrade
-    assert service.report_prefs() == ReportPrefs(MODE_PREVIOUS_MONTH)
+    assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
+        MODE_PREVIOUS_MONTH
+    )
 
 
 def test_set_report_prefs_writes_empty_year_month_for_relative_mode(service):
     from finbreak.services.reporting import MODE_CURRENT_MONTH, ReportPrefs
 
-    service.set_report_prefs(ReportPrefs(MODE_CURRENT_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_CURRENT_MONTH))
     repo = SettingsRepository(service.vault.connection)
     assert repo.get("report_period_mode") == "current_month"
     assert repo.get("report_period_year") == ""
@@ -752,7 +780,9 @@ def test_set_report_prefs_on_locked_raises(service):
 
     service.lock()
     with pytest.raises(VaultLockedError):
-        service.set_report_prefs(ReportPrefs(MODE_CURRENT_MONTH))
+        PreferencesService(service.vault).set_report_prefs(
+            ReportPrefs(MODE_CURRENT_MONTH)
+        )
 
 
 def test_report_prefs_out_of_range_year_downgrades(service):
@@ -765,7 +795,9 @@ def test_report_prefs_out_of_range_year_downgrades(service):
         repo.set("report_period_mode", "specific_year")
         repo.set("report_period_year", bad_year)
         repo.set("report_period_month", "")
-        assert service.report_prefs() == ReportPrefs(MODE_PREVIOUS_MONTH), bad_year
+        assert PreferencesService(service.vault).report_prefs() == ReportPrefs(
+            MODE_PREVIOUS_MONTH
+        ), bad_year
 
 
 def test_INV10_settings_refuses_a_typed_zone_that_names_no_zone(
@@ -778,7 +810,10 @@ def test_INV10_settings_refuses_a_typed_zone_that_names_no_zone(
     INV-10)."""
     import finbreak.ui.settings as settings_module
 
-    before = (service.auto_lock_minutes(), service.datetime_prefs())
+    before = (
+        service.auto_lock_minutes(),
+        PreferencesService(service.vault).datetime_prefs(),
+    )
     dialog = SettingsDialog(service, "ZAR")
     qtbot.addWidget(dialog)
     auto_lock = _combo(dialog)
@@ -799,4 +834,7 @@ def test_INV10_settings_refuses_a_typed_zone_that_names_no_zone(
 
     assert len(shown) == 1 and "time zone" in shown[0].lower(), shown
     assert saved == [], "a refused Save must not report success"
-    assert (service.auto_lock_minutes(), service.datetime_prefs()) == before
+    assert (
+        service.auto_lock_minutes(),
+        PreferencesService(service.vault).datetime_prefs(),
+    ) == before

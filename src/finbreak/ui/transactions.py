@@ -46,9 +46,13 @@ from finbreak.collation import name_sort_key
 from finbreak.datetime_format import format_date, today_qdate
 from finbreak.errors import VaultLockedError
 from finbreak.models import CategorySource, NegativeStyle, Transaction
-from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AmountPrefs, DateTimePrefs
 from finbreak.services.categorization import CategorizationService
 from finbreak.services.currency import account_currencies
+from finbreak.services.preferences import (
+    SYSTEM_DATETIME_PREFS,
+    AmountPrefs,
+    DateTimePrefs,
+)
 from finbreak.services.transactions import TransactionService
 from finbreak.services.transfer_detection import TransferDetectionService
 from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT, format_amount

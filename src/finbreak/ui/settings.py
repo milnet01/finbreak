@@ -35,11 +35,11 @@ from finbreak.datetime_format import system_timezone_id
 from finbreak.errors import FinbreakError, VaultLockedError
 from finbreak.log_file import log_file_path
 from finbreak.models import NegativeStyle
-from finbreak.services.auth import (
-    ALLOWED_AUTO_LOCK_MINUTES,
+from finbreak.services.auth import ALLOWED_AUTO_LOCK_MINUTES, AuthService
+from finbreak.services.preferences import (
     ALLOWED_CLIPBOARD_CLEAR_SECONDS,
     AmountPrefs,
-    AuthService,
+    PreferencesService,
 )
 from finbreak.ui import language, theme
 from finbreak.ui._datetime_prefs import (
@@ -87,6 +87,7 @@ class SettingsDialog(QDialog):
     ):
         super().__init__(parent)
         self._service = service
+        self._preferences = PreferencesService(service.vault)
         self._theme_controller = theme_controller
         self.setWindowTitle(self.tr("Settings"))
 
@@ -146,7 +147,7 @@ class SettingsDialog(QDialog):
         for seconds in ALLOWED_CLIPBOARD_CLEAR_SECONDS:
             self._clipboard_combo.addItem(clipboard_labels[seconds], seconds)
         select_combo_data(
-            self._clipboard_combo, self._service.clipboard_clear_seconds()
+            self._clipboard_combo, self._preferences.clipboard_clear_seconds()
         )
 
     def _build_datetime_combos(self) -> None:
@@ -172,7 +173,7 @@ class SettingsDialog(QDialog):
             system_time_label=self.tr("System default ({detected})").format(
                 detected=system_time_sample_label()
             ),
-            current=self._service.datetime_prefs(),
+            current=self._preferences.datetime_prefs(),
         )
 
     def _build_amount_controls(self) -> None:
@@ -180,7 +181,7 @@ class SettingsDialog(QDialog):
         # sign style (userData = the stored token, preselected to the current pref)
         # and a colour checkbox. The combo labels use the ASCII hyphen-minus, the
         # same glyph the formatter emits, so the advert matches the cell (D4).
-        amount = self._service.amount_prefs()
+        amount = self._preferences.amount_prefs()
         self._amount_negative = QComboBox()
         self._amount_negative.setObjectName("settings_amount_negative")
         self._amount_negative.addItem(self.tr("Minus (-)"), NegativeStyle.MINUS)

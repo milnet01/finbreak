@@ -408,11 +408,12 @@ def test_a_copied_recovery_code_is_cleared_from_the_clipboard(
     """
     from PySide6.QtGui import QGuiApplication
 
+    from finbreak.services.preferences import PreferencesService
     from finbreak.ui.recovery_key import build_recovery_offer
 
     # The shortest timeout the guard can arm; the settings enum's floor is 10s,
     # which is not a wait a test suite can take.
-    monkeypatch.setattr(service, "clipboard_clear_seconds", lambda: 1)
+    monkeypatch.setattr(PreferencesService, "clipboard_clear_seconds", lambda self: 1)
 
     board = QGuiApplication.clipboard()
     board.clear()
@@ -818,7 +819,10 @@ def test_never_clear_does_not_apply_to_the_recovery_code(service, monkeypatch, q
     Every non-zero choice is a real auto-clear and stays exactly as chosen --
     this must not quietly lengthen a 10s setting.
     """
-    from finbreak.services.auth import DEFAULT_CLIPBOARD_CLEAR_SECONDS
+    from finbreak.services.preferences import (
+        DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+        PreferencesService,
+    )
     from finbreak.ui.recovery_key import build_recovery_offer
 
     providers: list = []
@@ -836,7 +840,9 @@ def test_never_clear_does_not_apply_to_the_recovery_code(service, monkeypatch, q
 
     for chosen, expected in ((0, DEFAULT_CLIPBOARD_CLEAR_SECONDS), (10, 10), (60, 60)):
         providers.clear()
-        monkeypatch.setattr(service, "clipboard_clear_seconds", lambda c=chosen: c)
+        monkeypatch.setattr(
+            PreferencesService, "clipboard_clear_seconds", lambda self, c=chosen: c
+        )
         dialog = build_recovery_offer(service, "ABCD-EFGH", window)
         try:
             assert providers, "the offer must build its own clipboard guard"

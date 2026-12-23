@@ -13,8 +13,9 @@ from PySide6.QtWidgets import QComboBox
 
 from conftest import _PW, _acct, cell_text
 from finbreak.datetime_format import format_date, format_timestamp
-from finbreak.services.auth import AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
 from finbreak.services.categorization import CategorizationService
+from finbreak.services.preferences import DateTimePrefs, PreferencesService
 from finbreak.services.transactions import TransactionService
 from finbreak.ui._datetime_prefs import DATETIME_SYSTEM
 from finbreak.ui.alerts_dialog import AlertsDialog
@@ -334,7 +335,9 @@ def test_FIBR0327_main_window_pushes_the_stored_pin_into_the_app_clock(
     try:
         window = MainWindow(auth)
         qtbot.addWidget(window)
-        auth.set_datetime_prefs(DateTimePrefs(zone, DATETIME_SYSTEM, DATETIME_SYSTEM))
+        PreferencesService(auth.vault).set_datetime_prefs(
+            DateTimePrefs(zone, DATETIME_SYSTEM, DATETIME_SYSTEM)
+        )
         window._on_settings_saved()
         assert dtf.today() == today_in(zone), (
             f"the saved pin ({zone}) did not reach the app clock.\n"

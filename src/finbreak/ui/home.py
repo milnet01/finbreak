@@ -57,8 +57,8 @@ from finbreak.models import (
 )
 from finbreak.services.accounts import AccountService
 from finbreak.services.alerts import AlertService
-from finbreak.services.auth import AmountPrefs, AuthService
 from finbreak.services.month_summary import MonthSummaryService
+from finbreak.services.preferences import AmountPrefs, PreferencesService
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import (
     MODE_CURRENT_MONTH,
@@ -117,7 +117,7 @@ class HomeView(QWidget):
         self,
         reporting: ReportingService,
         accounts: AccountService,
-        auth: AuthService,
+        preferences: PreferencesService,
         recurring: RecurringService,
         alerts: AlertService,
         # FIBR-0231: added LAST, before ``amount_prefs`` — which is the sixth
@@ -131,7 +131,7 @@ class HomeView(QWidget):
         super().__init__(parent)
         self._reporting = reporting
         self._accounts = accounts
-        self._auth = auth
+        self._preferences = preferences
         self._recurring = recurring
         self._alerts = alerts
         self._month_summary = month_summary
@@ -147,7 +147,7 @@ class HomeView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._stack)
 
-        self._load_prefs_into_selectors(self._auth.report_prefs())
+        self._load_prefs_into_selectors(self._preferences.report_prefs())
         self.refresh()
 
     # --- construction ------------------------------------------------------ #
@@ -388,7 +388,7 @@ class HomeView(QWidget):
         saved = True
         try:
             try:
-                self._auth.set_report_prefs(self._current_prefs())
+                self._preferences.set_report_prefs(self._current_prefs())
             except (DatabaseError, MemoryError):
                 # A full disk, an I/O error, no memory. The selector has moved, so
                 # the figures still follow it (FIBR-0585).

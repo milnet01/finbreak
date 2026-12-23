@@ -26,7 +26,7 @@ from PySide6.QtGui import QColor
 
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.models import NegativeStyle
-from finbreak.services.auth import CURRENCY_SYMBOLS
+from finbreak.services.currency import CURRENCY_SYMBOLS
 
 # Direction tints for money display when colour is on (FIBR-0105 D3). Fixed
 # mid-tones chosen to read on the dark-default theme (ADR-0010) and stay legible

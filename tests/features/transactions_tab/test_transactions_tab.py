@@ -510,7 +510,7 @@ def test_FIBR0105_amount_colour_marks_direction_when_on(qtbot, service, monkeypa
 
     from PySide6.QtCore import Qt
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
     from finbreak.ui._amount import NEGATIVE_TEXT, POSITIVE_TEXT
 
     _COL_DATE = 0
@@ -534,7 +534,7 @@ def test_FIBR0105_amount_colour_off_sets_no_foreground(qtbot, service, monkeypat
 
     from PySide6.QtCore import Qt
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
     from finbreak.ui._amount import NEGATIVE_TEXT
 
     view = _stub_view(
@@ -711,7 +711,7 @@ def test_FIBR0097_each_column_sorts_by_its_key(qtbot, service, monkeypatch):
 
     from PySide6.QtCore import Qt
 
-    from finbreak.services.auth import DATETIME_SYSTEM, DateTimePrefs
+    from finbreak.services.preferences import DATETIME_SYSTEM, DateTimePrefs
     from finbreak.ui.transactions import (
         _COL_ACCOUNT,
         _COL_CATEGORY,
@@ -785,7 +785,7 @@ def test_FIBR0097_selection_survives_a_sort_and_not_a_refill(
 
     from PySide6.QtCore import Qt
 
-    from finbreak.services.auth import AmountPrefs
+    from finbreak.services.preferences import AmountPrefs
 
     specs = [
         ("a", "2026-01-05", Decimal("200.00"), "Cheque", "Groceries", None),

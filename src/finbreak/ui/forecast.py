@@ -38,9 +38,10 @@ from finbreak.datetime_format import today as app_today
 from finbreak.errors import VaultLockedError
 from finbreak.models import AnchorSource, Forecast, ForecastMode
 from finbreak.services.accounts import AccountService
-from finbreak.services.auth import SYSTEM_DATETIME_PREFS, AuthService, DateTimePrefs
+from finbreak.services.auth import AuthService
 from finbreak.services.currency import accounts_in, vault_currencies
 from finbreak.services.forecast import CASH_TYPES, ForecastService
+from finbreak.services.preferences import SYSTEM_DATETIME_PREFS, DateTimePrefs
 from finbreak.services.transactions import (
     read_base_currency,
     read_minor_unit_exponent,

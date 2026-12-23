@@ -341,7 +341,7 @@ def test_FIBR0328_dates_read_in_the_users_format(qtbot, vault_service) -> None:
     with the run date, and pinning it would test the arithmetic rather than the
     formatting.
     """
-    from finbreak.services.auth import DateTimePrefs
+    from finbreak.services.preferences import DateTimePrefs
     from finbreak.ui.forecast import _COL_DATE
 
     _seed_anchored(vault_service)

@@ -77,8 +77,8 @@ _RANK_OFF, _RANK_QUIET, _RANK_RECONCILED = 0, 1, 2
 
 # How long a reveal lasts before it re-masks itself (FIBR-0198 D3). A COPIED
 # literal, not `= DEFAULT_CLIPBOARD_CLEAR_SECONDS`: importing it would pull
-# services/auth.py into this module and make this window track a change to that
-# default, which is exactly the tracking that decision rules out. The value is
+# services/preferences.py into this module and make this window track a change to
+# that default, which is exactly the tracking that decision rules out. The value is
 # inherited from the app's other "sensitive thing visible for a bounded time"
 # control (FIBR-0032's clipboard auto-clear) rather than invented.
 _REVEAL_SECONDS = 30

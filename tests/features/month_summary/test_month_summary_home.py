@@ -29,8 +29,9 @@ from finbreak.models import NegativeStyle
 from finbreak.repositories.transactions import TransactionRepository
 from finbreak.services.accounts import AccountService
 from finbreak.services.alerts import AlertService
-from finbreak.services.auth import AmountPrefs, AuthService
+from finbreak.services.auth import AuthService
 from finbreak.services.month_summary import MonthSummaryService
+from finbreak.services.preferences import AmountPrefs, PreferencesService
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import (
     MODE_CURRENT_MONTH,
@@ -91,7 +92,7 @@ def _home(svc: AuthService) -> HomeView:
     return HomeView(
         ReportingService(svc.vault),
         AccountService(svc.vault),
-        svc,
+        PreferencesService(svc.vault),
         RecurringService(svc.vault),
         AlertService(svc.vault),
         MonthSummaryService(svc.vault),
@@ -125,11 +126,11 @@ class _RaisingSummary:
 
 
 class _RaisingPrefsWrite:
-    """An ``AuthService`` proxy whose ``set_report_prefs`` raises — the auto-lock
+    """A ``PreferencesService`` proxy whose ``set_report_prefs`` raises — the auto-lock
     landing on the *persist*, which `_on_period_changed` performs **before**
     `refresh()`. Everything else delegates, so the view is otherwise live."""
 
-    def __init__(self, real: AuthService) -> None:
+    def __init__(self, real: PreferencesService) -> None:
         self._real = real
 
     def __getattr__(self, name):
@@ -188,7 +189,7 @@ def test_FIBR0336_month_picker_uses_the_locales_own_digits(qtbot, service) -> No
 
 
 def test_the_previous_month_renders_a_sentence(qtbot, service) -> None:
-    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
     _seed(service)
     home = _home(service)
     qtbot.addWidget(home)
@@ -204,7 +205,7 @@ def test_the_previous_month_renders_a_sentence(qtbot, service) -> None:
 def test_a_year_mode_hides_the_strip_entirely(qtbot, service, mode) -> None:
     """§ 3 decision 1: a year needs a year-over-year comparison and 24 months of
     history — FIBR-0175's territory, not this one's."""
-    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
     _seed(service)
     home = _home(service)
     qtbot.addWidget(home)
@@ -215,7 +216,7 @@ def test_a_year_mode_hides_the_strip_entirely(qtbot, service, mode) -> None:
 
 
 def test_switching_back_to_a_month_mode_brings_the_strip_back(qtbot, service) -> None:
-    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
     _seed(service)
     home = _home(service)
     qtbot.addWidget(home)
@@ -245,7 +246,7 @@ def test_the_strip_shows_exactly_what_the_service_says(
     strip is correctly silent; on the 30th the head is capped below February's
     last day — so each of those days is pinned rather than left to the run date."""
     monkeypatch.setattr("finbreak.ui.home.app_today", lambda: today)
-    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
     _seed(service, today)
     home = _home(service)
     qtbot.addWidget(home)
@@ -275,7 +276,7 @@ def _home_showing(qtbot, service) -> HomeView:
     strip is showing a sentence: a fresh `HomeView` has the strip hidden already,
     so without that precondition the assertion passes against exactly the
     implementation it exists to fail."""
-    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
     _seed(service)
     home = _home(service)
     qtbot.addWidget(home)
@@ -305,7 +306,7 @@ def test_FIBR0585_a_refused_period_write_still_shows_the_chosen_period(
 ) -> None:
     """The error escaped before ``refresh()``, so the selector named the new
     period over the old one's figures, with nothing said."""
-    service.set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
+    PreferencesService(service.vault).set_report_prefs(ReportPrefs(MODE_PREVIOUS_MONTH))
     _seed(service)
     home = _home(service)
     qtbot.addWidget(home)
@@ -322,7 +323,7 @@ def test_FIBR0585_a_refused_period_write_still_shows_the_chosen_period(
     shown = home._reporting.calls  # type: ignore[attr-defined]
     assert shown and shown[-1][0].mode == MODE_CURRENT_MONTH, shown
     assert len(warnings) == 1 and "not be remembered" in warnings[0], warnings
-    assert service.report_prefs().mode == MODE_PREVIOUS_MONTH
+    assert PreferencesService(service.vault).report_prefs().mode == MODE_PREVIOUS_MONTH
 
 
 def test_FIBR0585_a_read_that_fails_after_the_write_is_still_said(
@@ -373,7 +374,9 @@ def test_INV13_a_lock_on_the_PREFS_WRITE_leaves_no_stale_sentence(
     sentence names the wrong month — § 4.9's "whatever raises, and wherever, the
     strip is already empty" has to hold here too."""
     home = _home_showing(qtbot, service)
-    home._auth = _RaisingPrefsWrite(service)  # type: ignore[assignment]
+    home._preferences = _RaisingPrefsWrite(  # type: ignore[assignment]
+        PreferencesService(service.vault)
+    )
     home._on_period_changed()  # must not raise
     assert _strip(home).isHidden() is True
 

@@ -5,7 +5,7 @@ affordance** — right-click a row → "Copy amount" / "Copy description" — an
 copied value is **self-cleaning**: wiped from the system clipboard after a short,
 configurable timeout, **but only if the clipboard still holds the value we put
 there** (never clobber something the user copied since). The timeout is an
-`AuthService` setting (`clipboard_clear_seconds`, default 30, allowed
+`PreferencesService` setting (`clipboard_clear_seconds`, default 30, allowed
 `(10, 30, 60, 0)`; `0` == "Never" = copy without auto-clear).
 
 The reusable helper `ClipboardAutoClear` (`ui/_clipboard.py`) is a testable seam:

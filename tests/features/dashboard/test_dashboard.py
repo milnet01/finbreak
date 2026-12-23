@@ -17,6 +17,7 @@ from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
 from finbreak.services.categories import CategoryService
 from finbreak.services.categorization import CategorizationService
+from finbreak.services.preferences import PreferencesService
 from finbreak.services.reporting import (
     MODE_SPECIFIC_MONTH,
     MODE_SPECIFIC_YEAR,
@@ -69,7 +70,7 @@ def _home(service):
     return HomeView(
         ReportingService(service.vault),
         AccountService(service.vault),
-        service,
+        PreferencesService(service.vault),
         recurring=RecurringService(service.vault),
         alerts=AlertService(service.vault),
         month_summary=MonthSummaryService(service.vault),
@@ -130,7 +131,7 @@ def test_INV7_with_data_shows_dashboard_and_no_table(qtbot, service):
 
     a = _first_account(service)
     _add(service, a, 100000, "2026-01-03")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     assert home.current_page().objectName() == "home_page_dashboard"
@@ -153,7 +154,7 @@ def test_INV7_tiles_show_income_expenditure_net(qtbot, service):
     a = _first_account(service)
     _add(service, a, 300000, "2026-01-03")  # income 3000
     _add(service, a, -50000, "2026-01-05")  # spend 500
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     income = home.findChild(QLabel, "dashboard_total_income")
@@ -181,7 +182,7 @@ def test_INV7_donut_has_a_slice_per_category(qtbot, service):
     groceries = _leaf(service, "Ztest Groceries")
     _set_cat(service, _add(service, a, -70000, "2026-01-05"), fuel)
     _set_cat(service, _add(service, a, -30000, "2026-01-06"), groceries)
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     view = home.findChild(QChartView, "dashboard_pie_expenditure")
@@ -198,7 +199,7 @@ def test_INV7_empty_donut_hides_chart_shows_placeholder(qtbot, service):
 
     a = _first_account(service)
     _add(service, a, 300000, "2026-01-03")  # income only -> no spending
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     home.show()  # visibility is only meaningful once shown
@@ -214,7 +215,7 @@ def test_INV7_trend_has_twelve_categories(qtbot, service):
 
     a = _first_account(service)
     _add(service, a, 100000, "2026-01-15")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     view = home.findChild(QChartView, "dashboard_trend_chart")
@@ -233,7 +234,7 @@ def test_INV7_period_selector_change_persists_and_rerenders(qtbot, service):
     a = _first_account(service)
     _add(service, a, 100000, "2026-01-03")
     _add(service, a, 50000, "2026-03-03")  # outside January, inside 2026
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     income = home.findChild(QLabel, "dashboard_total_income")
@@ -244,7 +245,7 @@ def test_INV7_period_selector_change_persists_and_rerenders(qtbot, service):
     # Switch to "Specific year" — the year picker's value drives it.
     year_index = selector.findData(MODE_SPECIFIC_YEAR)
     selector.setCurrentIndex(year_index)
-    stored = service.report_prefs()
+    stored = PreferencesService(service.vault).report_prefs()
     assert stored.mode == MODE_SPECIFIC_YEAR
     # The re-render half: the year's figure includes the March row.
     assert income.text() == format_amount(Decimal("1500.00"), "ZAR"), (
@@ -260,7 +261,7 @@ def test_INV7_account_selector_lists_all_accounts_first(qtbot, service):
     a = _first_account(service)
     AccountService(service.vault).add_account("Savings", "savings")
     _add(service, a, 100000, "2026-01-03")
-    service.set_report_prefs(_JAN)
+    PreferencesService(service.vault).set_report_prefs(_JAN)
     home = _home(service)
     qtbot.addWidget(home)
     combo = home.findChild(QComboBox, "account_selector")

@@ -16,7 +16,7 @@ from PySide6.QtCore import QDate, QLocale, QTime, QTimeZone
 from PySide6.QtWidgets import QComboBox
 
 from finbreak.datetime_format import DATE_PRESETS, TIME_PRESETS
-from finbreak.services.auth import DATETIME_SYSTEM, DateTimePrefs
+from finbreak.services.preferences import DATETIME_SYSTEM, DateTimePrefs
 from finbreak.ui._widgets import select_combo_data
 
 # The fixed preview instant every combo row renders — including the System row,

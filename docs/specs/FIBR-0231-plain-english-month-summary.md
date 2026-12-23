@@ -831,7 +831,7 @@ at all.** `_on_period_changed` **persists** the new period before it re-renders,
 and that write is itself a vault operation:
 
 ```python
-self._auth.set_report_prefs(self._current_prefs())   # can raise
+self._preferences.set_report_prefs(self._current_prefs())   # can raise
 self.refresh()                                       # ...so this never runs
 ```
 
@@ -1105,8 +1105,8 @@ unguarded one, and the prefs write.
   assertion passes against exactly the implementation it exists to fail.
   (b′) a **third** lock site, added 2026-08-06: `_on_period_changed`'s
   `set_report_prefs` **write**, which precedes `refresh()` and so is the one path
-  `refresh()`'s own clear cannot cover (§4.9). Driven with an `AuthService` proxy
-  that raises only on the write; the slot must return cleanly with the strip
+  `refresh()`'s own clear cannot cover (§4.9). Driven with a `PreferencesService`
+  proxy that raises only on the write; the slot must return cleanly with the strip
   hidden.
   (c) `MonthSummaryService.summary` propagates `VaultLockedError` rather
   than returning a partial `MonthSummary`, asserted directly on the service.

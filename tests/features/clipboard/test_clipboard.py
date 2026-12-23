@@ -19,12 +19,13 @@ from finbreak.errors import VaultLockedError
 from finbreak.repositories.accounts import AccountRepository
 from finbreak.repositories.settings import SettingsRepository
 from finbreak.repositories.transactions import TransactionRepository
-from finbreak.services.auth import (
+from finbreak.services.auth import AuthService
+from finbreak.services.categorization import CategorizationService
+from finbreak.services.preferences import (
     ALLOWED_CLIPBOARD_CLEAR_SECONDS,
     DEFAULT_CLIPBOARD_CLEAR_SECONDS,
-    AuthService,
+    PreferencesService,
 )
-from finbreak.services.categorization import CategorizationService
 from finbreak.services.transactions import TransactionService
 from finbreak.ui._clipboard import ClipboardAutoClear
 from finbreak.ui.settings import SettingsDialog
@@ -368,36 +369,42 @@ def test_INV7_source_never_references_selection():
 # INV-5 — AuthService getter/setter (the clauses the combo can't reach)
 # --------------------------------------------------------------------------- #
 def test_INV5_getter_default_when_absent(service):
-    assert service.clipboard_clear_seconds() == DEFAULT_CLIPBOARD_CLEAR_SECONDS == 30
+    assert (
+        PreferencesService(service.vault).clipboard_clear_seconds()
+        == DEFAULT_CLIPBOARD_CLEAR_SECONDS
+        == 30
+    )
 
 
 def test_INV5_getter_reads_stored_valid(service):
     SettingsRepository(service.vault.connection).set("clipboard_clear_seconds", "10")
-    assert service.clipboard_clear_seconds() == 10
+    assert PreferencesService(service.vault).clipboard_clear_seconds() == 10
 
 
 def test_INV5_getter_non_int_falls_back(service):
     SettingsRepository(service.vault.connection).set("clipboard_clear_seconds", "abc")
-    assert service.clipboard_clear_seconds() == 30
+    assert PreferencesService(service.vault).clipboard_clear_seconds() == 30
 
 
 def test_INV5_getter_out_of_set_falls_back(service):
     SettingsRepository(service.vault.connection).set("clipboard_clear_seconds", "99")
-    assert service.clipboard_clear_seconds() == 30
+    assert PreferencesService(service.vault).clipboard_clear_seconds() == 30
 
 
 def test_INV5_setter_rejects_out_of_set(service):
-    before = service.clipboard_clear_seconds()
+    before = PreferencesService(service.vault).clipboard_clear_seconds()
     with pytest.raises(ValueError):
-        service.set_clipboard_clear_seconds(99)  # not in ALLOWED
+        PreferencesService(service.vault).set_clipboard_clear_seconds(
+            99
+        )  # not in ALLOWED
     row = SettingsRepository(service.vault.connection).get("clipboard_clear_seconds")
     assert row is None, "no write on a rejected value"
-    assert service.clipboard_clear_seconds() == before
+    assert PreferencesService(service.vault).clipboard_clear_seconds() == before
 
 
 def test_INV5_setter_persists_valid(service):
-    service.set_clipboard_clear_seconds(60)
-    assert service.clipboard_clear_seconds() == 60
+    PreferencesService(service.vault).set_clipboard_clear_seconds(60)
+    assert PreferencesService(service.vault).clipboard_clear_seconds() == 60
 
 
 # --------------------------------------------------------------------------- #
@@ -410,7 +417,7 @@ def _clip_combo(dialog):
 
 
 def test_INV5_settings_combo_preselects_stored(qtbot, service):
-    service.set_clipboard_clear_seconds(60)
+    PreferencesService(service.vault).set_clipboard_clear_seconds(60)
     dialog = SettingsDialog(service, "ZAR")
     qtbot.addWidget(dialog)
     assert _clip_combo(dialog).currentData() == 60
@@ -431,7 +438,7 @@ def test_INV5_settings_save_persists(qtbot, service):
     combo = _clip_combo(dialog)
     combo.setCurrentIndex(combo.findData(10))
     dialog._on_save()
-    assert service.clipboard_clear_seconds() == 10
+    assert PreferencesService(service.vault).clipboard_clear_seconds() == 10
 
 
 # --------------------------------------------------------------------------- #

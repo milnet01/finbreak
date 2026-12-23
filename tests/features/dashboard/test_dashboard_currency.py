@@ -21,6 +21,7 @@ from finbreak.services.auth import AuthService
 from finbreak.services.categories import CategoryService
 from finbreak.services.categorization import CategorizationService
 from finbreak.services.month_summary import MonthSummaryService
+from finbreak.services.preferences import PreferencesService
 from finbreak.services.recurring import RecurringService
 from finbreak.services.reporting import (
     MODE_SPECIFIC_MONTH,
@@ -55,7 +56,7 @@ def _home(service):
     return HomeView(
         ReportingService(service.vault),
         AccountService(service.vault),
-        service,
+        PreferencesService(service.vault),
         recurring=RecurringService(service.vault),
         alerts=AlertService(service.vault),
         month_summary=MonthSummaryService(service.vault),
@@ -106,7 +107,7 @@ def mixed(service):
     )
     _spiking(service, zar, 100_000, 700_000)
     _spiking(service, usd, 100_000, 250_000)
-    service.set_report_prefs(_JUN)
+    PreferencesService(service.vault).set_report_prefs(_JUN)
     return zar, usd
 
 

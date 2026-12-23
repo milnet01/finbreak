@@ -942,7 +942,7 @@ def test_FIBR0328_date_column_reads_in_the_user_format_and_still_sorts(qtbot, se
     Both legs matter: assert the display alone and a plain QTableWidgetItem
     passes; assert the order alone and never formatting at all passes.
     """
-    from finbreak.services.auth import DateTimePrefs
+    from finbreak.services.preferences import DateTimePrefs
     from finbreak.ui.transfers import _COL_DATE, TransfersWidget
 
     a, b = _two_accounts(service)

@@ -31,11 +31,12 @@ from PySide6.QtWidgets import (
 from finbreak.datetime_format import system_timezone_id
 from finbreak.errors import PasswordEmptyError, PasswordMismatchError
 from finbreak.models import KdfParams, NegativeStyle
-from finbreak.services.auth import (
-    CURRENCY_EXPONENTS,
+from finbreak.services.auth import AuthService
+from finbreak.services.currency import CURRENCY_EXPONENTS
+from finbreak.services.preferences import (
     SYSTEM_DATETIME_PREFS,
     AmountPrefs,
-    AuthService,
+    PreferencesService,
 )
 from finbreak.ui._datetime_prefs import (
     populate_datetime_combos,
@@ -230,9 +231,10 @@ class FirstRunDialog(DerivingDialog):
         # leave a dialog whose retry refuses an existing vault (FIBR-0367 row
         # 33). Each write is tried on its own; unwritten prefs read back as
         # their defaults.
+        preferences = PreferencesService(self._service.vault)
         unsaved: Exception | None = None
         try:
-            self._service.set_datetime_prefs(
+            preferences.set_datetime_prefs(
                 read_datetime_prefs(
                     self._timezone, self._date_format, self._time_format
                 )
@@ -240,7 +242,7 @@ class FirstRunDialog(DerivingDialog):
         except Exception as exc:
             unsaved = exc
         try:
-            self._service.set_amount_prefs(
+            preferences.set_amount_prefs(
                 AmountPrefs(
                     self._amount_negative.currentData(),
                     self._amount_colour.isChecked(),

@@ -916,7 +916,7 @@ def test_FIBR0153_INV5_unknown_code_degrades(qtbot, en_us_locale):
 def test_FIBR0153_INV8_symbol_map_matches_exponent_map(qtbot):
     """INV-8: the symbol map and the supported-currency exponent map cover the
     exact same set of currencies (single home)."""
-    from finbreak.services.auth import CURRENCY_EXPONENTS, CURRENCY_SYMBOLS
+    from finbreak.services.currency import CURRENCY_EXPONENTS, CURRENCY_SYMBOLS
 
     assert set(CURRENCY_SYMBOLS) == set(CURRENCY_EXPONENTS)
 
