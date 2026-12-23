@@ -80,8 +80,8 @@ def _split_counts_sql(ids: Sequence[int]) -> str:
     """``delete_split_counts``' statement (see ``_hand_off_sql`` for why it is
     module-level). Its two counting arms share the same coverage fragment, so the
     preview can never disagree with the delete it describes."""
-    coverage, _ = _coverage_where_sql(ids)
-    outer = ", ".join(f":del{i}" for i in range(len(ids)))
+    coverage, params = _coverage_where_sql(ids)
+    outer = ", ".join(f":{name}" for name in params)
     # Same reasoning as _hand_off_sql: the interpolated text is placeholder names.
     return (
         "SELECT "  # nosec B608
@@ -150,9 +150,9 @@ class TransactionRepository:
 
         Bound in chunks: an ``IN`` list is one host parameter per id, and SQLite
         caps those, so a vault with enough decided pairs would raise rather than
-        run. Placeholders are ``?`` marks and never values, the same posture as
-        ``reporting.py``'s account scope; an empty set short-circuits rather than
-        emitting the ``IN ()`` SQLite rejects.
+        run. The account-id lists in ``reporting.py`` and ``recurring.py`` are not
+        chunked: a vault never holds enough accounts to near the cap. An empty set
+        short-circuits rather than emitting the ``IN ()`` SQLite rejects.
         """
         ids = list(txn_ids)
         found: list[Transaction] = []
@@ -161,7 +161,7 @@ class TransactionRepository:
             placeholders = ",".join("?" * len(chunk))
             # nosec B608: the only interpolated text is a run of "?" marks whose
             # length comes from the chunk. No caller value reaches the SQL --
-            # every id is bound. Same shape as reporting.py's account scope.
+            # every id is bound.
             rows = self._conn.execute(
                 "SELECT id, account_id, occurred_on, amount_minor, description, "  # nosec B608
                 "created_at, category_id, category_source "
@@ -383,4 +383,6 @@ class TransactionRepository:
         return count
 
     def _commit(self) -> None:
+        # A method of its own so a test can make the commit fail after the INSERT
+        # and prove the row rolls back (FIBR-0004 INV-4a).
         self._conn.commit()

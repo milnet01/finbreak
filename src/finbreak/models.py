@@ -118,9 +118,10 @@ class NegativeStyle(StrEnum):
 @dataclass
 class Transaction:
     """One row of the ``transactions`` table. ``category_id`` / ``category_source``
-    (appended after ``created_at`` at v7, FIBR-0010) are the category link: the
-    ``list_all`` SELECT names all eight columns in this order so ``Transaction(*row)``
-    stays aligned. ``category_source`` is a ``CategorySource`` token or ``None``."""
+    (appended after ``created_at`` at v7, FIBR-0010) are the category link. Every
+    ``TransactionRepository`` read that builds ``Transaction(*row)`` (``list_all``,
+    ``list_between``, ``by_ids``) must select all eight columns in this order.
+    ``category_source`` is a ``CategorySource`` token or ``None``."""
 
     id: int
     account_id: int

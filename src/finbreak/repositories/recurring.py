@@ -1,14 +1,12 @@
 """RecurringRepository — the detector's transaction feed + the ``recurring_decisions``
 decision store (FIBR-0142).
 
-``_RecurRow`` (the detector's lean per-transaction input) is defined **here**, its
-producer, rather than in ``services/recurring.py`` where the spec's signature block
-sketched it: ``RecurringService`` imports this repository, so defining the row type
-in the service would make the repository import the service back — a circular
-import. ``services.recurring`` re-exports ``_RecurRow``, so its public path is
-unchanged. Each decision write is one per-commit upsert keyed on ``(direction,
-merchant_key)`` so a confirm/dismiss survives re-imports (INV-8) — the row is about
-a payee *stream*, not specific txns, hence no FK and nothing to cascade.
+``RecurRow`` (the detector's lean per-transaction input) is defined **here**, its
+producer: ``services/recurring.py`` imports this repository, so defining it there
+would be a circular import. Each decision write is one per-commit upsert keyed on
+``(direction, merchant_key)`` so a confirm/dismiss survives re-imports (INV-8) —
+the row is about a payee *stream*, not specific txns, hence no FK and nothing to
+cascade.
 """
 
 from __future__ import annotations
@@ -19,7 +17,7 @@ from typing import NamedTuple
 from sqlcipher3 import dbapi2
 
 
-class _RecurRow(NamedTuple):
+class RecurRow(NamedTuple):
     """The lean per-transaction input the detector consumes (FIBR-0142 D2)."""
 
     id: int
@@ -32,7 +30,7 @@ class RecurringRepository:
     def __init__(self, connection: dbapi2.Connection):
         self._conn = connection
 
-    def recurring_rows(self, account_ids: frozenset[int]) -> list[_RecurRow]:
+    def recurring_rows(self, account_ids: frozenset[int]) -> list[RecurRow]:
         """Every transaction in ``account_ids`` as a detector row — full history,
         no window filter (D2/INV-13). The caller passes one currency's accounts
         (FIBR-0087 INV-8), so two currencies never group together. The read
@@ -46,7 +44,7 @@ class RecurringRepository:
             f"WHERE account_id IN ({placeholders})",
             sorted(account_ids),
         ).fetchall()
-        return [_RecurRow(*row) for row in rows]
+        return [RecurRow(*row) for row in rows]
 
     def decisions(self) -> dict[tuple[str, str], str]:
         """Every stored decision as ``(direction, merchant_key) -> status``."""

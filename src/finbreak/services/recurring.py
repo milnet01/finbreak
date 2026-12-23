@@ -20,7 +20,7 @@ from typing import assert_never
 from sqlcipher3 import dbapi2
 
 from finbreak.models import Cadence, Direction, RecurringItem, RecurringSummary
-from finbreak.repositories.recurring import RecurringRepository, _RecurRow
+from finbreak.repositories.recurring import RecurringRepository, RecurRow
 from finbreak.services.currency import accounts_in
 from finbreak.services.transactions import read_minor_unit_exponent, to_display_decimal
 from finbreak.services.transfer_detection import TransferDetectionService
@@ -164,7 +164,7 @@ def _monthly_equivalent(amount: Decimal, cadence: Cadence, exponent: int) -> Dec
 
 
 def detect_recurring(
-    rows: list[_RecurRow],
+    rows: list[RecurRow],
     today: date,
     exponent: int,
     excluded_ids: frozenset[int],
@@ -193,7 +193,7 @@ def detect_recurring(
     the common case, on evidence rather than by construction, so it is recorded
     where the grouping happens instead of guessed at.
     """
-    groups: dict[tuple[Direction, str], list[_RecurRow]] = defaultdict(list)
+    groups: dict[tuple[Direction, str], list[RecurRow]] = defaultdict(list)
     # One bank text repeats across many rows, and folding it is most of this
     # function's cost. Kept for this call only: a longer-lived cache would hold
     # decrypted descriptions after a lock.

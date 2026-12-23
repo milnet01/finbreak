@@ -2,10 +2,10 @@
 (FIBR-0010 D5), mirroring ``CategoryRepository``.
 
 Persistence only; pattern / leaf validation and the top-insert priority live in
-``CategorizationService``. The **standalone-manager** writes commit per-write
-(like ``CategoryRepository``); the methods the delete-category **cascade** shares
-(``delete_for_category``) are **commit-free** — the owning ``CategoryService``
-transaction commits (the FIBR-0059 convention).
+``CategorizationService``. ``add``, ``update`` and ``delete`` each commit (like
+``CategoryRepository``). Two writes are **commit-free**, because each is one step
+of a service's transaction, which commits: ``set_priority`` (``move_rule``'s
+two-row swap) and ``delete_for_category`` (the delete-category cascade).
 """
 
 from __future__ import annotations

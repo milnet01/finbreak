@@ -31,9 +31,9 @@ _NOISE_PREFIXES = (
     "EFT",
     "DR",
 )
-# One pattern, compiled once: an alternation tries its branches in the order
-# written, so it picks the same prefix the longest-first loop did. Building one
-# regex per prefix per call was most of a dashboard refresh (FIBR-0027).
+# One pattern, compiled once: building one regex per prefix per call was most of a
+# dashboard refresh (FIBR-0027). An alternation tries its branches in the order
+# written, so the order above decides which prefix wins.
 _NOISE_PREFIX = re.compile(
     "(?:" + "|".join(map(re.escape, _NOISE_PREFIXES)) + r")\b\s*", re.IGNORECASE
 )

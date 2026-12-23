@@ -3,8 +3,7 @@ D8).
 
 Persistence only; span-uniqueness (INV-6) is a service-layer check, not a DB
 ``UNIQUE``. ``add`` is **commit-free** — invoked inside ``ImportService``'s
-atomic import transaction (D7), which owns the commit. The SELECT column list is
-written literally so it shares the ``StatementPeriod`` dataclass's field order.
+atomic import transaction (D7), which owns the commit.
 """
 
 from __future__ import annotations
@@ -19,9 +18,13 @@ from finbreak.repositories import last_insert_id
 
 log = logging.getLogger(__name__)
 
-# The SELECT column list is written literally (not interpolated) so it shares the
-# ``StatementPeriod`` dataclass's field order — matching the codebase convention
-# and keeping the SQL a plain literal, not an f-string (bandit B608).
+# The columns in the ``StatementPeriod`` dataclass's field order, so
+# ``StatementPeriod(*row)`` stays aligned. Each whole-row read adds its own
+# WHERE / ORDER BY.
+_SELECT_PERIOD = (
+    "SELECT id, account_id, period_start, period_end, source_filename, "
+    "imported_at, closing_balance_minor FROM statement_periods "
+)
 
 
 class StatementPeriodRepository:
@@ -152,9 +155,7 @@ class StatementPeriodRepository:
 
     def list_for_account(self, account_id: int) -> list[StatementPeriod]:
         rows = self._conn.execute(
-            "SELECT id, account_id, period_start, period_end, source_filename, "
-            "imported_at, closing_balance_minor FROM statement_periods "
-            "WHERE account_id = ? ORDER BY period_start, id",
+            _SELECT_PERIOD + "WHERE account_id = ? ORDER BY period_start, id",
             (account_id,),
         ).fetchall()
         return [StatementPeriod(*row) for row in rows]
@@ -163,9 +164,7 @@ class StatementPeriodRepository:
         """Every recorded coverage period across **all** accounts (the Statements
         tab's read, FIBR-0052 INV-7), ordered by import recency then id."""
         rows = self._conn.execute(
-            "SELECT id, account_id, period_start, period_end, source_filename, "
-            "imported_at, closing_balance_minor FROM statement_periods "
-            "ORDER BY imported_at, id"
+            _SELECT_PERIOD + "ORDER BY imported_at, id"
         ).fetchall()
         return [StatementPeriod(*row) for row in rows]
 
@@ -173,8 +172,7 @@ class StatementPeriodRepository:
         """The single coverage-period row for ``period_id``, or ``None`` if absent
         — the span read behind ``reassign_account``'s guard (FIBR-0059 D2)."""
         row = self._conn.execute(
-            "SELECT id, account_id, period_start, period_end, source_filename, "
-            "imported_at, closing_balance_minor FROM statement_periods WHERE id = ?",
+            _SELECT_PERIOD + "WHERE id = ?",
             (period_id,),
         ).fetchone()
         return StatementPeriod(*row) if row is not None else None

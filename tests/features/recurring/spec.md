@@ -14,7 +14,7 @@ Suggested / Confirmed and computes a monthly-equivalent `RecurringSummary`.
 
 Every on-disk vault uses `tmp_path`; no test touches the network or real
 financial data (testing.md § 6). The pure detector + helpers are tested directly
-with synthetic `_RecurRow`s (no vault); the service + migration use a real vault;
+with synthetic `RecurRow`s (no vault); the service + migration use a real vault;
 the Recurring tab uses the pytest-qt `qtbot` fixture.
 
 | INV | Assertion |

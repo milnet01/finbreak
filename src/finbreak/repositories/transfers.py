@@ -2,11 +2,9 @@
 (FIBR-0011).
 
 Detection is a single SQL self-join (``candidate_pairs``, the sole home of the
-INV-2 match rule); each decision (confirm/reject) is one per-write commit like
-``TransactionRepository.add`` (D6). D6 also said nothing groups several
-decisions; ``TransferDetectionService.confirm_many`` / ``reject_many`` now do,
-each decision still committing on its own — so a pass that stops part-way keeps
-what it recorded.
+INV-2 match rule). Each decision (confirm/reject) commits on its own (D6), even
+inside ``TransferDetectionService.confirm_many`` / ``reject_many``, so a pass
+that stops part-way keeps what it recorded.
 ``add_decision`` stores the pair in canonical order (``min`` as ``txn_a_id``,
 ``max`` as ``txn_b_id``, D4) so ``UNIQUE(txn_a_id, txn_b_id)`` holds regardless of
 which side the caller passes.
@@ -30,10 +28,9 @@ from finbreak.repositories.settings import SettingsRepository
 TRANSFER_WINDOW_DAYS = 3
 
 # The "already in a confirmed pair" check (INV-4) is spelled out as a literal
-# NOT EXISTS / direct WHERE in each query below rather than factored into a
-# constant + f-string: the codebase keeps SQL a plain literal, never an
-# interpolated string bandit reads as an injection vector (B608) — same posture
-# as statement_periods.py / import_profiles.py.
+# NOT EXISTS / direct WHERE in each query below, because each names different
+# columns. The repositories do build SQL text elsewhere, but only from fixed
+# fragments and generated placeholders, never from a value (bandit B608).
 
 
 # ``is_confirmed``'s statement, at module level for the same reason as the one

@@ -1,7 +1,7 @@
 """FIBR-0142 — recurring money detection (suggest-then-confirm).
 
 Enforces tests/features/recurring/spec.md. The pure `detect_recurring` detector +
-helpers are tested directly with synthetic `_RecurRow`s (no vault); the
+helpers are tested directly with synthetic `RecurRow`s (no vault); the
 `RecurringService`, the v8->v9 migration, and the Recurring tab arrive with their
 slices. Every on-disk vault uses `tmp_path`; no test touches the network or real
 financial data (testing.md § 6).
@@ -26,9 +26,9 @@ from finbreak.services.accounts import AccountService
 from finbreak.services.auth import AuthService
 from finbreak.services.recurring import (
     RecurringService,
+    RecurRow,
     _add_cadence_n,
     _monthly_equivalent,
-    _RecurRow,
     detect_recurring,
     nominal_interval_days,
 )
@@ -45,8 +45,8 @@ def _row(
     occurred_on: str,
     amount_minor: int,
     description: str = "Netflix REF123",
-) -> _RecurRow:
-    return _RecurRow(row_id, occurred_on, amount_minor, description)
+) -> RecurRow:
+    return RecurRow(row_id, occurred_on, amount_minor, description)
 
 
 # --------------------------------------------------------------------------- #
@@ -121,7 +121,7 @@ def test_INV2_detection_is_order_independent_and_D10_sorted() -> None:
 # The detector is already implemented (slice 1); these verify each spec INV
 # branch and guard against regression. They are NOT red-first-driving new code.
 # --------------------------------------------------------------------------- #
-def _monthly(amounts: list[int]) -> list[_RecurRow]:
+def _monthly(amounts: list[int]) -> list[RecurRow]:
     """A monthly OUT series on the 10th, one row per amount (id = 1-based)."""
     return [_row(i + 1, f"2026-{i + 1:02d}-10", amt) for i, amt in enumerate(amounts)]
 
