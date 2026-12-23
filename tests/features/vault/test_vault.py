@@ -870,7 +870,7 @@ def test_INV7_sidecar_holds_no_secret(service, paths):
     """
     _, sidecar_path = paths
     service.first_run(bytearray(_PW), "ZAR")
-    text = sidecar_path.read_text()
+    text = sidecar_path.read_text(encoding="utf-8")
     assert _PW.decode() not in text
     assert set(json.loads(text)) == {"sidecar_version", "kdf", "slots"}
     assert set(json.loads(text)["kdf"]) == {
@@ -1027,7 +1027,7 @@ def test_INV8_no_network_imports_under_src() -> None:
     offenders: list[str] = []
     for py in package_root.rglob("*.py"):
         rel_path = py.relative_to(package_root).as_posix()
-        offenders += _network_offenders(rel_path, py.read_text())
+        offenders += _network_offenders(rel_path, py.read_text(encoding="utf-8"))
     assert not offenders, f"network imports found under src/finbreak/: {offenders}"
 
 
@@ -1054,7 +1054,9 @@ def test_INV8_no_network_package_in_runtime_deps():
     import tomllib
 
     pyproject = Path(finbreak.__file__).parent.parent.parent / "pyproject.toml"
-    deps = tomllib.loads(pyproject.read_text())["project"]["dependencies"]
+    deps = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"][
+        "dependencies"
+    ]
     # The distribution name at the head of each requirement (before any version
     # specifier / extra / marker).
     names = {
@@ -1125,7 +1127,7 @@ def _damage_sidecar(sidecar_path: Path, how: str) -> None:
     if how == "json":
         sidecar_path.write_text("{ not valid json")
         return
-    payload = json.loads(sidecar_path.read_text())
+    payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
     if how == "version":
         payload["sidecar_version"] = 9
     elif how == "memory":
@@ -1311,7 +1313,7 @@ def test_FIBR0327_damaged_cipher_level_is_reported_as_a_pairing_problem(paths, b
     service.lock()
 
     sidecar_path = paths[1]
-    payload = json.loads(sidecar_path.read_text())
+    payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
     payload["cipher_compatibility"] = bad
     sidecar_path.write_text(json.dumps(payload))
 
@@ -1600,6 +1602,7 @@ def test_row26_no_usable_data_location_is_refused_not_the_working_dir(
 
     started_in = tmp_path / "started-here"
     started_in.mkdir(mode=0o755)
+    before = started_in.stat().st_mode
     monkeypatch.chdir(started_in)
     monkeypatch.setattr(
         QStandardPaths, "writableLocation", staticmethod(lambda _loc: location)
@@ -1607,7 +1610,7 @@ def test_row26_no_usable_data_location_is_refused_not_the_working_dir(
 
     with pytest.raises(FinbreakError, match="data folder"):
         paths_mod.vault_path()
-    assert started_in.stat().st_mode & 0o777 == 0o755, (
+    assert started_in.stat().st_mode == before, (
         "the folder finbreak was started from had its permissions changed"
     )
     assert list(started_in.iterdir()) == [], "something was created in it"
@@ -1981,3 +1984,16 @@ def test_FIBR0552_manual_entry_shows_its_error_as_plain_text(qtbot, service):
     qtbot.addWidget(dialog)
 
     assert dialog._error.textFormat() == Qt.TextFormat.PlainText
+
+
+def test_FIBR0591_the_activity_filter_takes_an_object_of_the_wrong_type(qtbot, service):
+    """With Qt accessibility active, PySide can hand the filter a stale object that
+    is not a QObject. Passing it on raised, and the main screen was not built."""
+    from PySide6.QtCore import QEvent
+
+    from finbreak.ui.main_window import MainWindow
+
+    window = MainWindow(service)
+    qtbot.addWidget(window)
+    not_a_qobject: Any = QEvent(QEvent.Type.None_)
+    assert window.eventFilter(not_a_qobject, QEvent(QEvent.Type.KeyPress)) is False

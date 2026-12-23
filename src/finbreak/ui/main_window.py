@@ -946,11 +946,12 @@ class MainWindow(QMainWindow):
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         # Application-wide input events reset the idle-lock countdown (FIBR-0114); the
-        # service call no-ops while locked. Never consume the event — always defer to
-        # the base filter so normal delivery is unaffected.
+        # service call no-ops while locked. Never consume the event. Not through
+        # super(), which only returns False: PySide can hand over a stale object of
+        # another type here, and passing that on raises (FIBR-0591).
         if event.type() in _ACTIVITY_EVENTS:
             self._service.notify_activity()
-        return super().eventFilter(obj, event)
+        return False
 
     # --- workspace ---------------------------------------------------------- #
     def _build_workspace(self) -> QTabWidget:
