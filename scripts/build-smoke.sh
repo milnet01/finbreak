@@ -178,7 +178,8 @@ run_clean_room "AppImage" "/artifact/$APPIMAGE" --self-test
 echo "== build-smoke: PASS — both artifacts ran with no Python installed =="
 
 # --- release only: sign the AppImage on the HOST (the private key never enters
-# the build container), then print the publish command (INV-14, D11/D14). ------
+# the build container; INV-14), then list what was built and name the script that
+# publishes it. ----------------------------------------------------------------
 if [ "$MODE" = "release" ]; then
     KEY="${FINBREAK_SIGNING_KEY:-$ROOT/release/finbreak-signing.key}"
     if [ -f "$KEY" ]; then

@@ -12,8 +12,11 @@
 #   3. Download the finbreak-windows-exe artifact and rename it to
 #      finbreak-<V>-x86_64.exe (the exact name WindowsInstaller.asset_suffix()
 #      looks for — the in-app updater won't find any other name).
-#   4. Ed25519-sign it with the release key, verify the .sig against the committed
-#      public key, and attach the .exe + .exe.sig to the vX.Y.Z release.
+#   4. Ed25519-sign it with the release key and verify the .sig against the
+#      committed public key.
+#   5. Merge its line into the signed SHA256SUMS (scripts/_build-signed-manifest.sh).
+#   6. Attach the .exe + .exe.sig, the manifest + .sig and the windows SBOM.
+#   7. HARD GATE: read the published asset list back.
 #
 # Prerequisites: the project venv ACTIVE (cryptography), a signing key at
 # release/finbreak-signing.key (or $FINBREAK_SIGNING_KEY), and an authenticated
@@ -56,7 +59,7 @@ APPIMAGE="finbreak-$VERSION-x86_64.AppImage"
 WORKFLOW="windows-build.yml"
 echo "== release-windows: version $VERSION (tag $TAG) =="
 
-# --- preconditions --------------------------------------------------------
+# --- 1) preconditions -----------------------------------------------------
 command -v gh >/dev/null 2>&1 || { echo "release-windows: gh CLI not on PATH" >&2; exit 1; }
 python3 -c "import cryptography" 2>/dev/null || {
     echo "release-windows: activate the venv first (cryptography is needed to sign/verify)" >&2; exit 1; }
@@ -76,7 +79,7 @@ flock -n 9 || { echo "release-windows: another release run holds $LOCK — wait 
 TAG_SHA="$(git rev-parse -q --verify "$TAG^{commit}")" || {
     echo "release-windows: tag $TAG is not in this clone — run 'git fetch --tags origin' first. Nothing was dispatched." >&2; exit 1; }
 
-# --- 1) dispatch the Windows build on the tag -----------------------------
+# --- 2) dispatch the Windows build on the tag -----------------------------
 # Record the newest existing run id so we can detect the one we trigger (the tag
 # ref may not appear as headBranch, so match on "a newer run than before").
 #
@@ -126,7 +129,7 @@ CONCLUSION="$(retry gh run view "$RUN_ID" --json conclusion -q .conclusion)"
 [ "$CONCLUSION" = "success" ] || {
     echo "release-windows: run $RUN_ID finished with conclusion '$CONCLUSION' — nothing to publish" >&2; exit 1; }
 
-# --- 2) download + rename the artifact ------------------------------------
+# --- 3) download + rename the artifact ------------------------------------
 echo "== release-windows: downloading the finbreak-windows-exe artifact =="
 mkdir -p "$DIST"
 rm -f "$DIST/finbreak.exe" "$DIST/$EXE" "$DIST/$EXE.sig" \
@@ -141,116 +144,18 @@ mv "$DIST/finbreak.exe" "$DIST/$EXE"
 [ -f "$DIST/finbreak-windows.cdx.json" ] || { echo "release-windows: finbreak-windows.cdx.json not present in the artifact" >&2; exit 1; }
 mv "$DIST/finbreak-windows.cdx.json" "$DIST/finbreak-$VERSION-windows.cdx.json"
 
-# --- 3) sign + verify -----------------------------------------------------
+# --- 4) sign + verify -----------------------------------------------------
 echo "== release-windows: signing $EXE with the release key =="
 python3 scripts/sign-release.py "$DIST/$EXE"
 [ -f "$DIST/$EXE.sig" ] || { echo "release-windows: $EXE.sig was not produced — signing failed?" >&2; exit 1; }
 
 echo "== release-windows: verifying the signature against RELEASE_PUBLIC_KEY_B64 =="
-PYTHONPATH="$ROOT/src" python3 - "$DIST/$EXE" "$DIST/$EXE.sig" <<'PY'
-import base64, sys
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from finbreak.services.update_key import RELEASE_PUBLIC_KEY_B64
+python3 scripts/_verify-signature.py "$DIST/$EXE"
 
-pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY_B64))
-artifact, sig = sys.argv[1], sys.argv[2]
-try:
-    with open(artifact, "rb") as a, open(sig, "rb") as s:
-        pub.verify(s.read(), a.read())
-except InvalidSignature:
-    sys.exit("release-windows: SIGNATURE VERIFICATION FAILED — refusing to attach")
-print("release-windows: signature verified against the committed public key")
-PY
+# --- 5) signed SHA256SUMS manifest -----------------------------------------
+scripts/_build-signed-manifest.sh "$TAG" "$DIST/$EXE" '*.AppImage'
 
-# --- 4) SHA256SUMS manifest: clean → fetch → verify → merge → sign → verify ---
-# (§ 3.3, phase 2 — adds the exe line to the manifest release-linux.sh published).
-# Same shape as release-linux.sh so re-running either script in any order never
-# regresses the manifest to a single platform.
-echo "== release-windows: building the signed SHA256SUMS manifest =="
-
-# Step 1 — start clean: a stale SHA256SUMS from a PREVIOUS version must not leak
-# phantom basenames into this release's merge (INV-4).
-rm -f "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig"
-
-# Step 2 — fetch the current manifest, guided by the release and FAILING CLOSED
-# on ambiguity. release-not-found → start fresh; ANY other gh failure must abort,
-# never be read as "no prior manifest" — else the --clobber upload below would
-# REGRESS the (AppImage-carrying) manifest to just this platform.
-VIEW_ERR="$(mktemp)"
-VIEW_ASSETS="$(mktemp)"
-trap 'rm -f "$VIEW_ERR" "$VIEW_ASSETS"' EXIT
-if gh release view "$TAG" --json assets --jq '.assets[].name' >"$VIEW_ASSETS" 2>"$VIEW_ERR"; then
-    if grep -qx SHA256SUMS "$VIEW_ASSETS"; then
-        echo "== release-windows: fetching the published SHA256SUMS to merge into =="
-        gh release download "$TAG" -p SHA256SUMS -p SHA256SUMS.sig -D "$DIST" || {
-            echo "release-windows: could not download the published SHA256SUMS — aborting (won't regress the manifest to one platform)" >&2; exit 1; }
-        # Step 3 — VERIFY the fetched manifest against the committed key BEFORE
-        # trusting its carried (AppImage) line: refuse on a missing .sig or a
-        # signature mismatch — present-but-unverifiable is tampering, not a fresh
-        # start. Without this the re-sign in step 5 would launder a tampered
-        # carried line into a freshly-valid signature.
-        [ -f "$DIST/SHA256SUMS.sig" ] || { echo "release-windows: published SHA256SUMS has no .sig — refusing to merge an unverifiable manifest" >&2; exit 1; }
-        echo "== release-windows: verifying the fetched SHA256SUMS against RELEASE_PUBLIC_KEY_B64 =="
-        PYTHONPATH="$ROOT/src" python3 - "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig" <<'PY'
-import base64, sys
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from finbreak.services.update_key import RELEASE_PUBLIC_KEY_B64
-
-pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY_B64))
-manifest, sig = sys.argv[1], sys.argv[2]
-try:
-    with open(manifest, "rb") as m, open(sig, "rb") as s:
-        pub.verify(s.read(), m.read())
-except InvalidSignature:
-    sys.exit("release-windows: FETCHED SHA256SUMS FAILED VERIFICATION — refusing to merge (won't launder a tampered manifest)")
-print("release-windows: fetched SHA256SUMS verified against the committed public key")
-PY
-    else
-        # The release exists and lists no manifest. That is a fresh start only
-        # when nothing says one was ever published (full audit 2026-09-27 row 42).
-        scripts/_manifest-may-start-fresh.sh "$VIEW_ASSETS" '*.AppImage'
-        echo "== release-windows: release $TAG has no SHA256SUMS yet — starting a fresh one =="
-    fi
-elif grep -qi "release not found" "$VIEW_ERR"; then
-    echo "== release-windows: no existing release $TAG — starting a fresh SHA256SUMS =="
-else
-    echo "release-windows: 'gh release view' failed (not a release-not-found) — aborting rather than risk regressing SHA256SUMS:" >&2
-    cat "$VIEW_ERR" >&2
-    exit 1
-fi
-
-# Step 4 — merge this phase's line (the exe): the helper keeps the fetched
-# AppImage line and adds/replaces only the exe basename (§ 3.2).
-echo "== release-windows: adding the exe to SHA256SUMS =="
-scripts/gen-checksums.sh "$DIST/SHA256SUMS" "$DIST/$EXE"
-
-# Step 5 — sign the FINAL merged bytes (never reuse a fetched sig; INV-3).
-echo "== release-windows: signing SHA256SUMS with the release key =="
-python3 scripts/sign-release.py "$DIST/SHA256SUMS"
-[ -f "$DIST/SHA256SUMS.sig" ] || { echo "release-windows: SHA256SUMS.sig was not produced — signing failed?" >&2; exit 1; }
-
-# Step 6 — HARD GATE: verify the re-signed SHA256SUMS.sig against the committed
-# key before publishing, exactly as the exe is gated above.
-echo "== release-windows: verifying SHA256SUMS.sig against RELEASE_PUBLIC_KEY_B64 =="
-PYTHONPATH="$ROOT/src" python3 - "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig" <<'PY'
-import base64, sys
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from finbreak.services.update_key import RELEASE_PUBLIC_KEY_B64
-
-pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY_B64))
-manifest, sig = sys.argv[1], sys.argv[2]
-try:
-    with open(manifest, "rb") as m, open(sig, "rb") as s:
-        pub.verify(s.read(), m.read())
-except InvalidSignature:
-    sys.exit("release-windows: SHA256SUMS SIGNATURE VERIFICATION FAILED — refusing to publish")
-print("release-windows: SHA256SUMS signature verified against the committed public key")
-PY
-
-# --- 7) attach to the release ---------------------------------------------
+# --- 6) attach to the release ---------------------------------------------
 # The merged SHA256SUMS + its re-signed sig + the version-stamped windows SBOM
 # ride the SAME --clobber upload as the exe (§ 3.5).
 echo "== release-windows: attaching $EXE + .exe.sig + SHA256SUMS + windows SBOM to $TAG =="
@@ -267,7 +172,7 @@ if [ "$UPLOAD_RC" -ne 0 ]; then
     echo "release-windows: the upload exited $UPLOAD_RC — running the read-back gate anyway to report what is actually on the release" >&2
 fi
 
-# --- 8) HARD GATE: read the published asset list back (FIBR-0275, INV-8) ---
+# --- 7) HARD GATE: read the published asset list back (FIBR-0275, INV-8) ---
 # This is the phase that COMPLETES the release, so the expected total is EIGHT:
 # the AppImage + .sig and the linux SBOM from release-linux.sh, plus the .exe +
 # .sig, the windows SBOM, and the merged SHA256SUMS + .sig re-uploaded above.
@@ -283,21 +188,10 @@ fi
 # them as a real publish — which is how this guard first broke both.)
 echo "== release-windows: reading the published asset list back from $TAG =="
 
-ASSET_NAMES=""
-READBACK_OK=0
-for attempt in 1 2 3; do
-    if ASSET_NAMES="$(gh release view "$TAG" --json assets -q '.assets[].name' | sort)"; then
-        READBACK_OK=1
-        break
-    fi
-    echo "release-windows: asset read-back attempt $attempt failed — retrying in 5s" >&2
-    sleep 5
-done
-
 # A read-back that never completed is NOT the same finding as an incomplete
 # release. Distinguishing them keeps the gate from crying wolf on the
 # transient 503s this API hands out.
-if [ "$READBACK_OK" -ne 1 ]; then
+if ! ASSET_NAMES="$(retry gh release view "$TAG" --json assets -q '.assets[].name' | sort)"; then
     echo "release-windows: could not read $TAG's assets back after 3 attempts. The release may well be complete — check with 'gh release view $TAG --json assets' before assuming otherwise." >&2
     exit 1
 fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # May a release script start a FRESH SHA256SUMS for a release that exists but
-# lists none? Called by release-linux.sh and release-windows.sh on that branch.
+# lists none? Called by _build-signed-manifest.sh on that branch.
 #
 #   scripts/_manifest-may-start-fresh.sh <asset-list-file> <other-platform-glob>
 #
@@ -19,7 +19,7 @@ other="$2"
 
 refuse() {
     echo "release: $1 -- a fresh SHA256SUMS would drop the other platform's line." >&2
-    echo "release: re-upload the missing SHA256SUMS first (CLAUDE.md § Cutting a release, the one-file-per-call loop), then re-run." >&2
+    echo "release: re-upload the missing SHA256SUMS first (.claude/rules/release.md, the one-file-per-call loop), then re-run." >&2
     exit 1
 }
 

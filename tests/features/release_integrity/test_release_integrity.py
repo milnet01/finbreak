@@ -5,9 +5,10 @@ build:
 
   * helper-unit (INV-1/2/3a) — run scripts/gen-checksums.sh + the existing
     signing helpers on throwaway fixtures under tmp_path.
-  * source/doc scrape (INV-3b/4/5/6/7) — read the release scripts, the freeze
+  * source/doc scrape (INV-4/5/6/7) — read the release scripts, the freeze
     definitions, and docs/security-model.md and assert the FIBR-0096 substrings
     + structure, mirroring tests/features/windows_build/test_windows_build.py.
+  * executed — the release scripts run in a throwaway repo with stub commands.
 
 No network, no real financial data, no signing key (INV-3a mints a throwaway
 keypair, exactly as test_auto_update.py::test_INV14_signing_scripts_roundtrip).
@@ -238,68 +239,34 @@ def test_INV3a_signed_manifest_roundtrip_and_tamper(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
-# INV-3b — each release script double-verifies against the committed key: the
-# fetched manifest before the merge, the re-signed manifest before the upload.
+# INV-3b — the signed manifest is built by one shared script that verifies twice
+# against the committed key: the fetched manifest before the merge, the re-signed
+# one before it is handed back. Both gates are EXECUTED below (FIBR-0537 block);
+# here, that neither release script can publish without going through them.
 # --------------------------------------------------------------------------- #
-def _manifest_verify_starts(text: str) -> list[int]:
-    """Offsets of each heredoc that VERIFIES ``SHA256SUMS`` against the key.
-
-    Anchored to the verify block itself -- the ``python3 -`` heredoc fed the
-    manifest and its ``.sig``, whose body loads ``RELEASE_PUBLIC_KEY_B64`` and
-    calls ``.verify(`` -- not to the two names appearing anywhere in a range.
-    The looser form passed with the anti-laundering block deleted, because an
-    ``rm -f`` of the same files and the AppImage verify also name them (full
-    audit 2026-09-27, row 6).
-    """
-    starts = []
-    for match in re.finditer(
-        r'python3 - "\$DIST/SHA256SUMS" "\$DIST/SHA256SUMS\.sig" <<\'PY\'\n(.*?)\nPY\n',
-        text,
-        re.DOTALL,
-    ):
-        body = match.group(1)
-        if "RELEASE_PUBLIC_KEY_B64" in body and ".verify(" in body:
-            starts.append(match.start())
-    return starts
-
-
 @pytest.mark.parametrize(
-    "script", [_RELEASE_LINUX, _RELEASE_WINDOWS], ids=lambda p: p.name
+    ("script", "artifact", "other"),
+    [
+        (_RELEASE_LINUX, "$DIST/$APPIMAGE", "*.exe"),
+        (_RELEASE_WINDOWS, "$DIST/$EXE", "*.AppImage"),
+    ],
+    ids=lambda v: getattr(v, "name", v),
 )
-def test_INV3b_double_verify_gate_bound_to_position(script):
+def test_INV3b_nothing_is_published_before_both_signature_gates(
+    script, artifact, other
+):
+    """The artifact's signature, then the manifest, then the upload. The glob
+    names the OTHER platform: with this one's own, a lost manifest goes unseen."""
     text = script.read_text()
-
-    merge = re.search(r"^\s*scripts/gen-checksums\.sh ", text, re.MULTILINE)
-    assert merge is not None, f"{script.name}: no gen-checksums.sh merge call"
-    merge_i = merge.start()
-
-    # the gh release command that publishes the manifest
-    upload_i = None
-    for block in _gh_release_blocks(text):
-        if "SHA256SUMS" in block:
-            upload_i = text.index(block)
-            break
-    assert upload_i is not None, (
-        f"{script.name}: no gh release command carries SHA256SUMS"
-    )
-    assert merge_i < upload_i, f"{script.name}: the merge must precede the upload"
-
-    verifies = _manifest_verify_starts(text)
-
-    # gate 1 — the FETCHED SHA256SUMS.sig verified against the committed key
-    # BEFORE the merge (§ 3.3 step 3, anti-laundering). Bound to the verify block
-    # itself and its position: deleting it leaves no verify before the merge.
-    assert any(i < merge_i for i in verifies), (
-        f"{script.name}: no fetched-manifest verify gate (SHA256SUMS.sig vs "
-        "RELEASE_PUBLIC_KEY_B64) before the gen-checksums.sh merge"
-    )
-
-    # gate 2 — the RE-SIGNED SHA256SUMS.sig verified against the committed key
-    # BEFORE the upload (§ 3.3 step 6). Bound to the merge->upload window.
-    assert any(merge_i < i < upload_i for i in verifies), (
-        f"{script.name}: no re-signed-manifest verify gate (SHA256SUMS.sig vs "
-        "RELEASE_PUBLIC_KEY_B64) between the merge and the gh release upload"
-    )
+    steps = [
+        f'\npython3 scripts/_verify-signature.py "{artifact}"\n',
+        f'\nscripts/_build-signed-manifest.sh "$TAG" "{artifact}" \'{other}\'\n',
+        _gh_release_blocks(text)[0],
+    ]
+    missing = [step for step in steps if step not in text]
+    assert not missing, f"{script.name}: not called as expected: {missing}"
+    positions = [text.index(step) for step in steps]
+    assert positions == sorted(positions), f"{script.name}: out of order: {positions}"
 
 
 # --------------------------------------------------------------------------- #
@@ -721,6 +688,9 @@ def _git(cwd: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+_LINUX_COMMAND = ("scripts/release-linux.sh",)
+
+
 def _release_sandbox(tmp_path: Path) -> Path:
     """A clone whose origin is a local bare repo, carrying just enough for
     release-linux.sh's preconditions: every version-bearing file at 1.2.3, the
@@ -754,6 +724,8 @@ def _release_sandbox(tmp_path: Path) -> Path:
         "_read-version.sh",
         "_manifest-may-start-fresh.sh",
         "_manifest-names-published.sh",
+        "_verify-signature.py",
+        "_build-signed-manifest.sh",
     ):
         (work / "scripts" / name).write_bytes((_SCRIPTS / name).read_bytes())
     for script in (work / "scripts").iterdir():
@@ -778,7 +750,9 @@ def _tag_head(work: Path) -> None:
     _git(work, "push", "-q", "origin", "v1.2.3")
 
 
-def _run_release(work: Path, key: str = "unused") -> subprocess.CompletedProcess[str]:
+def _run_release(
+    work: Path, key: str = "unused", command: tuple[str, ...] = _LINUX_COMMAND
+) -> subprocess.CompletedProcess[str]:
     import os
     import sys
 
@@ -792,7 +766,7 @@ def _run_release(work: Path, key: str = "unused") -> subprocess.CompletedProcess
         "FINBREAK_SIGNING_KEY": key,
     }
     return subprocess.run(
-        ["scripts/release-linux.sh"],
+        command,
         cwd=work,
         env=env,
         capture_output=True,
@@ -1063,24 +1037,6 @@ def test_a_release_without_sha256sums_starts_fresh_only_when_unambiguous(
     assert (_may_start_fresh(tmp_path, assets, other) == 0) is fresh
 
 
-@pytest.mark.parametrize(
-    ("script", "other"),
-    [(_RELEASE_LINUX, "'*.exe'"), (_RELEASE_WINDOWS, "'*.AppImage'")],
-    ids=lambda v: getattr(v, "name", v),
-)
-def test_both_release_scripts_ask_the_guard_before_a_fresh_manifest(script, other):
-    """The guard does nothing unless both scripts call it on the existing-release
-    branch that finds no SHA256SUMS, naming the OTHER platform's artifact."""
-    text = script.read_text()
-    call = f'scripts/_manifest-may-start-fresh.sh "$VIEW_ASSETS" {other}'
-    assert call in text, f"{script.name} does not call the guard as {call}"
-    listed = text.index('if grep -qx SHA256SUMS "$VIEW_ASSETS"; then')
-    not_found = text.index('elif grep -qi "release not found" "$VIEW_ERR"; then')
-    assert listed < text.index(call) < not_found, (
-        f"{script.name}: the guard must sit on the existing-release branch"
-    )
-
-
 def test_build_smoke_prints_no_hand_publish_recipe():
     """Full audit 2026-09-27 row 43 — every release-linux.sh run printed, part
     way through, a `gh release create` attaching two of the eight assets: the
@@ -1247,3 +1203,70 @@ def test_FIBR0508_both_readbacks_compare_the_manifest_with_the_assets():
         found = _post_publish_readback(script.read_text())
         assert found is not None
         assert 'scripts/_manifest-names-published.sh "$DIST/SHA256SUMS"' in found[1]
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0537 — scripts/_build-signed-manifest.sh, EXECUTED: each way it must refuse.
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("damage", "refusal"),
+    [
+        ("edit the manifest", "SHA256SUMS FAILED SIGNATURE VERIFICATION"),
+        ("drop its signature", "has no .sig"),
+        ("drop the manifest", "carries SHA256SUMS.sig but no SHA256SUMS"),
+    ],
+)
+def test_FIBR0537_an_unverifiable_published_manifest_is_never_re_signed(
+    tmp_path, damage, refusal
+):
+    """INV-3b, first gate: re-signing a manifest someone altered would give the
+    altered line a valid signature."""
+    work, key = _publish_sandbox(tmp_path)
+    assert _run_release(work, str(key)).returncode == 0, "precondition"
+    release = tmp_path / "release"
+    sums, sig = release / "SHA256SUMS", release / "SHA256SUMS.sig"
+    if damage == "edit the manifest":
+        sums.write_text(sums.read_text() + f"{'0' * 64}  finbreak-1.2.3-x86_64.exe\n")
+    else:
+        (sig if damage == "drop its signature" else sums).unlink()
+    before = {p.name: p.read_bytes() for p in release.iterdir()}
+
+    result = _run_release(work, str(key))
+
+    assert result.returncode != 0
+    assert refusal in result.stderr, result.stderr
+    assert {p.name: p.read_bytes() for p in release.iterdir()} == before
+
+
+def test_FIBR0537_a_manifest_signed_with_another_key_is_refused(tmp_path):
+    """INV-3b, second gate: the re-signed manifest is checked with the committed
+    key, so signing with the wrong one never reaches the upload."""
+    work, _ = _publish_sandbox(tmp_path)
+    other_key = tmp_path / "other.key"
+    _load_script("gen-signing-key.py").generate_keypair(other_key)
+    artifact = work / "dist" / "finbreak-1.2.3-x86_64.AppImage"
+    artifact.parent.mkdir()
+    artifact.write_bytes(b"appimage")
+
+    result = _run_release(
+        work,
+        str(other_key),
+        ("scripts/_build-signed-manifest.sh", "v1.2.3", str(artifact), "*.exe"),
+    )
+
+    assert (artifact.parent / "SHA256SUMS.sig").exists(), "precondition: it signed"
+    assert result.returncode != 0
+    assert "SHA256SUMS FAILED SIGNATURE VERIFICATION" in result.stderr, result.stderr
+
+
+def test_FIBR0537_an_unreadable_release_is_not_a_fresh_start(tmp_path):
+    """A server error on the first look at the release must stop the run: a fresh
+    manifest would drop the other platform's line."""
+    work, key = _publish_sandbox(tmp_path)
+    (tmp_path / "flaky-view").write_text("1")
+
+    result = _run_release(work, str(key))
+
+    assert result.returncode != 0
+    assert "503" in result.stderr, result.stderr
+    assert not (tmp_path / "release").exists()

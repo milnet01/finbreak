@@ -3,7 +3,7 @@
 Enforces the FIBR-0096 spec ([`docs/specs/FIBR-0096.md`](../../../docs/specs/FIBR-0096.md)):
 per-release **signed `SHA256SUMS`** manifest + per-platform **CycloneDX SBOM**. No
 real release build is needed — INV-1/2/3a run the checksum + signing helpers on
-throwaway fixtures; INV-3b/4/5/6/7 are source/doc **scrapes** of the release
+throwaway fixtures; INV-3b runs the manifest script against a stub `gh`; INV-4/5/6/7 are source/doc **scrapes** of the release
 scripts, the freeze definitions, and `security-model.md`, mirroring
 `tests/features/windows_build/test_windows_build.py`'s scrape pattern.
 
@@ -28,12 +28,14 @@ lines, the AppImage hash byte-identical — merge, not clobber (§ 3.2).
   signs a helper-produced `SHA256SUMS` via `sign-release.py` → `SHA256SUMS.sig`
   (raw 64-byte Ed25519); it verifies, and a 1-byte edit fails verification —
   mirroring `test_auto_update.py::test_INV14_signing_scripts_roundtrip`.
-- **(b) double gate (source-scrape):** each `release-<platform>.sh` verifies
+- **(b) double gate (executed):** `scripts/_build-signed-manifest.sh` verifies
   against `RELEASE_PUBLIC_KEY_B64` at **both** gates — the *fetched*
   `SHA256SUMS.sig` **before** the `gen-checksums.sh` merge (§ 3.3 step 3, the
-  anti-laundering gate) **and** the *re-signed* `SHA256SUMS.sig` **before** the
-  `gh release … SHA256SUMS` upload (§ 3.3 step 6). Each gate is bound to its
-  `SHA256SUMS.sig` subject **and** its position, so deleting **either** fails.
+  anti-laundering gate) **and** the *re-signed* `SHA256SUMS.sig` before it returns
+  (§ 3.3 step 6). An altered or unsigned published manifest, and one signed with
+  another key, are each refused, so deleting **either** gate fails. A scrape binds
+  each `release-<platform>.sh` to verifying its artifact, then calling that script,
+  then uploading.
 
 ## INV-4 — Both release scripts publish the new artifacts
 
@@ -113,7 +115,7 @@ After its publish step (`gh release create` / `gh release upload`), each script:
    swallowed by a `|| true` or an unchecked pipe. A check that runs and is
    then discarded is indistinguishable from no check at all.
 
-**Test surface (source-scrape, mirroring INV-3b/INV-4):** these tests do not
+**Test surface (source-scrape, mirroring INV-4):** these tests do not
 cut a real release. They scrape `scripts/release-linux.sh` and
 `scripts/release-windows.sh` for a `gh release view … --json assets` call
 positioned strictly *after* the script's publish command, then scrape the text
@@ -125,8 +127,7 @@ guard against a real (or faked) GitHub API response, so it cannot prove the
 count comparison or the `.sig`-subject check are *semantically* correct against
 live data — only that the textual shape of all three checks, and of a
 non-swallowed failure path, is present in the right position. That is the same
-limit INV-3b/INV-4 already accept for the double-verify gate and the asset
-list.
+limit INV-4 already accepts for the asset list.
 
 **FIBR-0508, executed rather than scraped:** `release-linux.sh` runs whole against
 a stub `gh`, a stub build and a throwaway key. It refuses a release whose

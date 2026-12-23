@@ -88,7 +88,7 @@ Worth knowing before you run them:
   through `grep`/`tail` while debugging — that masks its exit status and
   a refusal reads as success.
 - **`release-linux.sh` is safe against a release that already exists** —
-  step 7 branches to `gh release upload --clobber`. So a release created
+  its publish step branches to `gh release upload --clobber`. So a release created
   by hand first (as 0.1.21 was) gets its assets and is not duplicated, but
   **assets only**: that branch sets no notes, title or `--latest`, so check those
   with `gh release view` and correct them with `gh release edit`.

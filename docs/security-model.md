@@ -586,7 +586,7 @@ be checkable. Enforcement arrives in step with the code:
   the per-artifact `.sig` (FIBR-0054 INV-4) and this manifest (FIBR-0169), so a
   deleted manifest stops updates rather than weakening them. Falsifiable
   by the FIBR-0096 `release_integrity` suite (the `gen-checksums.sh` +
-  sign/verify roundtrip and the source-scrape of the two verify gates).
+  sign/verify roundtrip and the two verify gates, executed).
 
 ## 6. Tooling that enforces this (harness wired in P01; per-INV tests land with each phase)
 

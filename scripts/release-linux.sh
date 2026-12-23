@@ -5,7 +5,7 @@
 # Run this FIRST, after `cut-release <X.Y.Z> --no-publish` (FIBR-0275). It creates
 # the GitHub release on the vX.Y.Z tag cut-release pushed; on a hand bump with no
 # tag yet, the gh publish step makes the tag REMOTELY — nothing here tags locally —
-# so step 5 fetches it back and the local clone has it too. The companion
+# so step 7 fetches it back and the local clone has it too. The companion
 # scripts/release-windows.sh then builds the Windows .exe against that tag and
 # attaches it to the SAME release.
 #
@@ -15,14 +15,16 @@
 #      clean tree at the commit the tag names (or, before the tag exists, at the
 #      pushed branch tip).
 #   2. scripts/build-release-appimage.sh → freeze + Python-free clean-room proof +
-#      Ed25519-sign → dist/finbreak-<V>-x86_64.AppImage (+ .sig).
+#      Ed25519-sign → dist/finbreak-<V>-x86_64.AppImage (+ .sig) + linux SBOM.
 #   3. HARD GATE: verify the .sig against the committed RELEASE_PUBLIC_KEY_B64 (the
 #      exact key the in-app updater checks) — never publish a release the updater
 #      would reject.
-#   4. Build the signed SHA256SUMS manifest + linux SBOM, then create the vX.Y.Z
-#      GitHub release (non-prerelease, --latest) with the AppImage + .sig + those
-#      supply-chain artifacts, and notes lifted from the CHANGELOG [X.Y.Z] section.
-#   5. Fetch the just-published tag so `git rev-parse vX.Y.Z` resolves locally,
+#   4. Build the signed SHA256SUMS manifest (scripts/_build-signed-manifest.sh).
+#   5. Create the vX.Y.Z GitHub release (non-prerelease, --latest) with the
+#      AppImage + .sig, the manifest + .sig and step 2's linux SBOM, and notes
+#      lifted from the CHANGELOG [X.Y.Z] section.
+#   6. HARD GATE: read the published asset list back.
+#   7. Fetch the just-published tag so `git rev-parse vX.Y.Z` resolves locally,
 #      and print its sha.
 #
 # Prerequisites: the project venv ACTIVE (`. .venv/bin/activate` — cryptography is
@@ -40,7 +42,7 @@ DIST="$ROOT/dist"
 APPIMAGE="finbreak-$VERSION-x86_64.AppImage"
 echo "== release-linux: version $VERSION (tag $TAG) =="
 
-# --- preconditions --------------------------------------------------------
+# --- 1) preconditions -----------------------------------------------------
 command -v gh >/dev/null 2>&1 || { echo "release-linux: gh CLI not on PATH" >&2; exit 1; }
 python3 -c "import cryptography" 2>/dev/null || {
     echo "release-linux: activate the venv first (. .venv/bin/activate) — cryptography is needed to sign/verify" >&2; exit 1; }
@@ -66,11 +68,8 @@ flock -n 9 || { echo "release-linux: another release run holds $LOCK — wait fo
 
 [ -z "$(git status --porcelain)" ] || { echo "release-linux: working tree is dirty — commit + push the bump first" >&2; exit 1; }
 
-# The message above says PUSH, and the check above only tested COMMITTED. Step 7
-# creates the tag on the REMOTE, off the remote's HEAD — so a committed but
-# unpushed bump passed this gate and then tagged the PRE-bump commit, publishing
-# assets built from a version the tag does not point at. Nothing caught it
-# (FIBR-0327).
+# The bump must be PUSHED too, not only committed: the tag lives on the REMOTE,
+# and it can only name a commit the remote has (FIBR-0327).
 #
 # Fetch first: without it @{u} is whatever this clone last saw, so the comparison
 # answers a stale question. A fetch failure is fatal here rather than skipped —
@@ -85,7 +84,7 @@ git fetch --quiet origin || { echo "release-linux: could not fetch origin — ca
 #     asked -- a detached checkout of the tag is the fix for a mismatch, and it
 #     has no upstream.
 #   - No tag yet: HEAD must be the pushed tip (not ahead, not behind), and the
-#     release is created with --target "$HEAD_SHA" below, so the tag lands here.
+#     release is created with --target "$HEAD_SHA" in step 5, so the tag lands here.
 HEAD_SHA="$(git rev-parse HEAD)"
 # Every tag, matched exactly below: a pattern argument would drop the "^{}" line.
 TAG_REFS="$(git ls-remote --tags origin)" || { echo "release-linux: could not list origin's tags — cannot tell what $TAG names" >&2; exit 1; }
@@ -99,34 +98,25 @@ else
     [ "$HEAD_SHA" = "$(git rev-parse '@{u}')" ] || { echo "release-linux: HEAD is not the pushed branch tip (behind it, or on another branch) — the release would be tagged on a commit this build did not come from." >&2; exit 1; }
 fi
 
-# --- 1) build + clean-room + sign the AppImage ----------------------------
+# --- 2) build + clean-room + sign the AppImage ----------------------------
 echo "== release-linux: building + clean-rooming + signing the AppImage (a few minutes) =="
 scripts/build-release-appimage.sh
 
 [ -f "$DIST/$APPIMAGE" ]     || { echo "release-linux: $APPIMAGE was not produced" >&2; exit 1; }
 [ -f "$DIST/$APPIMAGE.sig" ] || { echo "release-linux: $APPIMAGE.sig was not produced — signing failed?" >&2; exit 1; }
 
-# --- 2) HARD GATE: verify the signature against the committed public key ---
+# --- 3) HARD GATE: verify the signature against the committed public key ---
 echo "== release-linux: verifying the signature against RELEASE_PUBLIC_KEY_B64 =="
-PYTHONPATH="$ROOT/src" python3 - "$DIST/$APPIMAGE" "$DIST/$APPIMAGE.sig" <<'PY'
-import base64, sys
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from finbreak.services.update_key import RELEASE_PUBLIC_KEY_B64
+python3 scripts/_verify-signature.py "$DIST/$APPIMAGE"
 
-pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY_B64))
-artifact, sig = sys.argv[1], sys.argv[2]
-try:
-    with open(artifact, "rb") as a, open(sig, "rb") as s:
-        pub.verify(s.read(), a.read())
-except InvalidSignature:
-    sys.exit("release-linux: SIGNATURE VERIFICATION FAILED — refusing to publish")
-print("release-linux: signature verified against the committed public key")
-PY
+# --- 4) signed SHA256SUMS manifest -----------------------------------------
+scripts/_build-signed-manifest.sh "$TAG" "$DIST/$APPIMAGE" '*.exe'
 
-# --- 3) release notes from the CHANGELOG section --------------------------
+# --- 5) publish (non-prerelease so /releases/latest resolves) -------------
+VIEW_ERR="$(mktemp)"
 NOTES="$(mktemp)"
-trap 'rm -f "$NOTES"' EXIT
+trap 'rm -f "$VIEW_ERR" "$NOTES"' EXIT
+# The notes are the CHANGELOG section for this version.
 awk -v ver="$VERSION" '
     $0 ~ ("^## \\[" ver "\\]") { grab = 1; next }
     grab && /^## \[/           { exit }
@@ -134,98 +124,8 @@ awk -v ver="$VERSION" '
 ' CHANGELOG.md > "$NOTES"
 [ -s "$NOTES" ] || echo "Release $VERSION." > "$NOTES"
 
-# --- 4) SHA256SUMS manifest: clean → fetch → verify → merge → sign → verify ---
-# (§ 3.3). Symmetric with release-windows.sh so re-running either script in any
-# order re-derives the union of the published lines and never regresses the
-# manifest to a single platform.
-echo "== release-linux: building the signed SHA256SUMS manifest =="
-
-# Step 1 — start clean (INV-4): a stale SHA256SUMS from a PREVIOUS version must
-# not leak phantom basenames into this release's merge.
-rm -f "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig"
-
-# Step 2 — fetch the current manifest, guided by the release and FAILING CLOSED
-# on ambiguity. release-not-found is the legitimate first-publish case (→ start
-# fresh); ANY other gh failure (network/API flake on view OR download) must
-# abort, never be read as "no prior manifest" — else the --clobber upload below
-# would REGRESS a complete manifest back to a single platform.
-VIEW_ERR="$(mktemp)"
-VIEW_ASSETS="$(mktemp)"
-trap 'rm -f "$NOTES" "$VIEW_ERR" "$VIEW_ASSETS"' EXIT
-if gh release view "$TAG" --json assets --jq '.assets[].name' >"$VIEW_ASSETS" 2>"$VIEW_ERR"; then
-    if grep -qx SHA256SUMS "$VIEW_ASSETS"; then
-        echo "== release-linux: fetching the published SHA256SUMS to merge into =="
-        gh release download "$TAG" -p SHA256SUMS -p SHA256SUMS.sig -D "$DIST" || {
-            echo "release-linux: could not download the published SHA256SUMS — aborting (won't regress the manifest to one platform)" >&2; exit 1; }
-        # Step 3 — VERIFY the fetched manifest against the committed key BEFORE
-        # trusting its carried line (the anti-laundering gate). Refuse on a
-        # missing .sig or a signature mismatch: present-but-unverifiable is
-        # tampering, not a fresh start. Without this the re-sign in step 5 would
-        # launder a tampered carried line into a freshly-valid signature.
-        [ -f "$DIST/SHA256SUMS.sig" ] || { echo "release-linux: published SHA256SUMS has no .sig — refusing to merge an unverifiable manifest" >&2; exit 1; }
-        echo "== release-linux: verifying the fetched SHA256SUMS against RELEASE_PUBLIC_KEY_B64 =="
-        PYTHONPATH="$ROOT/src" python3 - "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig" <<'PY'
-import base64, sys
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from finbreak.services.update_key import RELEASE_PUBLIC_KEY_B64
-
-pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY_B64))
-manifest, sig = sys.argv[1], sys.argv[2]
-try:
-    with open(manifest, "rb") as m, open(sig, "rb") as s:
-        pub.verify(s.read(), m.read())
-except InvalidSignature:
-    sys.exit("release-linux: FETCHED SHA256SUMS FAILED VERIFICATION — refusing to merge (won't launder a tampered manifest)")
-print("release-linux: fetched SHA256SUMS verified against the committed public key")
-PY
-    else
-        # The release exists and lists no manifest. That is a fresh start only
-        # when nothing says one was ever published (full audit 2026-09-27 row 42).
-        scripts/_manifest-may-start-fresh.sh "$VIEW_ASSETS" '*.exe'
-        echo "== release-linux: release $TAG has no SHA256SUMS yet — starting a fresh one =="
-    fi
-elif grep -qi "release not found" "$VIEW_ERR"; then
-    echo "== release-linux: no existing release $TAG — starting a fresh SHA256SUMS =="
-else
-    echo "release-linux: 'gh release view' failed (not a release-not-found) — aborting rather than risk regressing SHA256SUMS:" >&2
-    cat "$VIEW_ERR" >&2
-    exit 1
-fi
-
-# Step 4 — merge this phase's line (the AppImage): the helper keeps the fetched
-# other-platform line and adds/replaces only the AppImage basename (§ 3.2).
-echo "== release-linux: adding the AppImage to SHA256SUMS =="
-scripts/gen-checksums.sh "$DIST/SHA256SUMS" "$DIST/$APPIMAGE"
-
-# Step 5 — sign the FINAL merged bytes (never reuse a fetched sig; INV-3).
-echo "== release-linux: signing SHA256SUMS with the release key =="
-python3 scripts/sign-release.py "$DIST/SHA256SUMS"
-[ -f "$DIST/SHA256SUMS.sig" ] || { echo "release-linux: SHA256SUMS.sig was not produced — signing failed?" >&2; exit 1; }
-
-# Step 6 — HARD GATE: verify the re-signed SHA256SUMS.sig against the committed
-# key before publishing, exactly as the binary is gated above. A Kind: security
-# item must not publish a signature its own committed key rejects.
-echo "== release-linux: verifying SHA256SUMS.sig against RELEASE_PUBLIC_KEY_B64 =="
-PYTHONPATH="$ROOT/src" python3 - "$DIST/SHA256SUMS" "$DIST/SHA256SUMS.sig" <<'PY'
-import base64, sys
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from finbreak.services.update_key import RELEASE_PUBLIC_KEY_B64
-
-pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(RELEASE_PUBLIC_KEY_B64))
-manifest, sig = sys.argv[1], sys.argv[2]
-try:
-    with open(manifest, "rb") as m, open(sig, "rb") as s:
-        pub.verify(s.read(), m.read())
-except InvalidSignature:
-    sys.exit("release-linux: SHA256SUMS SIGNATURE VERIFICATION FAILED — refusing to publish")
-print("release-linux: SHA256SUMS signature verified against the committed public key")
-PY
-
-# --- 7) publish (non-prerelease so /releases/latest resolves) -------------
-# Step 7 — the manifest, its sig, and the linux SBOM ride the SAME asset list as
-# the AppImage; --clobber replaces any prior manifest with this merged, re-signed one.
+# The manifest, its sig, and the linux SBOM ride the SAME asset list as the
+# AppImage; --clobber replaces any prior manifest with the merged, re-signed one.
 # The upload's exit status is CAPTURED rather than left to `set -e`. --clobber
 # deletes each existing asset before replacing it, so a failure part-way down the
 # list leaves the release SHORT, not unchanged — which is exactly the state the
@@ -255,7 +155,7 @@ if [ "$UPLOAD_RC" -ne 0 ]; then
     echo "release-linux: the publish step exited $UPLOAD_RC — running the read-back gate anyway to report what is actually on the release" >&2
 fi
 
-# Step 7a — HARD GATE: read the published asset list back (FIBR-0275, INV-8).
+# --- 6) HARD GATE: read the published asset list back (FIBR-0275, INV-8) ---
 # v0.1.20 published with ZERO assets and nothing noticed for ten days, while
 # README § Install and the in-app updater both resolve to the release page.
 # This cannot be a pre-flight: the assets do not exist until the tag does.
@@ -301,7 +201,7 @@ ASSET_COUNT=${#PUBLISHED[@]}
 # check does not: after the Windows phase the release carries eight assets, so
 # a repair re-run of THIS script uploads correctly and then exits 1 with
 # "carries 8 asset(s), expected 5" — a successful run reported as a failure,
-# which is the hazard guarded against 60 lines below. Naming the five we are
+# the hazard the tag fetch in step 7 also avoids. Naming the five we are
 # responsible for still catches the zero-asset case v0.1.20 shipped.
 MISSING=()
 for want in "$APPIMAGE" "$APPIMAGE.sig" SHA256SUMS SHA256SUMS.sig "finbreak-$VERSION-linux.cdx.json"; do
@@ -364,9 +264,9 @@ if [ "$UPLOAD_RC" -ne 0 ]; then
     exit 1
 fi
 
-# Step 8 — bring the tag home. The publish step above creates the ref on the
-# REMOTE only (nothing in this script tags locally), so without this the local
-# clone has no $TAG: `git rev-parse $TAG` and a re-run from `git checkout $TAG`
+# --- 7) bring the tag home ------------------------------------------------
+# The publish step creates the ref on the REMOTE only (nothing in this script
+# tags locally), so without this the local clone has no $TAG: `git rev-parse $TAG` and a re-run from `git checkout $TAG`
 # fail on a tag that demonstrably exists on GitHub. Non-fatal: the release is
 # already published, so a fetch hiccup must not exit non-zero and read as a
 # failed release.

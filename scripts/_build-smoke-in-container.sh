@@ -8,7 +8,7 @@
 # older-than-host glibc (~2.36), which bounds the artifact's floor below the
 # debian:13-slim test target (FIBR-0003 INV-2/INV-4).
 #
-# Reads FREEZE_NAME / APPIMAGE from the environment; writes both artifacts to /out
+# Reads FREEZE_NAME / APPIMAGE / VERSION from the environment; writes both artifacts to /out
 # (a host bind-mount). /src is a read-only copy of the project's tracked files
 # (FIBR-0495), so nothing gitignored is bundled; /cache persists the
 # fetched appimagetool between runs.
@@ -76,6 +76,8 @@ python -m pip install --quiet --upgrade pip
 # fail writing egg-info into the read-only /src mount. PyInstaller is a build
 # tool (pyproject `build` group), installed separately.
 mapfile -t RUNTIME_DEPS < <(python -c "import tomllib; [print(d) for d in tomllib.load(open('/src/pyproject.toml','rb'))['project']['dependencies']]")
+# VERSION is also the release-mode switch: build-smoke.sh sets it only for
+# --release, so an empty one means the self-test smoke, which ships no SBOM.
 if [ -n "${VERSION:-}" ]; then
     # RELEASE MODE (FIBR-0096 § 3.4) — generate a CycloneDX SBOM of the bundled
     # runtime closure. Split the combined install so the SBOM reflects the runtime
@@ -178,9 +180,9 @@ echo "-- fetching appimagetool --"
 # ci.yml states this project's own rule for exactly this hazard -- "a tag is
 # mutable: whoever controls the action repo can repoint v7 and it lands in a
 # finbreak build" -- and this is the tool that BUILDS the AppImage users
-# download. It was worse than the `uses:` case it argues about: the cache test
-# below never re-checks, so a poisoned tool would persist across every future
-# release.
+# download. It is worse than the `uses:` case it argues about: the cached copy
+# serves every future release, so the digest is checked on every run, not only
+# after a download.
 #
 # Digest taken from a download on 2026-08-31; upstream publishes no checksums
 # file for this asset, so it attests that the bytes have not changed since,
