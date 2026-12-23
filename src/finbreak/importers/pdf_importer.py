@@ -68,14 +68,17 @@ _TOO_BIG = UserMessage(
 )
 
 
+_UNREADABLE = UserMessage(
+    QT_TRANSLATE_NOOP(
+        "Refusal", "couldn't read this PDF — try your bank's CSV or OFX export"
+    )
+)
+
+
 class PdfRefusal(ValueError):
     """A refusal of ours, whose message is written for the user. Only these pass
     the untrusted-PDF boundary as they are; any other ``ValueError`` raised inside
     it is the PDF library's own, internal text, and is replaced (FIBR-0405)."""
-
-
-class _TooBig(PdfRefusal):
-    """The decoded-size refusal, told apart from a stream that will not decode."""
 
 
 # A cell may be an empty ``str`` or ``None`` depending on table settings; both
@@ -279,14 +282,7 @@ def read_untrusted[T](read: Callable[[], T]) -> T:
     except PdfRefusal:
         raise
     except Exception as exc:
-        raise ValueError(
-            UserMessage(
-                QT_TRANSLATE_NOOP(
-                    "Refusal",
-                    "couldn't read this PDF — try your bank's CSV or OFX export",
-                )
-            )
-        ) from exc
+        raise ValueError(_UNREADABLE) from exc
 
 
 def _normalise_to_plaintext(raw: bytes, password: str | None) -> bytes:
@@ -328,10 +324,10 @@ def _refuse_a_compression_bomb(pdf: pikepdf.Pdf) -> None:
     never whole, and charged at its decoded size. Two readers decode the same
     streams later, qpdf while saving and pdfminer while reading, and both
     forgive more than a strict decoder does. So each filter is decoded the way
-    they decode it, and a stream that still will not decode is refused when a
-    filter after the failure could inflate it (FIBR-0494). What this cannot
-    reach is qpdf's own decoding while ``pikepdf.open`` parses the file (object
-    and cross-reference streams), which happens first.
+    they decode it, and a stream that still will not decode is refused when any
+    filter follows the failure (FIBR-0494). What this cannot reach is qpdf's
+    own decoding while ``pikepdf.open`` parses the file (object and
+    cross-reference streams), which happens first.
     """
     remaining = _MAX_DECODED_BYTES
     images = _read_only_as_images(pdf)
@@ -343,7 +339,7 @@ def _refuse_a_compression_bomb(pdf: pikepdf.Pdf) -> None:
         )
         remaining -= len(data)
         if remaining < 0:
-            raise _TooBig(_TOO_BIG)
+            raise PdfRefusal(_TOO_BIG)
 
 
 _CONTAINERS = (pikepdf.Dictionary, pikepdf.Array, pikepdf.Stream)
@@ -409,11 +405,6 @@ def _read_only_as_images(pdf: pikepdf.Pdf) -> set[tuple[int, int]]:
     }
 
 
-_UNREADABLE = UserMessage(
-    QT_TRANSLATE_NOOP(
-        "Refusal", "couldn't read this PDF — try your bank's CSV or OFX export"
-    )
-)
 # pdfminer passes these through undecoded, so a filter after one would inflate
 # data nothing here measured. No real PDF chains a filter after an image filter.
 _IMAGE_FILTERS = frozenset({"/DCTDecode", "/DCT", "/JPXDecode", "/JBIG2Decode"})
@@ -438,7 +429,9 @@ def _decode_within(
     budget: int,
     is_image: bool,
 ) -> bytes:
-    """``data`` decoded as far as it can be measured, within ``budget``."""
+    """``data`` decoded as far as it can be measured. Refused past ``budget``,
+    when any filter follows an image filter, an unknown one or a decode failure,
+    and for a CCITT filter on a stream that is not read only as an image."""
     for index, (name, parms) in enumerate(filters):
         last = index == len(filters) - 1
         if name in _IMAGE_FILTERS or (name in _CCITT and is_image):
@@ -502,7 +495,7 @@ _INFLATE_STEP = 64 * 1024
 
 
 def _inflate_capped(data: bytes, cap: int) -> bytes:
-    """``data`` inflated, or ``_TooBig`` once it passes ``cap`` bytes. A stream
+    """``data`` inflated, or refused once it passes ``cap`` bytes. A stream
     that goes bad raises ``_BrokenFlate`` with what it inflated to before the
     fault: qpdf reads that much, and pdfminer keeps all of it when the fault is
     in the checksum at the end (FIBR-0545)."""
@@ -528,12 +521,12 @@ def _inflate_capped(data: bytes, cap: int) -> bytes:
 
 
 def _inflate_step(inflater: zlib._Decompress, data: bytes, room: int) -> bytes:
-    """What ``data`` inflates to, or ``_TooBig`` once that passes ``room``."""
+    """What ``data`` inflates to, or a refusal once that passes ``room``."""
     out = bytearray()
     while data and not inflater.eof:
         out += inflater.decompress(data, room - len(out) + 1)
         if len(out) > room:
-            raise _TooBig(_TOO_BIG)
+            raise PdfRefusal(_TOO_BIG)
         data = inflater.unconsumed_tail
     return bytes(out)
 
@@ -548,11 +541,17 @@ def _early_change(parms: pikepdf.Object | None) -> int:
     return 1
 
 
+# LZW codes above the 256 byte values: two controls, then the table's entries.
+_LZW_CLEAR = 256
+_LZW_END = 257
+_LZW_FIRST_ENTRY = 258
+
+
 def _lzw_capped(data: bytes, cap: int, early_change: int) -> bytes:
-    """``data`` LZW-decoded (9- to 12-bit codes), or ``_TooBig`` once it passes
-    ``cap`` bytes. A code that cannot be decoded ends the data, as in
+    """``data`` LZW-decoded (9- to 12-bit codes), or refused once it
+    passes ``cap`` bytes. A code that cannot be decoded ends the data, as in
     pdfminer."""
-    table = [bytes([i]) for i in range(256)] + [b"", b""]
+    table = [bytes([i]) for i in range(256)] + [b"", b""]  # the controls' slots
     out = bytearray()
     previous: bytes | None = None
     width, buffer, held = 9, 0, 0
@@ -563,13 +562,13 @@ def _lzw_capped(data: bytes, cap: int, early_change: int) -> bytes:
             held -= width
             code = buffer >> held
             buffer &= (1 << held) - 1
-            if code == 256:
-                del table[258:]
+            if code == _LZW_CLEAR:
+                del table[_LZW_FIRST_ENTRY:]
                 previous, width = None, 9
                 continue
-            if code == 257:
+            if code == _LZW_END:
                 return bytes(out)
-            if code < len(table) and code != 256:
+            if code < len(table):
                 entry = table[code]
             elif code == len(table) and previous is not None:
                 entry = previous + previous[:1]
@@ -580,7 +579,7 @@ def _lzw_capped(data: bytes, cap: int, early_change: int) -> bytes:
             previous = entry
             out += entry
             if len(out) > cap:
-                raise _TooBig(_TOO_BIG)
+                raise PdfRefusal(_TOO_BIG)
             size = len(table) + early_change
             width = (
                 9 if size < 512 else 10 if size < 1024 else 11 if size < 2048 else 12
@@ -599,7 +598,7 @@ def _lzw_as_read(data: bytes, cap: int, early_change: int) -> bytes:
 
 
 def _run_length_capped(data: bytes, cap: int) -> bytes:
-    """``data`` RunLength-decoded, or ``_TooBig`` once it passes ``cap`` bytes."""
+    """``data`` RunLength-decoded, or refused once it passes ``cap`` bytes."""
     out = bytearray()
     index = 0
     while index < len(data):
@@ -614,7 +613,7 @@ def _run_length_capped(data: bytes, cap: int) -> bytes:
             out += data[index : index + 1] * (257 - length)
             index += 1
         if len(out) > cap:
-            raise _TooBig(_TOO_BIG)
+            raise PdfRefusal(_TOO_BIG)
     return bytes(out)
 
 
