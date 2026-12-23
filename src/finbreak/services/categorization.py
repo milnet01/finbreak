@@ -199,8 +199,8 @@ def recategorize_auto_rows(conn: dbapi2.Connection, *, min_txn_id: int = 0) -> i
     the toggle-gated built-in library; write only the rows that change; return that
     changed count (INV-1/INV-4/INV-10/INV-13). Commit-free — the caller
     (``apply_rules`` / ``commit_import`` / the delete cascade) owns the transaction.
-    When the library is off, ``entries`` is empty → every previously-``'library'`` row
-    recomputes to ``(None, None)`` (reverted to Uncategorised, INV-7).
+    When the library is off, ``entries`` is empty, so a ``'library'`` row in that
+    range is re-filed by the rules alone, else reverted to Uncategorised (INV-7).
 
     ``min_txn_id`` defaults to 0, i.e. the whole vault — what "Apply now" and the
     delete cascade both mean. ``commit_import`` passes the largest id that existed
@@ -322,8 +322,9 @@ class CategorizationService:
 
     def set_library_enabled(self, enabled: bool) -> None:
         """Persist the library toggle (FIBR-0139 INV-7) via ``SettingsRepository``,
-        which owns its commit. Stored as the string ``"true"``/``"false"``. Takes
-        effect on the next import / Apply — toggling does not itself re-file."""
+        which owns its commit. Stored as the string ``"true"``/``"false"``. Toggling
+        re-files nothing: an import uses the new value for its own rows, and only
+        Apply or a category delete revisits the existing ones (FIBR-0213)."""
         SettingsRepository(self._conn).set_many(library_values(enabled))
 
     # -- rule management (each write is one owned transaction) ----------------

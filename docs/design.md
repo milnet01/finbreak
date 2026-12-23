@@ -13,8 +13,8 @@
 ## Architecture
 
 A layered desktop app. The UI never touches storage directly — every
-**vault-touching** flow goes through a service layer, then repositories, which own
-the only handle to the encrypted database. This keeps each layer testable in
+**vault-touching** flow goes through a service layer, then repositories, which hold
+nearly all the SQL. This keeps each layer testable in
 isolation (services tested with an in-memory repo; importers tested with sample
 files). The `Svc --> Repo` arrow below is representative, not universal: the opt-in
 updater (`UpdateService`, FIBR-0054) never touches the vault at all — it reads the
@@ -67,7 +67,7 @@ flowchart TB
         RuleRepo[Rules]
         ProfRepo[Import profiles]
         StmtRepo[Statement periods]
-        SetRepo[Settings + secrets]
+        SetRepo[Settings]
     end
 
     Repo --> DB[(SQLCipher DB<br/>AES-256, per-OS-user)]
@@ -163,9 +163,21 @@ per-row parse errors and the statement's coverage period (start/end). Adding a
 new format = adding one importer; nothing else changes. (CSV is the first
 implementor — see FIBR-0007.)
 
-**Repository layer** — the only code that touches SQL. One repository per
-aggregate (Accounts, Transactions, Categories, Rules, Import profiles, Statement
-periods, Settings & secrets). Main responsibility: persistence, nothing else.
+**Repository layer** — one repository per module in
+`src/finbreak/repositories/`: accounts (which also holds the remembered PDF
+passwords), transactions, categories, categorisation rules, import profiles,
+statement periods, imported files, transfer pairs, recurring verdicts, alert
+dismissals, reporting queries and settings. Main responsibility: persistence,
+nothing else.
+
+The services' data SQL belongs here. Three places outside it run their own,
+besides the schema, vault and backup code:
+
+- `CategoryService.delete_category` issues the `DELETE` itself, because
+  `CategoryRepository.delete` commits and would end the delete's transaction
+  early;
+- `StatementService` reads the statement list;
+- `ReportingService` counts the transactions.
 
 **Storage** — a single SQLCipher database file in the per-OS-user data
 directory (resolved via `QStandardPaths.AppDataLocation`). AES-256, whole-file
@@ -198,9 +210,10 @@ password → PdfExportService renders via the Qt PDF engine → CryptoService/pi
 encrypts → a password-locked PDF is written to a user-chosen location.
 
 **Feedback loop:** any edit (manual category, confirmed/rejected transfer, new
-rule) writes through a repository and emits a Qt signal; subscribed views
-(dashboard, table) refresh. State changes flow one way: UI → service → repo →
-signal → UI.
+rule) writes through a service and a repository. No repository emits a signal: a
+tab re-reads the vault when it is shown, and where something else on screen must
+change at once, the widget emits a Qt signal that the main window acts on. State
+changes flow one way: UI → service → repo.
 
 
 ## Cross-cutting concerns
@@ -257,8 +270,8 @@ support.
 
 ### State management
 
-One unlocked DB connection per session, owned by the repository layer. Views are
-stateless renderers subscribed to repository signals. There is no global mutable
+One unlocked DB connection per session, owned by `Vault`. Views re-read it
+through the services when they refresh. There is no global mutable
 store beyond the DB; "current period" and "current account filter" are view-local
 UI state.
 

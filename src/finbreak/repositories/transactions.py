@@ -1,9 +1,10 @@
 """TransactionRepository — insert and list transaction rows (raw minor units).
 
-Each write is one explicit DB transaction: the INSERT and its ``commit()`` are
-separated so a failure between them rolls back on connection close (FIBR-0004
-INV-4a). Money crosses this layer as the signed integer ``amount_minor``; the
-service layer owns the Decimal ↔ minor-units scaling.
+Only ``add()`` commits, separately from its INSERT, so a failure between the two
+rolls back on connection close (FIBR-0004 INV-4a). Every other write is
+commit-free: the calling service owns the transaction. Money crosses this layer
+as the signed integer ``amount_minor``; the service layer owns the Decimal ↔
+minor-units scaling.
 """
 
 from __future__ import annotations

@@ -238,6 +238,11 @@ Each fixture is chosen so that only the rule under test rejects it.
   Family B statement's joins that statement's period, so the upgrade negates its
   correct rows. A Family B statement over a span a CSV or OFX file created joins
   that file's period, so the upgrade misses it. Same remedy.
+- **Rows a statement delete handed to another statement.** The delete re-stamps
+  `statement_period_id` on rows a surviving statement also covers
+  (`hand_off_covered`, FIBR-0148), and the upgrade selects on that period. A
+  Family B row handed to a CSV or OFX statement is missed; a correct row handed
+  to a Family B statement is negated. Same remedy.
 - **Home-loan rows imported before schema v11** (2026-07-24, FIBR-0171), whose
   period has no stored closing. The upgrade misses them. Same remedy.
 - **Recurring decisions.** `services/recurring.py::detect_recurring` keys a

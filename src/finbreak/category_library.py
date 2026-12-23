@@ -125,8 +125,8 @@ def match_library(
 
 def fold_entries(entries: Sequence[LibraryEntry]) -> list[tuple[str, str]]:
     """``entries`` as ``(normalised pattern, category name)`` pairs, folded ONCE —
-    the library twin of ``categorization.fold_rules``. The shipped library is 113
-    patterns, re-folded for every row before FIBR-0213."""
+    the library twin of ``categorization.fold_rules``, so a recompute does not
+    re-fold every pattern for every row."""
     return [(normalise_text(entry.pattern), entry.category) for entry in entries]
 
 
