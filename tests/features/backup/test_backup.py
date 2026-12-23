@@ -2833,3 +2833,75 @@ def test_FIBR0566_a_failed_tidy_does_not_fail_a_finished_restore(
     assert auth.unlock(bytearray(_M2, "utf-8")), "the restored vault is in place"
     auth.lock()
     assert [p.read_bytes() for p in d.glob("vault.db.*.old")] == [original]
+
+
+def _backup_with_a_damaged_page(tmp_path, *, schema: bool) -> Path:
+    """A ``.fbk`` whose password is right and one of whose pages is damaged: one
+    ``count(*)`` never reads, or one the open itself must read."""
+    src = tmp_path / "srcbig"
+    src.mkdir()
+    auth = _seeded_auth((src / "vault.db", src / "vault.kdf.json"))
+    conn = auth.vault.connection
+    acct = conn.execute("SELECT id FROM accounts LIMIT 1").fetchone()[0]
+    conn.execute(
+        "INSERT INTO transactions"
+        "(account_id, occurred_on, amount_minor, description, created_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (acct, "2026-07-02", -99, "Q" * 60000, "2026-01-01T00:00:00+00:00"),
+    )
+    conn.commit()
+    root = conn.execute(
+        "SELECT rootpage FROM sqlite_master WHERE name = 'schema_version'"
+    ).fetchone()[0]
+    fbk = tmp_path / "whole.fbk"
+    BackupService(auth.vault, auth).export_backup(fbk, _BACKUP_PW)
+    auth.lock()
+    with zipfile.ZipFile(fbk) as zf:
+        db = bytearray(zf.read("vault.db"))
+    at = (root - 1) * 4096 + 100 if schema else len(db) - 100
+    db[at] ^= 0xFF
+    bad = tmp_path / "damaged.fbk"
+    _write_fbk_with_db(fbk, bad, bytes(db))
+    return bad
+
+
+@pytest.mark.parametrize("schema", [False, True], ids=["rows", "read by the open"])
+def test_FIBR0587_a_damaged_backup_is_refused_before_anything_is_replaced(
+    tmp_path, schema
+):
+    """The re-key does not fail on a damaged page. So the restore reported
+    success, and the vault it had put in place would not open."""
+    from finbreak.errors import BackupDamagedError
+
+    bad = _backup_with_a_damaged_page(tmp_path, schema=schema)
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    with pytest.raises(BackupDamagedError):
+        BackupService(auth.vault, auth).restore_backup(bad, _BACKUP_PW, _M2)
+    _assert_unchanged(d, vb, sb)
+    verdict = BackupService(auth.vault, auth).verify_backup(bad, _BACKUP_PW)
+    assert verdict == VerifyResult(False, None, None, "corrupt")
+
+
+def test_FIBR0587_a_wrong_password_is_not_damage(tmp_path):
+    """Under a wrong key every page fails its check."""
+    from finbreak.errors import BackupDamagedError
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    with pytest.raises(BackupError) as caught:
+        BackupService(auth.vault, auth).restore_backup(fbk, "wrong-pass-1", _M2)
+    assert not isinstance(caught.value, BackupDamagedError)
+    _assert_unchanged(d, vb, sb)
+
+
+def test_FIBR0587_a_rekey_that_did_nothing_replaces_nothing(tmp_path, monkeypatch):
+    """``PRAGMA rekey`` reports no failure, so the result is opened before it is
+    installed."""
+    from finbreak.errors import BackupWriteError
+
+    fbk, _snap = _export_from_seed(tmp_path)
+    auth, d, vb, sb = _dest_with_vault(tmp_path)
+    monkeypatch.setattr(Vault, "rekey", lambda _self, _key: None)
+    with pytest.raises(BackupWriteError):
+        BackupService(auth.vault, auth).restore_backup(fbk, _BACKUP_PW, _M2)
+    _assert_unchanged(d, vb, sb)

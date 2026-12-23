@@ -1519,6 +1519,10 @@ No toques ningún archivo de esa carpeta: no borres, muevas ni cambies el nombre
         <translation>Actualización de la bóveda</translation>
     </message>
     <message>
+        <source>finbreak could not finish upgrading how your vault is protected, because part of the vault file is damaged. Nothing was changed and your vault opened as before, but some of your data may be missing. If you have a backup, restore it.</source>
+        <translation>finbreak no pudo terminar de actualizar la protección de tu bóveda porque una parte del archivo de la bóveda está dañada. No se cambió nada y tu bóveda se abrió como antes, pero pueden faltar algunos de tus datos. Si tienes una copia de seguridad, restáurala.</translation>
+    </message>
+    <message>
         <source>Vault locked</source>
         <translation>Bóveda bloqueada</translation>
     </message>
@@ -1672,6 +1676,10 @@ Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
 {folder}
 
 ¿Restaurar de todos modos y eliminar la copia más antigua?</translation>
+    </message>
+    <message>
+        <source>Part of that backup is damaged, so it was not restored and nothing has changed. Use a different backup.</source>
+        <translation>Una parte de esa copia de seguridad está dañada, así que no se restauró y no ha cambiado nada. Usa otra copia de seguridad.</translation>
     </message>
     <message>
         <source>Backup restored</source>

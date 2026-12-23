@@ -607,6 +607,16 @@ every credential, account and transaction here is synthetic
   *Test:* `test_settings_flows.py`, the `test_FIBR0582_` tests.
   Source: FIBR-0582.
 
+- **INV-35** — What stops an unlock is named for what it is. A page the disk
+  will not give is the disk's, wherever it is met. A damaged page under a key
+  that fits is damage, never a wrong password, and an upgrade it stops says so.
+  A settings file the machine could not read is not called damaged. Where
+  nothing opens, a disk that refuses the older copy is named.
+  *Test:* the `test_FIBR0588_` tests in `test_migration.py` and
+  `test_recovery_unlock.py`, and
+  `test_recovery_unlock.py::test_FIBR0402_an_abandoned_migration_is_shown_after_unlock`.
+  Source: FIBR-0019 § 6 (FIBR-0588).
+
 ## Rationale
 
 `AuthService.reset_vault` — "start over" — is the live answer to *I forgot my

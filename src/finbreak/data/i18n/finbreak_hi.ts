@@ -1519,6 +1519,10 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>वॉल्ट अपग्रेड</translation>
     </message>
     <message>
+        <source>finbreak could not finish upgrading how your vault is protected, because part of the vault file is damaged. Nothing was changed and your vault opened as before, but some of your data may be missing. If you have a backup, restore it.</source>
+        <translation>finbreak आपके वॉल्ट की सुरक्षा का अपग्रेड पूरा नहीं कर सका, क्योंकि वॉल्ट फ़ाइल का कुछ हिस्सा ख़राब है। कुछ भी नहीं बदला गया और आपका वॉल्ट पहले की तरह खुल गया, लेकिन आपका कुछ डेटा ग़ायब हो सकता है। अगर आपके पास बैकअप है, तो उसे रीस्टोर करें।</translation>
+    </message>
+    <message>
         <source>Vault locked</source>
         <translation>वॉल्ट लॉक हो गया</translation>
     </message>
@@ -1672,6 +1676,10 @@ Restore anyway, and delete the older safety copy?</source>
 {folder}
 
 फिर भी रीस्टोर करें और पुरानी सुरक्षा प्रति हटाएँ?</translation>
+    </message>
+    <message>
+        <source>Part of that backup is damaged, so it was not restored and nothing has changed. Use a different backup.</source>
+        <translation>उस बैकअप का कुछ हिस्सा ख़राब है, इसलिए उसे रीस्टोर नहीं किया गया और कुछ भी नहीं बदला है। कोई दूसरा बैकअप इस्तेमाल करें।</translation>
     </message>
     <message>
         <source>Backup restored</source>

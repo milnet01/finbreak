@@ -37,7 +37,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QLineEdit, QToolButton
 
 from finbreak.crypto import derive_key
-from finbreak.errors import KeyUnwrapError
+from finbreak.errors import KdfPolicyError, KeyUnwrapError
 from finbreak.keywrap import SLOT_MASTER
 from finbreak.services.auth import AuthService
 from finbreak.ui._unlock_throttle import UnlockThrottle
@@ -803,8 +803,15 @@ def test_FIBR0388_every_masked_or_code_field_is_named_for_a_screen_reader(
 # --------------------------------------------------------------------------- #
 # FIBR-0402 — an abandoned key-envelope migration is said, not only logged
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("cause", "named"), [("disk", "nearly full"), ("page", "is damaged")]
+)
 def test_FIBR0402_an_abandoned_migration_is_shown_after_unlock(
-    qtbot: Any, paths: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+    qtbot: Any,
+    paths: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    cause: str,
+    named: str,
 ) -> None:
     """FIBR-0019 § 6 says a migration that cannot secure its rollback copy is
     reported so the user can free space and retry. The unlock itself still
@@ -824,7 +831,15 @@ def test_FIBR0402_an_abandoned_migration_is_shown_after_unlock(
     def no_space(_path: Path) -> None:
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(vault_migration, "_fsync", no_space)
+    if cause == "disk":
+        monkeypatch.setattr(vault_migration, "_fsync", no_space)
+    else:  # FIBR-0588
+        size = paths[0].stat().st_size
+        with paths[0].open("r+b") as handle:
+            handle.seek(size - 4096 + 100)
+            byte = handle.read(1)
+            handle.seek(-1, 1)
+            handle.write(bytes([byte[0] ^ 0xFF]))
     warnings: list[str] = []
     monkeypatch.setattr(
         main_window_mod.QMessageBox,
@@ -843,7 +858,7 @@ def test_FIBR0402_an_abandoned_migration_is_shown_after_unlock(
     _wait_or_timeout(qtbot, lambda: window._unlocked, timeout_ms=10_000)
     assert window._unlocked, "precondition: the v1 vault must still unlock"
     assert len(warnings) == 1, warnings
-    assert "free" in warnings[0] and "space" in warnings[0], warnings[0]
+    assert named in warnings[0], warnings[0]
     service.lock()
 
 
@@ -1155,6 +1170,94 @@ def test_FIBR0581_damage_met_by_a_resumed_upgrade_is_answered(
     assert "damaged" in dialog._error.text(), dialog._error.text()
     assert UnlockThrottle().load().fail_count == 0
     assert key == bytearray(32), "security-model INV-3"
+
+
+def test_FIBR0588_a_damaged_old_vault_does_not_blame_the_password(
+    qtbot: Any,
+    paths: tuple[Path, Path],
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The key fits and the open meets a damaged page. A vault from before the
+    upgrade answered "wrong password" and made the user wait."""
+    import finbreak.vault as vault_module
+
+    vault, _params, key = create_v1_vault(*paths)
+    vault.close()
+    size = paths[0].stat().st_size
+    with paths[0].open("r+b") as handle:
+        handle.seek(size - 4096 + 100)
+        byte = handle.read(1)
+        handle.seek(-1, 1)
+        handle.write(bytes([byte[0] ^ 0xFF]))
+
+    def meets_the_page(conn: Any) -> None:
+        raise vault_module.dbapi2.DatabaseError("database disk image is malformed")
+
+    monkeypatch.setattr(vault_module, "run_migrations", meets_the_page)
+    dialog = _dialog(qtbot, service)
+    dialog._on_derived(key)
+    assert "damaged" in dialog._error.text(), dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 0
+    assert key == bytearray(32), "security-model INV-3"
+
+
+def test_FIBR0588_an_older_copy_the_disk_will_not_give_names_the_disk(
+    qtbot: Any,
+    paths: tuple[Path, Path],
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing opens and the copy cannot be read just now. It counted as "no
+    copy", so the user heard of a damaged vault and never of the disk."""
+    from finbreak.services import vault_migration
+
+    key = _stalled_upgrade(paths, "S5")
+    vault_migration.migrating_copy_path(paths[0]).unlink()
+    paths[0].write_bytes(b"\0" * 8192)
+
+    def refused(*_args: Any) -> None:
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(vault_migration, "verify_rollback_copy", refused)
+    asked = _count_offers(monkeypatch)
+    dialog = _dialog(qtbot, service)
+    dialog._on_derived(key)
+    assert asked == []
+    assert "the disk may be" in dialog._error.text(), dialog._error.text()
+
+
+@pytest.mark.parametrize(
+    ("cause", "named"),
+    [
+        (MemoryError(), "short of memory"),
+        (OSError(5, "Input/output error"), "the disk may be"),
+        (FileNotFoundError(2, "No such file"), "missing or damaged"),
+        (ValueError("torn"), "missing or damaged"),
+    ],
+    ids=["memory", "disk", "missing", "damaged"],
+)
+@pytest.mark.parametrize("step", ["load_params", "complete_unlock"])
+def test_FIBR0588_a_settings_file_that_cannot_be_read_names_the_cause(
+    qtbot: Any,
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+    cause: Exception,
+    named: str,
+    step: str,
+) -> None:
+    def unreadable(*_args: Any) -> None:
+        raise KdfPolicyError("sidecar unreadable or not JSON") from cause
+
+    dialog = _dialog(qtbot, service)
+    monkeypatch.setattr(service, step, unreadable)
+    if step == "load_params":
+        dialog._password.setText(MASTER_PASSWORD.decode())
+        dialog._on_unlock()
+    else:
+        dialog._on_derived(bytearray(32))
+    assert named in dialog._error.text(), dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 0
 
 
 # --------------------------------------------------------------------------- #

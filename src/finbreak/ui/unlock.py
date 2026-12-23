@@ -167,6 +167,25 @@ def _settings_file_damaged() -> str:
     )
 
 
+def _unreadable_settings_file(fault: KdfPolicyError, damaged: str) -> str:
+    """``damaged``, unless the machine stopped the read: the sidecar reader
+    raises that as a file it cannot read, with the cause attached (FIBR-0588)."""
+    cause = fault.__cause__
+    if isinstance(cause, MemoryError):
+        return _short_of_memory()
+    if isinstance(cause, OSError) and not isinstance(cause, FileNotFoundError):
+        return _disk_refused()
+    return damaged
+
+
+def _short_of_memory() -> str:
+    return QCoreApplication.translate(
+        "UnlockDialog",
+        "finbreak could not open this vault, because the computer seems "
+        "to be short of memory. Close other programs and try again.",
+    )
+
+
 def _rollback_restored() -> str:
     return QCoreApplication.translate(
         "UnlockDialog",
@@ -379,14 +398,16 @@ class UnlockDialog(QDialog):
         self._end_countdown()
         try:
             params = self._service.load_params()
-        except KdfPolicyError:
+        except KdfPolicyError as exc:
             # NOT a wrong password — no password has been checked yet. The KDF
             # sidecar is missing / malformed / below the pinned strength floor.
             # Give it its own message (like SchemaVersionError) so a user with
             # the *correct* password isn't told to re-check it forever. Only the
             # HMAC-tamper case is meant to be indistinguishable from a wrong
             # password (security-model), not this. (indie-review M-auth1)
-            self._error.setText(_settings_file_damaged())
+            self._error.setText(
+                _unreadable_settings_file(exc, _settings_file_damaged())
+            )
             self.unlock_failed.emit()
             return
 
@@ -456,11 +477,13 @@ class UnlockDialog(QDialog):
             return
         try:
             params = self._service.recovery_params()
-        except KdfPolicyError:
+        except KdfPolicyError as exc:
             # Told apart from "no recovery code" deliberately: the slot IS on
             # disk and its record is malformed, which is a different thing to
             # say and a different thing to do about it (FIBR-0310 R5).
-            self._error.setText(_recovery_slot_damaged())
+            self._error.setText(
+                _unreadable_settings_file(exc, _recovery_slot_damaged())
+            )
             self.unlock_failed.emit()
             return
         except VaultStateError:
@@ -490,12 +513,14 @@ class UnlockDialog(QDialog):
         self._set_busy(False)
         try:
             unlocked = self._service.complete_recovery_unlock(raw)
-        except KdfPolicyError:
+        except KdfPolicyError as exc:
             # `recovery_params` above already refuses a malformed slot, so this
             # is the file changing under us between the two calls. Guarded all
             # the same: letting it out of a Qt slot is the crash class FIBR-0065
             # exists to stop.
-            self._error.setText(_recovery_slot_damaged())
+            self._error.setText(
+                _unreadable_settings_file(exc, _recovery_slot_damaged())
+            )
             self.unlock_failed.emit()
             return
         except NoRecoveryKeyError:
@@ -548,13 +573,15 @@ class UnlockDialog(QDialog):
             # opens, and § 13.3 says the app offers it rather than hiding it.
             self._offer_rollback(offer.taken_at)
             return
-        except KdfPolicyError:
+        except KdfPolicyError as exc:
             # A failed key-envelope migration can leave the sidecar unreadable,
             # and the file can change between the params load and the slot
             # read. The recovery route guards the same case: out of a Qt slot
             # it is the crash class FIBR-0065 exists to stop. Not a wrong
             # password, so the throttle is left alone.
-            self._error.setText(_settings_file_damaged())
+            self._error.setText(
+                _unreadable_settings_file(exc, _settings_file_damaged())
+            )
             self.unlock_failed.emit()
             return
         except VaultStateError:
@@ -682,12 +709,7 @@ class UnlockDialog(QDialog):
         nothing about the credential or the file, so it is not charged to the
         throttle, and the words name no credential (INV-20, FIBR-0571)."""
         log.exception("opening the vault ran out of memory")
-        self._error.setText(
-            self.tr(
-                "finbreak could not open this vault, because the computer seems "
-                "to be short of memory. Close other programs and try again."
-            )
-        )
+        self._error.setText(_short_of_memory())
         self.unlock_failed.emit()
 
     def _show_failure(self, *, recovery: bool = False) -> None:

@@ -49,6 +49,7 @@ from finbreak.crypto import (
     write_sidecar_v2,
 )
 from finbreak.errors import (
+    BackupDamagedError,
     BackupDestinationError,
     BackupError,
     BackupMemoryError,
@@ -75,11 +76,13 @@ from finbreak.vault import (
     SQLCIPHER_COMPAT,
     SQLCIPHER_COMPAT_ACCEPTED,
     VERIFY_STAGING_PREFIX,
+    DamagedDatabaseError,
     Vault,
     disk_errno,
     is_out_of_memory,
     old_copy_sets,
     old_copy_time,
+    refuse_damaged_pages,
     verify_staging_dirs,
 )
 
@@ -318,7 +321,12 @@ class BackupService:
         wiped on all paths. Any underlying failure changes nothing on disk and is
         normalised to ``BackupError`` (INV-4), except that a failed install which
         cannot be undone raises ``InterruptedRestoreError``, or a plain
-        ``VaultStateError`` where there was no old vault (FIBR-0570)."""
+        ``VaultStateError`` where there was no old vault (FIBR-0570).
+
+        A backup with a damaged page is refused with ``BackupDamagedError``. The
+        re-key below does not fail on one, and the vault it leaves does not open
+        (measured 2026-12-23, FIBR-0587). So the re-keyed vault is read back too,
+        before it replaces anything."""
         on_key = on_key or _noop_on_key
         if self._vault.is_open:
             # INV-8 makes restore pre-login only, and `_install` depends on it:
@@ -353,6 +361,7 @@ class BackupService:
                     src, backup_password, Path(td), on_key=on_key
                 )
                 try:
+                    refuse_damaged_pages(backup_vault.connection)
                     # Mint the new master's params FIRST, derive its key from THAT
                     # salt, rekey to it, and persist THAT same params object as the
                     # sidecar — one object, so the sidecar salt and rekey key can't
@@ -401,6 +410,7 @@ class BackupService:
                     )
                 finally:
                     backup_vault.close()
+                self._read_back(backup_vault.vault_path, dek, backup_compat)
                 made = self._install(
                     backup_vault.vault_path, backup_vault.sidecar_path, on_key
                 )  # INV-5
@@ -412,6 +422,8 @@ class BackupService:
             # more than one lane. Not a ValueError, so it escaped the window's
             # slot (FIBR-0565).
             raise BackupMemoryError(str(exc)) from exc
+        except DamagedDatabaseError as exc:
+            raise BackupDamagedError(str(exc)) from exc
         except (
             KdfPolicyError,
             SchemaVersionError,
@@ -448,6 +460,19 @@ class BackupService:
             _wipe(dek)
             _wipe(master_pw)
 
+    @staticmethod
+    def _read_back(vault_path: Path, dek: bytearray, compat: int) -> None:
+        """Open the re-keyed vault afresh and check each page: ``PRAGMA rekey``
+        reports no failure of its own (FIBR-0587)."""
+        probe = Vault(vault_path, vault_path)
+        try:
+            probe.open(dek, in_memory_temp=True, cipher_compat=compat, migrate=False)
+            refuse_damaged_pages(probe.connection)
+        except DatabaseError as exc:
+            raise BackupWriteError("the re-keyed vault did not read back") from exc
+        finally:
+            probe.close()
+
     # -- verify ---------------------------------------------------------------
     def verify_backup(
         self, src: Path, backup_password: str, *, on_key: OnKey | None = None
@@ -481,15 +506,9 @@ class BackupService:
                 try:
                     conn = backup_vault.connection
                     # 4a — full-DB per-page HMAC; any row => a body/overflow-page
-                    # corruption count(*) + the page-1 guard would miss. Return
-                    # before 4b/4c.
-                    if conn.execute("PRAGMA cipher_integrity_check").fetchall():
-                        return VerifyResult(
-                            ok=False,
-                            schema_version=None,
-                            table_counts=None,
-                            reason="corrupt",
-                        )
+                    # corruption count(*) + the page-1 guard would miss, or a page
+                    # the disk would not give. Raises before 4b/4c.
+                    refuse_damaged_pages(conn)
                     # 4b — as-migrated schema (== LATEST after a clean open+migrate).
                     schema_version = conn.execute(
                         "SELECT version FROM schema_version"
@@ -504,6 +523,8 @@ class BackupService:
                 table_counts=table_counts,
                 reason=None,
             )
+        except DamagedDatabaseError:
+            return VerifyResult(False, None, None, "corrupt")
         except DatabaseError as exc:
             if is_out_of_memory(exc):
                 return VerifyResult(False, None, None, "no_memory")
@@ -511,9 +532,8 @@ class BackupService:
                 # The disk, not the backup: a full or failing disk while the temp
                 # copy is opened and migrated (FIBR-0404) — the D7 io_error case.
                 return VerifyResult(False, None, None, "io_error")
-            # Wrong backup password OR a damaged page-1 header OR an older-schema
-            # body corruption read during migration — page-1 HMAC can't tell them
-            # apart (INV-3).
+            # Wrong backup password OR a damaged page-1 header — page-1 HMAC
+            # can't tell them apart (INV-3).
             return VerifyResult(False, None, None, "wrong_password")
         except KdfPolicyError:
             return VerifyResult(False, None, None, "bad_kdf_params")

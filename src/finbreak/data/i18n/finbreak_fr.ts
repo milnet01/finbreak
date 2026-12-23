@@ -1519,6 +1519,10 @@ Ne touchez à aucun fichier de ce dossier&#xa0;: n&apos;en supprimez, déplacez 
         <translation>Mise à niveau du coffre-fort</translation>
     </message>
     <message>
+        <source>finbreak could not finish upgrading how your vault is protected, because part of the vault file is damaged. Nothing was changed and your vault opened as before, but some of your data may be missing. If you have a backup, restore it.</source>
+        <translation>finbreak n&apos;a pas pu terminer la mise à niveau de la protection de votre coffre-fort, car une partie du fichier du coffre-fort est endommagée. Rien n&apos;a été modifié et votre coffre-fort s&apos;est ouvert comme avant, mais certaines de vos données pourraient manquer. Si vous avez une sauvegarde, restaurez-la.</translation>
+    </message>
+    <message>
         <source>Vault locked</source>
         <translation>Coffre-fort verrouillé</translation>
     </message>
@@ -1672,6 +1676,10 @@ Pour la garder, appuyez sur Annuler et copiez d’abord ce dossier en lieu sûr 
 {folder}
 
 Restaurer quand même et supprimer l’ancienne copie de sécurité ?</translation>
+    </message>
+    <message>
+        <source>Part of that backup is damaged, so it was not restored and nothing has changed. Use a different backup.</source>
+        <translation>Une partie de cette sauvegarde est corrompue&#xa0;: elle n&apos;a donc pas été restaurée et rien n&apos;a changé. Utilisez une autre sauvegarde.</translation>
     </message>
     <message>
         <source>Backup restored</source>

@@ -53,6 +53,15 @@ signaling per
 
 ### Fixed
 
+- **A damaged backup can no longer replace your vault** (FIBR-0587)
+  finbreak said "Backup restored", but the vault it had put in place would not
+  open. It now checks the backup first, refuses a damaged one and changes
+  nothing. The older vault was kept beside it, so it was not lost.
+
+- **Damage and disk trouble are told apart in more places** (FIBR-0588)
+  A damaged vault from an older version no longer blames your password, and an
+  upgrade that a damaged file stops now says so.
+
 - **A full or failing disk no longer looks like a damaged vault** (FIBR-0581)
   Unlocking then could say the vault was damaged, treat the right password as
   wrong, or show an unexpected error. It now names the disk, or another

@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 from _recovery_helpers import (
     MASTER_PASSWORD,
+    FaultyConnection,
     code_secret,
     create_v1_vault,
     faulty_vault,
@@ -1327,8 +1328,8 @@ def test_FIBR0402_an_abandoned_migration_is_reported_once(
 
     service = AuthService(vault_path, sidecar_path)
     assert service.unlock(bytearray(MASTER_PASSWORD)) is True
-    assert service.consume_migration_failure() is True
-    assert service.consume_migration_failure() is False, "reported once, not twice"
+    assert service.consume_migration_failure() == "machine"
+    assert service.consume_migration_failure() is None, "reported once, not twice"
     assert service.consume_migration_notice() is False
     service.lock()
 
@@ -3198,3 +3199,43 @@ def test_FIBR0583_a_vault_another_program_holds_is_not_damaged(
     finally:
         holder.close()
     assert vault_migration._opens(path, key, None), "precondition: it was intact"
+
+
+def test_FIBR0588_a_schema_page_the_disk_will_not_give_is_not_damage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The open itself reads those pages, and SQLite calls one it cannot get
+    "malformed", so the open answered with damage before any check ran."""
+    vault, _params, key = create_v1_vault(tmp_path / "v.db", tmp_path / "v.json")
+    vault.close()
+    real = Vault._connect
+
+    def faulty(self: Vault, *args: Any, **kwargs: Any) -> Any:
+        return FaultyConnection(
+            real(self, *args, **kwargs),
+            "FROM sqlite_master",
+            DatabaseError("database disk image is malformed"),
+            "error reading 4096 bytes from file page 2 at offset 4096",
+        )
+
+    monkeypatch.setattr(Vault, "_connect", faulty)
+    with pytest.raises(OSError, match="error reading"):
+        Vault(tmp_path / "v.db", tmp_path / "v.json").open(key)
+
+
+def test_FIBR0588_an_upgrade_a_damaged_page_stops_is_reported_as_damage(
+    tmp_path: Path,
+) -> None:
+    """The vault opens, so the notice is all the user hears, and it named only a
+    full disk or too little memory."""
+    vault_path, sidecar_path, _key, _digests = _fresh_v1_vault(tmp_path, "damaged")
+    pages = vault_path.stat().st_size // _PAGE_SIZE
+    with vault_path.open("r+b") as handle:
+        handle.seek((pages - 1) * _PAGE_SIZE + 100)
+        byte = handle.read(1)
+        handle.seek(-1, 1)
+        handle.write(bytes([byte[0] ^ 0xFF]))
+    service = AuthService(vault_path, sidecar_path)
+    assert service.unlock(bytearray(MASTER_PASSWORD)) is True, "precondition"
+    assert service.consume_migration_failure() == "damaged"
+    service.lock()

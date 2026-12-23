@@ -1535,6 +1535,10 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>ترقية الخزنة</translation>
     </message>
     <message>
+        <source>finbreak could not finish upgrading how your vault is protected, because part of the vault file is damaged. Nothing was changed and your vault opened as before, but some of your data may be missing. If you have a backup, restore it.</source>
+        <translation>تعذّر على finbreak إكمال ترقية طريقة حماية خزنتك، لأن جزءًا من ملف الخزنة تالف. لم يتغير شيء وفُتحت خزنتك كما كانت من قبل، لكن قد تكون بعض بياناتك مفقودة. إذا كانت لديك نسخة احتياطية، فاستعدها.</translation>
+    </message>
+    <message>
         <source>Vault locked</source>
         <translation>الخزنة مقفلة</translation>
     </message>
@@ -1692,6 +1696,10 @@ Restore anyway, and delete the older safety copy?</source>
 {folder}
 
 هل تريد الاستعادة على أي حال وحذف نسخة الأمان الأقدم؟</translation>
+    </message>
+    <message>
+        <source>Part of that backup is damaged, so it was not restored and nothing has changed. Use a different backup.</source>
+        <translation>جزء من تلك النسخة الاحتياطية تالف، لذا لم تتم استعادتها ولم يتغير شيء. استخدم نسخة احتياطية أخرى.</translation>
     </message>
     <message>
         <source>Backup restored</source>

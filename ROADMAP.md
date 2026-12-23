@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=586 -->
+<!-- ants-roadmap-id-high-water: FIBR=588 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -2006,6 +2006,10 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Detail: docs/reviews/full-review-2026-11-28/review-code/message1.md
   (lane-01, lane-06, lane-07, lane-12); review-readability/
   message2.md § 3.
+  Added 2026-12-23: twelve strings per language are unfinished in all
+  five catalogues: ten about account currencies (FIBR-0087) and the "Too
+  many wrong tries" wait message. Translate them in this session; `grep
+  -B1 unfinished src/finbreak/data/i18n/*.ts` lists them.
   **Layman:** Makes counted words and refusal messages translate properly in every language.
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
@@ -4242,6 +4246,38 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** If saving your chosen period fails, the Home page still shows figures for the period it names, and tells you.
   Kind: fix.
   Source: review-code-2026-12-23 (FIBR-0571/0551/0505 review).
+
+- 🚧 [FIBR-0587] **A damaged backup can restore without a word.**
+  Review type: Codebase
+  - services/backup.py `restore_backup` runs no page check, and SQLCipher's
+    rekey does not fail on a damaged page. A review probe on 2026-12-23
+    restored 30 of 34 current-schema backups with one damaged page.
+  - `verify_backup` already refuses the same file as `corrupt`.
+  - Reproduce first. Then run `cipher_integrity_check` on the opened copy
+    before anything is replaced, and refuse with a message that names the
+    backup file. Amend FIBR-0014 and the backup suite's spec.md with it.
+  **Layman:** If a backup file is damaged inside, finbreak can put it in place and say nothing; it should check the backup first and refuse.
+  Kind: fix.
+  Source: full-review-2026-12-03 (FIBR-0581 review).
+
+- 🚧 [FIBR-0588] **A few machine faults are still reported as a damaged vault or settings file.**
+  Review type: Codebase
+  Left by the review of FIBR-0581 to FIBR-0585; reproduce each first.
+  - services/vault_migration.py: an unreadable SCHEMA page fails at open as
+    "malformed", before the page check runs, so 1 of 10 injected faults still
+    reads as damage. Run the check inside `Vault.open` before it closes.
+  - services/vault_migration.py `rollback_copy_is_usable`: a disk that
+    refuses while the older copy is checked counts as "no usable copy", with
+    nothing said about the disk.
+  - crypto.py `_read_json`: a disk or memory fault reading the sidecar is
+    raised as `KdfPolicyError`, so the unlock screen calls it damaged.
+  - ui/_password_hint.py: a check that cannot run for want of memory passes
+    the hint instead of asking the user to try again.
+  - ui/main_window.py: the notice after an upgrade that could not finish
+    names the disk or memory even where a damaged page stopped it.
+  **Layman:** In rare cases a failing disk or a lack of memory is still described as damage; finbreak should name the real cause.
+  Kind: fix.
+  Source: full-review-2026-12-03 (FIBR-0581 review).
 
 ## v1.0.x — patch stream
 

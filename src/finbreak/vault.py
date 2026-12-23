@@ -127,6 +127,54 @@ def machine_faults_named() -> Iterator[None]:
         raise
 
 
+class DamagedDatabaseError(dbapi2.DatabaseError):
+    """The key fits and a page of the file is damaged."""
+
+
+# The rows of SQLCipher's page check that are about the page's own bytes. Its
+# others, "error reading …" and "HMAC operation failed …", are the machine's.
+_DAMAGED_PAGE = re.compile(r"HMAC verification failed|page \d+ has an invalid size")
+
+# SQLite's code for a file the key does not open. Every page fails its check
+# under a wrong key, so there the check says nothing.
+_NOT_A_DATABASE = 26
+
+
+def refuse_damaged_pages(conn: dbapi2.Connection) -> None:
+    """Check each page of the open database against its HMAC, short of memory or
+    not (measured 2026-12-23, FIBR-0583): ``DamagedDatabaseError`` for a page that
+    fails, ``OSError`` for one the disk would not give."""
+    with machine_faults_named():
+        rows = conn.execute("PRAGMA cipher_integrity_check").fetchall()
+    unread = [str(row[0]) for row in rows if not _DAMAGED_PAGE.match(str(row[0]))]
+    if unread:
+        raise OSError(errno.EIO, unread[0])
+    if rows:
+        raise DamagedDatabaseError("a page of the database is damaged")
+
+
+@contextmanager
+def file_faults_told_apart(conn: dbapi2.Connection) -> Iterator[None]:
+    """Raise ``DamagedDatabaseError`` where a fault is in ``conn``'s own file, so
+    a shortage of memory is always a ``MemoryError`` and a disk or a lock that
+    refused an ``OSError``.
+
+    The error alone cannot say: a page whose HMAC fails can surface as
+    ``MemoryError``, and one the disk would not give as "malformed"
+    (FIBR-0583, FIBR-0588). The page check settles it."""
+    try:
+        with machine_faults_named():
+            yield
+    except (dbapi2.DatabaseError, MemoryError, OSError) as exc:
+        if getattr(exc, "sqlite_errorcode", 0) == _NOT_A_DATABASE:
+            raise
+        try:
+            refuse_damaged_pages(conn)
+        except (dbapi2.DatabaseError, OSError) as found:
+            raise found from exc
+        raise
+
+
 def old_copy_time(stamp: str) -> datetime | None:
     """When ``stamp`` says its set was made; None for text that is no stamp.
     Stamps carried no microseconds before FIBR-0216."""
@@ -377,7 +425,8 @@ class Vault:
         """Open the vault with the raw key; a wrong key / tamper raises here.
 
         Too little memory raises ``MemoryError`` and a disk that refuses raises
-        ``OSError``, never a ``DatabaseError``.
+        ``OSError``, never a ``DatabaseError``; a damaged page under a key that
+        fits raises ``DamagedDatabaseError``.
 
         ``in_memory_temp`` sets ``temp_store=MEMORY`` on the connection *before*
         ``run_migrations`` runs, so a restore's migration rebuilds spill no
@@ -400,20 +449,21 @@ class Vault:
             key, in_memory_temp=in_memory_temp, cipher_compat=cipher_compat
         )
         try:
-            # First read forces SQLCipher to decrypt + HMAC-check page 1: a wrong
-            # key or a flipped body byte raises DatabaseError rather than
-            # returning corrupt data (INV-1).
-            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
-            # Convert a pre-WAL vault (created before FIBR-0025) to WAL on the LIVE
-            # connection — a no-op if already WAL. Set AFTER the guard read above so
-            # a wrong key still surfaces there (switching journal mode touches
-            # page 1, which a wrong key cannot decrypt). SKIPPED for the transient
-            # restore/backup-assembly connection (in_memory_temp): backup._install
-            # moves vault.db at the file level WITHOUT its -wal sidecar, so that
-            # connection must keep the self-contained rollback journal (and the
-            # security-model backup-journal guarantee, FIBR-0014 INV-1).
-            if not in_memory_temp:
-                conn.execute("PRAGMA journal_mode = WAL")
+            with file_faults_told_apart(conn):
+                # First read forces SQLCipher to decrypt + HMAC-check page 1: a wrong
+                # key or a flipped body byte raises DatabaseError rather than
+                # returning corrupt data (INV-1).
+                conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+                # Convert a pre-WAL vault (created before FIBR-0025) to WAL on the LIVE
+                # connection — a no-op if already WAL. Set AFTER the guard read above so
+                # a wrong key still surfaces there (switching journal mode touches
+                # page 1, which a wrong key cannot decrypt). SKIPPED for the transient
+                # restore/backup-assembly connection (in_memory_temp): backup._install
+                # moves vault.db at the file level WITHOUT its -wal sidecar, so that
+                # connection must keep the self-contained rollback journal (and the
+                # security-model backup-journal guarantee, FIBR-0014 INV-1).
+                if not in_memory_temp:
+                    conn.execute("PRAGMA journal_mode = WAL")
         except Exception:
             conn.close()
             raise
@@ -427,7 +477,8 @@ class Vault:
         # version; drop the connection and re-raise so nothing uses a
         # half-open state (FIBR-0005 INV-4).
         try:
-            run_migrations(conn)
+            with file_faults_told_apart(conn):
+                run_migrations(conn)
         except Exception:
             self._conn = None
             conn.close()

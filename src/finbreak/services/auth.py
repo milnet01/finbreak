@@ -17,6 +17,7 @@ import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from PySide6.QtCore import QCoreApplication, QTimer
 from sqlcipher3.dbapi2 import DatabaseError
@@ -65,6 +66,7 @@ from finbreak.services.reporting import (
 from finbreak.vault import (
     JOURNAL_SUFFIXES,
     SQLCIPHER_COMPAT_ACCEPTED,
+    DamagedDatabaseError,
     Vault,
     machine_faults_named,
     old_copy_sets,
@@ -240,6 +242,9 @@ def _require_accepted_cipher_compat(cipher_compat: int | None) -> None:
         )
 
 
+MigrationFailure = Literal["damaged", "machine"]
+
+
 class AuthService:
     def __init__(self, vault_path: Path, sidecar_path: Path):
         self._vault = Vault(vault_path, sidecar_path)
@@ -254,7 +259,7 @@ class AuthService:
         # not persisted: a declined or closed offer costs nothing already done,
         # and re-offering it on every launch would be nagging.
         self._just_migrated = False
-        self._migration_failed = False
+        self._migration_failed: MigrationFailure | None = None
         # Invoked after an idle auto-lock so the UI can route away from the now
         # -locked vault (else the next action hits a closed connection). Set by
         # the UI shell; None in headless use.
@@ -639,6 +644,10 @@ class AuthService:
         """
         try:
             self._vault.open(key)
+        except DamagedDatabaseError as exc:
+            # The key fits, so this is no wrong password (FIBR-0588).
+            _wipe(key)
+            raise VaultStateError("the vault file is damaged") from exc
         except DatabaseError:
             _wipe(key)
             log.info("unlock failed")
@@ -654,8 +663,11 @@ class AuthService:
             vault_migration.migrate_to_v2(
                 self._vault.vault_path, self._sidecar_path, key
             )
-        except Exception:
+        except Exception as exc:
             log.exception("key-envelope migration failed")
+            damaged = any(
+                isinstance(link, DamagedDatabaseError) for link in (exc, exc.__cause__)
+            )
             try:
                 swapped = sidecar_version(self._sidecar_path) == SIDECAR_VERSION
             except Exception:
@@ -671,7 +683,8 @@ class AuthService:
                 # and a log line alone left every unlock repeating the whole-vault
                 # copy with nothing shown (FIBR-0402).
                 opened = self._open_with(key, None)
-                self._migration_failed = opened
+                if opened:
+                    self._migration_failed = "damaged" if damaged else "machine"
                 return opened
             # The sidecar was already replaced when the failure landed, which is
             # § 13.3's window — the resume ladder owns it from here.
@@ -704,11 +717,12 @@ class AuthService:
         notice, self._just_migrated = self._just_migrated, False
         return notice
 
-    def consume_migration_failure(self) -> bool:
-        """``True`` once if this unlock tried to convert a v1 vault and could
-        not, leaving it exactly as it was (FIBR-0019 § 6). The attempt repeats
-        at the next unlock; this is what tells the user it did not happen."""
-        failed, self._migration_failed = self._migration_failed, False
+    def consume_migration_failure(self) -> MigrationFailure | None:
+        """Once, why this unlock could not convert a v1 vault it tried to,
+        leaving it exactly as it was (FIBR-0019 § 6): a damaged file, or the
+        machine. The attempt repeats at the next unlock; this is what tells the
+        user it did not happen."""
+        failed, self._migration_failed = self._migration_failed, None
         return failed
 
     def _open_with(self, key: bytearray, cipher_compat: int | None) -> bool:

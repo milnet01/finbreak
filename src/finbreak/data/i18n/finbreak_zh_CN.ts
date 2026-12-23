@@ -1515,6 +1515,10 @@ Leave every file in that folder alone: do not delete, move or rename any of them
         <translation>保险库升级</translation>
     </message>
     <message>
+        <source>finbreak could not finish upgrading how your vault is protected, because part of the vault file is damaged. Nothing was changed and your vault opened as before, but some of your data may be missing. If you have a backup, restore it.</source>
+        <translation>finbreak 无法完成对保险库保护方式的升级，因为保险库文件的一部分已损坏。未做任何更改，您的保险库已照常打开，但您的部分数据可能会缺失。如果您有备份，请恢复它。</translation>
+    </message>
+    <message>
         <source>Vault locked</source>
         <translation>保险库已锁定</translation>
     </message>
@@ -1667,6 +1671,10 @@ Restore anyway, and delete the older safety copy?</source>
 {folder}
 
 仍要恢复并删除较旧的安全副本吗？</translation>
+    </message>
+    <message>
+        <source>Part of that backup is damaged, so it was not restored and nothing has changed. Use a different backup.</source>
+        <translation>该备份的一部分已损坏，因此未恢复，也未做任何更改。请使用其他备份。</translation>
     </message>
     <message>
         <source>Backup restored</source>

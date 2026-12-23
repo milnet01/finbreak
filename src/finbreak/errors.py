@@ -212,6 +212,11 @@ class BackupMemoryError(BackupError):
     Nothing on disk changed."""
 
 
+class BackupDamagedError(BackupError):
+    """The password opens the backup and a page of it is damaged. Restored, it
+    would leave a vault that does not open (FIBR-0587). Nothing on disk changed."""
+
+
 class UpdateError(FinbreakError):
     """A recoverable auto-update failure surfaced to the user on an explicit
     **Update now** — an oversize/timed-out/dropped download or a disk error at

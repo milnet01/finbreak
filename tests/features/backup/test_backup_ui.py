@@ -2097,3 +2097,42 @@ def test_FIBR0578_the_pre_upgrade_copy_is_not_put_beside_a_stray_journal(paths):
     vault_p.with_name("vault.db-journal").write_bytes(b"the live one's")
     vault_migration.restore_rollback_copy(vault_p, sidecar_p)
     assert _files(vault_p.parent) == {"vault.db": b"copy", "vault.kdf.json": b"copy"}
+
+
+def test_FIBR0587_a_damaged_backup_is_said_to_be_damaged(qtbot, tmp_path, monkeypatch):
+    """ "Check the file and the backup password" sent the user to retype a
+    password that was right."""
+    from finbreak.errors import BackupDamagedError
+    from finbreak.services import backup
+    from finbreak.ui import main_window
+    from finbreak.ui.main_window import MainWindow
+
+    fbk = _make_fbk(tmp_path)
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    window = MainWindow(AuthService(dest / "vault.db", dest / "vault.kdf.json"))
+    qtbot.addWidget(window)
+    window._open_restore()
+    restore = window._dialog
+    assert isinstance(restore, BackupRestoreDialog)
+    restore._source_field.setText(str(fbk))
+    restore._backup_password.setText(_BACKUP_PW)
+    restore._new_master.setText(_M2)
+    restore._confirm_master.setText(_M2)
+
+    def damaged(*_args, **_kwargs):
+        raise BackupDamagedError("a page is damaged")
+
+    monkeypatch.setattr(backup.BackupService, "restore_backup", damaged)
+    shown: list[str] = []
+    monkeypatch.setattr(
+        main_window.QMessageBox,
+        "warning",
+        lambda _parent, _title, text, *_a, **_k: shown.append(text),
+    )
+
+    window._on_restore_requested()
+
+    assert len(shown) == 1 and "damaged" in shown[0], shown
+    assert "password" not in shown[0], shown
+    assert window._dialog is restore, "the dialog stays open for another backup"

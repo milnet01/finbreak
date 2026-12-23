@@ -83,6 +83,7 @@ from finbreak.crypto import fsync_dir
 from finbreak.datetime_format import set_app_timezone
 from finbreak.datetime_format import today as app_today
 from finbreak.errors import (
+    BackupDamagedError,
     BackupDestinationError,
     BackupError,
     BackupMemoryError,
@@ -879,7 +880,19 @@ class MainWindow(QMainWindow):
             # No timeout: the recovery display opens next and holds the user's
             # attention, so a transient message would expire unread.
             self.statusBar().showMessage(warning)
-        if self._service.consume_migration_failure():
+        failure = self._service.consume_migration_failure()
+        if failure == "damaged":  # FIBR-0588
+            QMessageBox.warning(
+                self,
+                self.tr("Vault upgrade"),
+                self.tr(
+                    "finbreak could not finish upgrading how your vault is "
+                    "protected, because part of the vault file is damaged. Nothing "
+                    "was changed and your vault opened as before, but some of your "
+                    "data may be missing. If you have a backup, restore it."
+                ),
+            )
+        elif failure == "machine":
             # FIBR-0019 § 6: the upgrade to the recovery-key format did not
             # happen, and a log line alone told the user nothing (FIBR-0402).
             QMessageBox.warning(
@@ -1907,6 +1920,11 @@ class MainWindow(QMainWindow):
             )
         except BackupWriteError:
             failure = self._data_folder_failure()
+        except BackupDamagedError:
+            failure = self.tr(
+                "Part of that backup is damaged, so it was not restored and "
+                "nothing has changed. Use a different backup."
+            )
         except (BackupError, ValueError):
             failure = self.tr(
                 "That backup couldn't be restored. Check the file and the "

@@ -14,14 +14,12 @@ is that contract, INV-13 the rollback copy that backs it, and INV-8 the rows.
 
 from __future__ import annotations
 
-import errno
 import logging
 import os
 import re
 import secrets
 import shutil
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from enum import Enum
@@ -49,8 +47,10 @@ from finbreak.models import SIDECAR_VERSION, KdfParams
 from finbreak.vault import (
     JOURNAL_SUFFIXES,
     SQLCIPHER_COMPAT,
+    DamagedDatabaseError,
     Vault,
     disk_errno_of_code,
+    file_faults_told_apart,
     machine_faults_named,
 )
 
@@ -146,38 +146,6 @@ def row_counts(conn: Connection) -> dict[str, int]:
     }
 
 
-# The rows of SQLCipher's page check that are about the page's own bytes. Its
-# others, "error reading …" and "HMAC operation failed …", are the machine's.
-_DAMAGED_PAGE = re.compile(r"HMAC verification failed|page \d+ has an invalid size")
-
-
-@contextmanager
-def _file_faults_told_apart(conn: Connection) -> Iterator[None]:
-    """Raise ``DatabaseError`` only for a fault in ``conn``'s own file: a shortage
-    of memory is a ``MemoryError`` and a disk that refused an ``OSError``.
-
-    The ladder decides what to keep and what to offer on these answers, and the
-    error alone cannot give them: a page whose HMAC fails can surface as
-    ``MemoryError`` too. ``cipher_integrity_check`` settles it — it checks each page
-    of the file against its HMAC, short of memory or not (measured 2026-12-23,
-    FIBR-0583). It also lists a page the disk would not give it, and that row is
-    the disk's fault, not the file's."""
-    try:
-        with machine_faults_named():
-            yield
-    except (DatabaseError, MemoryError, OSError) as exc:
-        with machine_faults_named():
-            rows = [
-                str(row[0])
-                for row in conn.execute("PRAGMA cipher_integrity_check").fetchall()
-            ]
-        if any(_DAMAGED_PAGE.match(row) for row in rows):
-            raise DatabaseError("a page of the database is damaged") from exc
-        if rows and isinstance(exc, DatabaseError):
-            raise OSError(errno.EIO, rows[0]) from exc
-        raise
-
-
 _SQLITE_NOMEM = 7
 
 
@@ -187,7 +155,7 @@ def _check_end_to_end(conn: Connection) -> None:
     ``integrity_check`` can also answer in words where memory or the disk stopped
     it — "unable to get the page. error code=7" over an intact file (measured
     2026-12-23) — so the codes in its answer are read before it is believed."""
-    with _file_faults_told_apart(conn):
+    with file_faults_told_apart(conn):
         answer = str(conn.execute("PRAGMA integrity_check").fetchone()[0])
         if answer == "ok":
             return
@@ -197,7 +165,7 @@ def _check_end_to_end(conn: Connection) -> None:
         for number in map(disk_errno_of_code, codes):
             if number is not None:
                 raise OSError(number, answer)
-        raise DatabaseError(answer)
+        raise DamagedDatabaseError(answer)
 
 
 def _opens(db_path: Path, key: bytearray, cipher_compat: int | None) -> bool:
@@ -312,7 +280,7 @@ def _row_counts_or_none(
     except DatabaseError:
         return None
     try:
-        with _file_faults_told_apart(probe.connection):
+        with file_faults_told_apart(probe.connection):
             return row_counts(probe.connection)
     except DatabaseError:
         return None
@@ -603,7 +571,7 @@ def _convert(
     live = Vault(vault_path, sidecar_path)
     live.open(kek_master)
     try:
-        with _file_faults_told_apart(live.connection):
+        with file_faults_told_apart(live.connection):
             live.export_to(migrating_db, dek)
             _fsync(migrating_db)
             expected_counts = row_counts(live.connection)
@@ -616,7 +584,7 @@ def _convert(
         try:
             replacement.open(dek, cipher_compat=SQLCIPHER_COMPAT)
             _check_end_to_end(replacement.connection)
-            with _file_faults_told_apart(replacement.connection):
+            with file_faults_told_apart(replacement.connection):
                 actual_counts = row_counts(replacement.connection)
         except DatabaseError as exc:
             # Its own type: a ``DatabaseError`` from here on is the live vault's.
@@ -769,7 +737,11 @@ def migrating_copy_path(vault_path: Path) -> Path:
 
 
 def rollback_copy_is_usable(
-    vault_path: Path, sidecar_path: Path, key: bytearray
+    vault_path: Path,
+    sidecar_path: Path,
+    key: bytearray,
+    *,
+    disk_refusal_raises: bool = False,
 ) -> bool:
     """``True`` iff D8's pre-upgrade pair is there AND opens with ``key``.
 
@@ -778,11 +750,16 @@ def rollback_copy_is_usable(
     merely EXISTS is worse than none — it is the artefact the user would be
     told to fall back on — so anything short of a full read is a ``False``
     here, and the offer is not made.
+
+    ``disk_refusal_raises`` is for a caller whose vault will not open: there a
+    disk that would not give up the copy is the news, not "no copy" (FIBR-0588).
     """
     copy_vault, copy_sidecar = rollback_copy_paths(vault_path, sidecar_path)
     try:
         verify_rollback_copy(copy_vault, copy_sidecar, key)
     except (VaultStateError, KdfPolicyError, DatabaseError, OSError) as exc:
+        if disk_refusal_raises and isinstance(exc, OSError):
+            raise
         log.info("no usable pre-upgrade copy beside the vault: %s", exc)
         return False
     return True
@@ -1037,7 +1014,9 @@ def resume(
                 "migration resume: the replacement is complete but cannot be "
                 "compared against the live vault; keeping it and refusing"
             )
-            if rollback_copy_is_usable(vault_path, sidecar_path, kek_master):
+            if rollback_copy_is_usable(
+                vault_path, sidecar_path, kek_master, disk_refusal_raises=True
+            ):
                 raise RollbackAvailableError(
                     "the migrated vault is complete but the vault it would "
                     "replace cannot be read, and a copy taken before the "
@@ -1093,7 +1072,9 @@ def resume(
     # offer "the whole return on D8", and the distinction has to be drawn HERE
     # because this is the only frame holding both the key and the paths
     # (FIBR-0307 finding 7).
-    if rollback_copy_is_usable(vault_path, sidecar_path, kek_master):
+    if rollback_copy_is_usable(
+        vault_path, sidecar_path, kek_master, disk_refusal_raises=True
+    ):
         raise RollbackAvailableError(
             "the vault cannot be opened or upgraded with its key record, and a "
             "copy taken before the upgrade is beside them",
