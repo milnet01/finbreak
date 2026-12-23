@@ -182,9 +182,8 @@ class SettingsDialog(QDialog):
                 )
             )
 
-        # The FIBR-0139 built-in category-library toggle (D6). Like the update
-        # checkbox, the dialog holds NO service ref — it only reports the state on
-        # Save; the shell persists via CategorizationService.set_library_enabled.
+        # The FIBR-0139 built-in category-library toggle (D6), saved
+        # with the rest by ``_on_save``. The shell reads the stored value.
         self._library_checkbox = QCheckBox(
             self.tr("Guess categories for new transactions")
         )
@@ -336,12 +335,6 @@ class SettingsDialog(QDialog):
         nothing networked."""
         return self._update_checkbox.isChecked()
 
-    def library_enabled(self) -> bool:
-        """The category-library checkbox state — read by the shell on Save to persist
-        via ``CategorizationService.set_library_enabled`` (FIBR-0139 D6). Mirrors
-        ``update_enabled``; the dialog holds no service ref."""
-        return self._library_checkbox.isChecked()
-
     def language(self) -> str | None:
         """The chosen language token, read by the shell on Save; ``None`` when
         the dialog shows no picker."""
@@ -382,6 +375,7 @@ class SettingsDialog(QDialog):
                     self._amount_negative.currentData(),
                     self._amount_colour.isChecked(),
                 ),
+                library_enabled=self._library_checkbox.isChecked(),
             )
         except VaultLockedError:
             # An idle auto-lock can fire while this non-modal dialog is open; a
@@ -389,11 +383,11 @@ class SettingsDialog(QDialog):
             # tears the dialog down), matching every other handler instead of
             # crashing the slot. (indie-review UI-dialogs H1; FIBR-0083 D3)
             return
-        except DatabaseError:
-            # A write SQLCipher refused — a full disk, an I/O error. Nothing was
-            # saved: save_settings is one transaction. Say so in translated words
-            # and stay open to retry; the raw text is English, so it goes to the
-            # log (FIBR-0395).
+        except (DatabaseError, MemoryError):
+            # A write SQLCipher refused — a full disk, an I/O error, no memory.
+            # Nothing was saved: save_settings is one transaction. Say so in
+            # translated words and stay open to retry; the raw text is English, so
+            # it goes to the log (FIBR-0395).
             log.warning("saving settings failed", exc_info=True)
             QMessageBox.warning(
                 self,

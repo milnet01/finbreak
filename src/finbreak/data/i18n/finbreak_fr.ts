@@ -2653,6 +2653,18 @@ Ensuite, seul votre mot de passe principal pourra ouvrir votre coffre-fort. Si v
         <source>a statement cannot move to an account in another currency</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>One repeated character is easy to guess, however long.</source>
+        <translation>Un seul caractère répété est facile à deviner, quelle que soit la longueur.</translation>
+    </message>
+    <message>
+        <source>A few more characters would make this much harder to guess.</source>
+        <translation>Quelques caractères de plus le rendraient bien plus difficile à deviner.</translation>
+    </message>
+    <message>
+        <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
+        <translation>Les mots de passe courts se devinent vite. Quelques mots sans rapport entre eux sont plus sûrs qu’un mot de passe court et compliqué, et plus faciles à retenir.</translation>
+    </message>
 </context>
 <context>
     <name>RuleEditDialog</name>

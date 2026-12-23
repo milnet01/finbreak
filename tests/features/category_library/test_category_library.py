@@ -454,8 +454,8 @@ def test_override_library_guess_drops_marker(qtbot, service, monkeypatch):
 # Settings toggle round-trip (INV-7, qtbot)
 # --------------------------------------------------------------------------- #
 def test_settings_checkbox_reflects_and_round_trips(qtbot, service):
-    """Driven through the shell: the persist on Save is MainWindow's job, so a
-    test that persists the toggle itself passes a shell that never saves it."""
+    """Driven through the shell, which hands the stored value to the dialog, so a
+    test that persists or reads the toggle itself would pass without either."""
     from PySide6.QtWidgets import QDialogButtonBox
 
     from finbreak.ui.main_window import MainWindow
@@ -472,7 +472,7 @@ def test_settings_checkbox_reflects_and_round_trips(qtbot, service):
     assert isinstance(dlg, SettingsDialog), (
         "precondition: Settings must be the dialog the shell opened"
     )
-    assert dlg.library_enabled() is True
+    assert dlg._library_checkbox.isChecked() is True
 
     dlg._library_checkbox.setChecked(False)  # user unticks
     buttons = dlg.findChild(QDialogButtonBox)
@@ -487,4 +487,6 @@ def test_settings_checkbox_reflects_and_round_trips(qtbot, service):
     assert isinstance(reopened, SettingsDialog) and reopened is not dlg, (
         "precondition: a fresh Settings dialog must be open"
     )
-    assert reopened.library_enabled() is False  # reflects the persisted state
+    assert (
+        reopened._library_checkbox.isChecked() is False
+    )  # reflects the persisted state

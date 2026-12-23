@@ -2653,6 +2653,18 @@ A partir de entonces, tu contraseña maestra será lo único que pueda abrir tu 
         <source>a statement cannot move to an account in another currency</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>One repeated character is easy to guess, however long.</source>
+        <translation>Un solo carácter repetido es fácil de adivinar, por largo que sea.</translation>
+    </message>
+    <message>
+        <source>A few more characters would make this much harder to guess.</source>
+        <translation>Con unos caracteres más sería mucho más difícil de adivinar.</translation>
+    </message>
+    <message>
+        <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
+        <translation>Las contraseñas cortas se adivinan rápido. Unas cuantas palabras sin relación son más seguras que una contraseña corta y complicada, y más fáciles de recordar.</translation>
+    </message>
 </context>
 <context>
     <name>RuleEditDialog</name>

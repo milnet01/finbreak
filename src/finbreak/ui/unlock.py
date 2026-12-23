@@ -218,6 +218,8 @@ class UnlockDialog(QDialog):
         # field here sits in a QFormLayout, so nothing else names them
         # (FIBR-0328).
         self._password.setAccessibleName(self.tr("Master password"))
+        # The field last submitted, which gets the focus back afterwards.
+        self._attempted: QLineEdit = self._password
         self._unlock_button = QPushButton(self.tr("Unlock"))
         self._error = QLabel()
         self._restore_button = QPushButton(
@@ -373,6 +375,7 @@ class UnlockDialog(QDialog):
 
         password = bytearray(self._password.text().encode("utf-8"))
         self._password.clear()
+        self._attempted = self._password
         self._set_busy(True)
 
         worker = DeriveWorker(password, params, self)  # parented — Qt owns it
@@ -399,6 +402,9 @@ class UnlockDialog(QDialog):
         # locked out for exactly as long as the password route is.
         self._recovery_button.setEnabled(not busy)
         self._recovery_code.setEnabled(not busy)
+        self._show_code.setEnabled(not busy)
+        if not busy:
+            self._attempted.setFocus()
 
     @Slot()
     def _on_recovery_unlock(self) -> None:
@@ -450,6 +456,7 @@ class UnlockDialog(QDialog):
         # derive a different key and be refused.
         secret = bytearray(decode(normalised))
         self._recovery_code.clear()
+        self._attempted = self._recovery_code
         self._show_code.setChecked(False)
         self._set_busy(True)
 
@@ -710,12 +717,17 @@ class UnlockDialog(QDialog):
         self._password.setEnabled(enabled)
         self._recovery_button.setEnabled(enabled)
         self._recovery_code.setEnabled(enabled)
+        self._show_code.setEnabled(enabled)
 
     def _start_countdown(self, remaining: float) -> None:
         """Show "Try again in N s", disable submit, and tick the label down to 0
         (D4 — cosmetic; the file is authoritative)."""
         self._remaining_seconds = math.ceil(remaining)
         self._set_submit_enabled(False)
+        # Disabling the field passes the focus on, to a button a stray key presses.
+        focused = self.focusWidget()
+        if focused is not None:
+            focused.clearFocus()
         self._update_countdown_label()
         self._countdown.start()
 
@@ -723,6 +735,7 @@ class UnlockDialog(QDialog):
         self._remaining_seconds -= 1
         if self._remaining_seconds <= 0:
             self._end_countdown()  # re-enable submit; the next submit re-checks
+            self._attempted.setFocus()
             return
         self._update_countdown_label()
 

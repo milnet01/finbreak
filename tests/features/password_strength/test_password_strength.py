@@ -29,13 +29,13 @@ def test_a_single_repeated_character_is_never_promoted_by_length():
     long_but_trivial = "a" * 40
     assert len(long_but_trivial) > len("correct horse battery staple")
     assert assess(long_but_trivial).strength is Strength.WEAK
-    assert "repeated" in assess(long_but_trivial).advice.lower()
+    assert "repeated" in str(assess(long_but_trivial).advice)
 
 
 def test_a_strong_password_gets_no_nagging_advice():
     """A permanent nag reads as an unmet requirement, on a control that is
     explicitly advisory."""
-    assert assess("correct horse battery staple").advice == ""
+    assert assess("correct horse battery staple").advice is None
 
 
 def test_empty_is_weak_with_no_advice():
@@ -43,7 +43,7 @@ def test_empty_is_weak_with_no_advice():
     complaints for one mistake is worse than one."""
     result = assess("")
     assert result.strength is Strength.WEAK
-    assert result.advice == ""
+    assert result.advice is None
 
 
 def test_it_is_advisory_only_and_never_blocks(paths):
@@ -57,6 +57,21 @@ def test_it_is_advisory_only_and_never_blocks(paths):
     # is still the whole rule, which is what "advisory" means.
     assert assess("x").strength is Strength.WEAK
     service.validate_first_run(bytearray(b"x"), bytearray(b"x"), "ZAR")
+
+
+@pytest.mark.parametrize("password", ["aaaa", "short", "twelve chars"])
+@pytest.mark.parametrize("language", ["ar", "es", "fr", "hi", "zh_CN"])
+def test_FIBR0505_the_advice_is_translated(qapp, language, password):
+    from importlib.resources import files
+
+    from PySide6.QtCore import QTranslator
+
+    advice = assess(password).advice
+    assert advice, "precondition: this password gets advice"
+    translator = QTranslator()
+    catalog = files("finbreak") / "data" / "i18n" / f"finbreak_{language}.qm"
+    assert translator.load(str(catalog))
+    assert translator.translate("Refusal", str(advice))
 
 
 # --------------------------------------------------------------------------- #
@@ -96,7 +111,7 @@ def test_INV5_advice_follows_the_typed_password(qtbot, paths, build):
     assert label.text() == ""
 
     qtbot.keyClicks(field, "short")
-    assert label.text() == assess("short").advice != ""
+    assert label.text() == str(assess("short").advice)
     assert label.property("strength") == "weak"
 
     field.setText("correct horse battery staple")

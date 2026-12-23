@@ -568,13 +568,15 @@ every credential, account and transaction here is synthetic
 - **INV-30** — An unlock that runs out of memory opening the database names the
   memory, on either route and for a v1 vault, in both forms SQLite reports it.
   It is not charged to the throttle, names no credential and wipes the key.
+  The § 13.3 ladder's own full reads are not covered (FIBR-0583).
   *Test:* `test_recovery_unlock.py::test_FIBR0571_an_unlock_short_of_memory_names_the_memory`,
   `test_recovery_unlock.py::test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named`.
   Source: FIBR-0019 § 6 (FIBR-0571).
 
 - **INV-31** — The recovery-code field is masked until the user asks to see it,
   and again on submit; a vault with no code offers no button. A shown code fits
-  its field, and cannot be selected or copied.
+  its field, and cannot be selected or copied; Undo brings no earlier code back.
+  The field last submitted gets the focus back once it can be used again.
   *Test:* `test_recovery_unlock.py`, the `test_FIBR0505_` tests on the field.
   Source: FIBR-0019 § 4.6, security-model T13 (FIBR-0505).
 - **INV-32** — A disk error on the recovery route is shown and not charged to

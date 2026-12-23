@@ -533,8 +533,9 @@ it reads, plus the forced password reset afterwards (D6):
 
 **The code field is masked, with a button that shows it** (user decision
 2026-12-03, FIBR-0505). It is hidden by default and again on submit. While the
-code is shown no text in the field can be selected, so it cannot be copied
-around the auto-clear guard (security-model T13).
+code is shown no text in the field can be selected, and Undo brings no earlier
+code back, so it cannot be copied around the auto-clear guard (security-model
+T13).
 
 **Both routes are throttled by the same mechanism.** FIBR-0095's
 `src/finbreak/ui/_unlock_throttle.py::UnlockThrottle` currently backs off
@@ -853,7 +854,7 @@ delete one slot, rewrite the sidecar atomically. The database is untouched.
 | The slot RECORD is well formed | A nonce, wrapped-DEK or salt of the wrong length in that slot — or, for an optional slot, a record too damaged to parse (odd-length or non-string hex, a missing field, not an object), which is carried unparsed and written back unchanged (audit 2026-09-27 row 25) | `KdfPolicyError` from `validate_slot`, refusing **that route only** and **without advancing the throttle** — "this record is damaged" is a different thing to say than "wrong credential", and `read_sidecar_v2` hard-fails on `master` alone precisely so a damaged optional slot does not bar the routes that still work. |
 | The supplied credential unwraps its slot | Wrong password, wrong code, or a well-formed slot whose ciphertext does not authenticate | `KeyUnwrapError`, reported to the user as a failed attempt with no distinction between the causes (§4.2). Advance the shared throttle. |
 | The DEK opens the database | Slot unwrapped but SQLCipher refuses | The pairing is broken — sidecar and database are from different vaults, or the database is damaged. Refuse, and point the user at restore-from-backup — **unless the sidecar says `migration_pending` and a verified `.pre-v2` pair is beside the vault**, in which case § 13.3's terminal branch offers the rollback instead, which is the whole return on D8. Do **not** offer the destructive reset from this state; it is indistinguishable to the user from a wrong password, and the consequences differ absolutely. |
-| There is memory to open the database | SQLite runs out, in a plain statement (`MemoryError`) or in SQL inside another (an `OperationalError` told only by its text) | `Vault.open` and the § 13.3 ladder raise `MemoryError` for both. Name the memory on either route, without advancing the throttle: it says nothing about the credential or the file (FIBR-0571). |
+| There is memory to open the database | SQLite runs out, in a plain statement (`MemoryError`) or in SQL inside another (an `OperationalError` told only by its text) | `Vault.open` and the export § 13.3 runs raise `MemoryError` for both. The ladder's own full reads cannot yet tell a shortage from a damaged page, so they still read one as damage (FIBR-0583). Name the memory on either route, without advancing the throttle: it says nothing about the credential or the file (FIBR-0571). |
 | Migration completes | Power loss, kill, disk-full at any of S1–S6 | §13's resume rules. INV-7 is the contract. |
 | The vault is two files | It is four: vaults are opened `journal_mode = WAL`, so `vault.db-wal` and `vault.db-shm` exist alongside | A `-wal` written under the OLD key surviving S5 would have SQLite recover the NEW database from it. S5 closes both connections and removes the siblings before the swap. `security-model.md` INV-12 already counts those two as part of the vault's on-disk footprint. |
 | The rollback copy can be written and **read end to end** | Disk full, or the copy does not read end to end (`PRAGMA integrity_check`, not an open-probe — a copy damaged past page 1 opens with its schema intact and its rows unreachable) | Abort before S1. Nothing has been touched, so the vault is exactly as it was; report it and let the user free space and retry. **Never proceed without it** — that is INV-13, and a migration that skips its own safety net when the disk is tight is one that skips it exactly when it is most needed. |

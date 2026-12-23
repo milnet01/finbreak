@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit
 
 from finbreak.models import Account, Category, CategoryKind
 from finbreak.services.password_strength import assess
+from finbreak.ui.user_text import user_text
 
 # One fixed translate context — ``"CategoryTypeLabels"`` — is shared by the
 # section headers, the ``Name (Type)`` row tag, AND the category manager
@@ -47,7 +48,7 @@ class PasswordStrengthLabel(QLabel):
     @Slot(str)
     def _show_advice(self, text: str) -> None:
         result = assess(text)
-        self.setText(result.advice)
+        self.setText(user_text(result.advice) if result.advice else "")
         self.setProperty("strength", result.strength.value)
 
 

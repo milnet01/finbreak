@@ -351,6 +351,9 @@ class RecoveryCodeField(QLineEdit):
         self.set_shown(False)
 
     def set_shown(self, shown: bool) -> None:
+        # Empties the undo history: an undo puts an earlier code back selected,
+        # without the signal that would drop the selection.
+        self.setText(self.text())
         mode = QLineEdit.EchoMode
         self.setEchoMode(mode.Normal if shown else mode.Password)
         # setEchoMode(Normal) drops these; a shown code is no less secret to an

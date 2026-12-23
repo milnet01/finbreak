@@ -29,6 +29,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
+
 
 class Strength(Enum):
     """How much the advice pushes back. The UI maps these to a colour."""
@@ -40,12 +42,12 @@ class Strength(Enum):
 
 @dataclass(frozen=True)
 class Assessment:
-    """A band plus the sentence to show. ``advice`` is empty for STRONG — there
+    """A band plus the sentence to show. ``advice`` is None for STRONG — there
     is nothing useful to add, and a permanent nag reads as an unmet requirement
     on a control that is explicitly advisory."""
 
     strength: Strength
-    advice: str
+    advice: UserMessage | None
 
 
 # Chosen as round numbers a person can act on, not fitted to a corpus. A
@@ -55,33 +57,48 @@ _STRONG_LENGTH = 16
 
 
 def assess(password: str) -> Assessment:
-    """Band ``password`` and say, in plain English, what would improve it.
+    """Band ``password`` and say what would improve it.
 
     An empty password is WEAK with no advice: the dialog's own "enter a
     password" handling owns that case, and duplicating it here would show two
     complaints for one mistake.
     """
     if not password:
-        return Assessment(Strength.WEAK, "")
+        return Assessment(Strength.WEAK, None)
 
     distinct = len(set(password))
     if distinct == 1:
         # Long but worthless: one character repeated is a handful of guesses
         # whatever its length, so length alone must not promote it.
         return Assessment(
-            Strength.WEAK, "One repeated character is easy to guess, however long."
+            Strength.WEAK,
+            UserMessage(
+                QT_TRANSLATE_NOOP(
+                    "Refusal", "One repeated character is easy to guess, however long."
+                )
+            ),
         )
 
     length = len(password)
     if length >= _STRONG_LENGTH:
-        return Assessment(Strength.STRONG, "")
+        return Assessment(Strength.STRONG, None)
     if length >= _FAIR_LENGTH:
         return Assessment(
             Strength.FAIR,
-            "A few more characters would make this much harder to guess.",
+            UserMessage(
+                QT_TRANSLATE_NOOP(
+                    "Refusal",
+                    "A few more characters would make this much harder to guess.",
+                )
+            ),
         )
     return Assessment(
         Strength.WEAK,
-        "Short passwords are quick to guess. A few unrelated words is stronger "
-        "than a short complicated one, and easier to remember.",
+        UserMessage(
+            QT_TRANSLATE_NOOP(
+                "Refusal",
+                "Short passwords are quick to guess. A few unrelated words is "
+                "stronger than a short complicated one, and easier to remember.",
+            )
+        ),
     )

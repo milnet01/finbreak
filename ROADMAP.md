@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=580 -->
+<!-- ants-roadmap-id-high-water: FIBR=585 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -4139,6 +4139,86 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   **Layman:** After finbreak repairs a restore that was cut short, it tells you which vault and password are back.
   Kind: fix.
   Source: review-code-2026-12-22 (FIBR-0575 review).
+
+- 📋 [FIBR-0581] **Unlock: a full or failing disk is reported as a damaged vault or a wrong password.**
+  Review type: Codebase
+  - src/finbreak/vault.py Vault.open — a disk error from SQLite while the
+    schema is upgraded reads as "the vault file is damaged" on a v2 vault.
+    Confirmed by a probe (SQLITE_FULL). On a v1 vault it reads as a wrong
+    password and charges the backoff. Read, not run.
+  - src/finbreak/ui/unlock.py _on_derived — the same error raised by
+    vault_migration.resume escapes the slot, so nothing is shown. Confirmed
+    by a probe.
+  Likely fix: raise OSError for the disk codes (FULL, IOERR, READONLY,
+  CANTOPEN), as FIBR-0571 raises MemoryError; the screen already answers it.
+  2026-12-23 review: wider than disk errors. In a resumed upgrade with a
+  damaged live database, 45 of 53 damaged pages let a DatabaseError
+  escape _on_derived with nothing shown, and the usable pre-upgrade copy
+  was not offered. Confirmed by a probe.
+  **Layman:** When the disk is full or failing, finbreak says so, and does not call your vault damaged or your password wrong.
+  Kind: fix.
+  Source: FIBR-0505 work, 2026-12-23.
+
+- 📋 [FIBR-0582] **In-session password checks show nothing when Argon2id runs out of memory.**
+  Review type: Codebase
+  - src/finbreak/ui/recovery_key.py _confirm_master_password — argon2's
+    HashingError escapes the slot, so nothing is shown. Confirmed by a probe.
+  - src/finbreak/ui/main_window.py _on_set_hint_requested — the same. Read,
+    not run.
+  - src/finbreak/ui/main_window.py _on_settings_saved — the library switch
+    writes to the vault and can raise DatabaseError out of the slot. Read, not
+    run.
+  FIBR-0571 fixed the same kind of gap on the unlock screen.
+  2026-12-23: the library-switch bullet is fixed by FIBR-0505 (saved
+  with the other settings). Still open, from the review: a damaged
+  security-settings file raises KdfPolicyError out of both password
+  checks, and after a failed remove check Settings does not reopen.
+  **Layman:** If the computer is short of memory when finbreak checks your password, it tells you.
+  Kind: fix.
+  Source: FIBR-0505 work, 2026-12-23.
+
+- 📋 [FIBR-0583] **A memory shortage while a cut-off upgrade resumes can offer to restore an older vault copy.**
+  Review type: Codebase
+  - src/finbreak/services/vault_migration.py _reads_end_to_end,
+    _row_counts_or_none and verify_rollback_copy — each takes MemoryError as
+    damage. An upgrade cut short after the database swap, then one shortage
+    in the full read, offers "Restore the copy from before the update?" over
+    an intact vault, default Yes. Confirmed by a probe.
+  - tests/features/recovery_key/test_recovery_unlock.py
+    test_FIBR0571_a_resumed_upgrade_short_of_memory_is_named replaces the
+    whole ladder, so it cannot see this.
+  Care: a plain read of a damaged page also raises MemoryError on this
+  SQLCipher build (61 of 61 in a probe). Likely fix: on MemoryError run
+  PRAGMA cipher_integrity_check; no bad page means a real shortage, so raise.
+  FIBR-0019 section 6 and recovery_key INV-30 name this gap; close them too.
+  **Layman:** Running short of memory can no longer make finbreak offer to replace a good vault with an older copy.
+  Kind: fix.
+  Source: review-code-2026-12-23 (FIBR-0571/0551/0505 review).
+
+- 📋 [FIBR-0584] **A memory shortage while verifying or restoring a backup blames the file or the password.**
+  Review type: Codebase
+  - src/finbreak/services/backup.py verify_backup — SQLite's memory error
+    gives "invalid", so the user is told the file is not a finbreak backup. A
+    "no_memory" answer exists, used for Argon2id only.
+  - src/finbreak/services/backup.py restore_backup — the same error becomes
+    the general "check the file and the backup password". Export already maps
+    it to BackupMemoryError through _is_memory_error.
+  - src/finbreak/ui/main_window.py — the notice after a failed v1 upgrade
+    names only a full disk, whatever the cause.
+  Read, not run.
+  **Layman:** When the computer is short of memory, checking or restoring a backup says so.
+  Kind: fix.
+  Source: review-code-2026-12-23 (FIBR-0571/0551/0505 review).
+
+- 📋 [FIBR-0585] **Home: a refused write of the chosen period leaves the figures on the old one.**
+  Review type: Codebase
+  - src/finbreak/ui/home.py — set_report_prefs is guarded for a locked vault
+    only. A full disk raises DatabaseError out of the slot before refresh()
+    runs, so the selector names the new period over the old figures.
+  Read, not run.
+  **Layman:** If saving your chosen period fails, the Home page still shows figures for the period it names, and tells you.
+  Kind: fix.
+  Source: review-code-2026-12-23 (FIBR-0571/0551/0505 review).
 
 ## v1.0.x — patch stream
 

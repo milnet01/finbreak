@@ -52,6 +52,7 @@ from finbreak.keywrap import SLOT_MASTER, SLOT_RECOVERY, unwrap_dek, wrap_dek
 from finbreak.models import FORMAT_VERSION, SIDECAR_VERSION, KdfParams, NegativeStyle
 from finbreak.repositories.settings import SettingsRepository
 from finbreak.services import vault_migration
+from finbreak.services.categorization import library_values
 from finbreak.services.recovery_code import decode, generate_code, normalise
 from finbreak.services.reporting import (
     MODE_CURRENT_MONTH,
@@ -960,6 +961,7 @@ class AuthService:
         clipboard_clear_seconds: int,
         datetime_prefs: DateTimePrefs,
         amount_prefs: AmountPrefs,
+        library_enabled: bool,
     ) -> None:
         """Everything the Settings dialog's Save writes to the vault, in one
         transaction, then re-arm the timer. Saved one by one, a failure part-way
@@ -970,6 +972,7 @@ class AuthService:
             **_clipboard_clear_values(clipboard_clear_seconds),
             **_datetime_values(datetime_prefs),
             **_amount_values(amount_prefs),
+            **library_values(library_enabled),
         }
         SettingsRepository(self._vault.connection).set_many(values)
         self._arm_timer()

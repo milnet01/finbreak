@@ -80,6 +80,12 @@ def categorize_folded(normalised: str, folded: Sequence[tuple[str, int]]) -> int
     return None
 
 
+def library_values(enabled: bool) -> dict[str, str]:
+    """The stored form of the library toggle, for ``set_library_enabled`` and the
+    Settings dialog's Save (``AuthService.save_settings``)."""
+    return {LIBRARY_ENABLED_KEY: "true" if enabled else "false"}
+
+
 def library_enabled(conn: dbapi2.Connection) -> bool:
     """Whether the built-in category library is consulted (FIBR-0139 INV-7). Default
     **ON**: an absent key, or any value but the string ``"false"``, reads as enabled.
@@ -311,9 +317,7 @@ class CategorizationService:
         """Persist the library toggle (FIBR-0139 INV-7) via ``SettingsRepository``,
         which owns its commit. Stored as the string ``"true"``/``"false"``. Takes
         effect on the next import / Apply — toggling does not itself re-file."""
-        SettingsRepository(self._conn).set(
-            LIBRARY_ENABLED_KEY, "true" if enabled else "false"
-        )
+        SettingsRepository(self._conn).set_many(library_values(enabled))
 
     # -- rule management (each write is one owned transaction) ----------------
     def add_rule(self, pattern: str, category_id: int) -> CategorizationRule:

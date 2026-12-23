@@ -2681,6 +2681,18 @@ After this, your master password is the only thing that can open your vault. If 
         <source>a statement cannot move to an account in another currency</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>One repeated character is easy to guess, however long.</source>
+        <translation>تكرار حرف واحد سهل التخمين مهما كان طوله.</translation>
+    </message>
+    <message>
+        <source>A few more characters would make this much harder to guess.</source>
+        <translation>بضعة أحرف إضافية ستجعل تخمينها أصعب بكثير.</translation>
+    </message>
+    <message>
+        <source>Short passwords are quick to guess. A few unrelated words is stronger than a short complicated one, and easier to remember.</source>
+        <translation>كلمات المرور القصيرة سريعة التخمين. بضع كلمات غير مترابطة أقوى من كلمة قصيرة معقدة، وأسهل تذكّرًا.</translation>
+    </message>
 </context>
 <context>
     <name>RuleEditDialog</name>

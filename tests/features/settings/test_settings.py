@@ -498,6 +498,26 @@ def test_FIBR0395_a_storage_error_on_save_is_shown_not_raised(
     assert "RAW" not in warned[0]
 
 
+def test_FIBR0505_a_save_short_of_memory_is_reported(qtbot, service, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    dialog = SettingsDialog(service, "ZAR")
+    qtbot.addWidget(dialog)
+    dialog.show()
+    told: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox, "warning", staticmethod(lambda _p, _t, text: told.append(text))
+    )
+
+    def exhausted(**_settings):
+        raise MemoryError
+
+    monkeypatch.setattr(service, "save_settings", exhausted)
+    dialog._on_save()  # must not raise
+    assert len(told) == 1 and "could not be saved" in told[0], told
+    assert dialog.isVisible(), "still open to retry"
+
+
 def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
     qtbot, service, monkeypatch
 ):
@@ -508,7 +528,10 @@ def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
     service.set_auto_lock_minutes(5)
     dialog = SettingsDialog(service, "ZAR")
     qtbot.addWidget(dialog)
-    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: None))
+    told: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox, "warning", staticmethod(lambda _p, _t, text: told.append(text))
+    )
     before = (
         service.auto_lock_minutes(),
         service.clipboard_clear_seconds(),
@@ -517,7 +540,7 @@ def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
     )
     service.vault.connection.execute(
         "CREATE TEMP TRIGGER refuse BEFORE INSERT ON main.settings "
-        "WHEN NEW.key = 'amount_colour' "
+        "WHEN NEW.key = 'auto_category_library' "  # the last one written
         "BEGIN SELECT RAISE(ABORT, 'no room'); END"
     )
     _combo(dialog).setCurrentIndex(_combo(dialog).findData(30))
@@ -525,6 +548,7 @@ def test_FIBR0505_a_save_that_fails_part_way_changes_nothing(
     dialog._time_format.setCurrentIndex(1)
 
     dialog._on_save()
+    assert len(told) == 1 and "could not be saved" in told[0], told
     service.vault.connection.commit()  # as the next write anywhere would
 
     assert before == (

@@ -1129,6 +1129,67 @@ def test_FIBR0505_a_shown_code_cannot_be_selected_or_copied(
     qtbot.mouseClick(field, Qt.MouseButton.LeftButton, pos=line)  # releases Ctrl
 
 
+@pytest.mark.parametrize("left_by", ["submit", "typing over it"])
+def test_FIBR0505_undo_does_not_bring_a_code_back(
+    qtbot: Any, service: AuthService, left_by: str
+) -> None:
+    """Undo put the submitted code back selected, and without the signal that
+    drops a selection, so Ctrl+C then copied it."""
+    clipboard = QApplication.clipboard()
+    clipboard.setText("before")
+    dialog, toggle, code = _dialog_with_a_code(qtbot, service)
+    field = dialog._recovery_code
+    dialog.show()
+    if left_by == "submit":
+        qtbot.keyClicks(field, forge_wrong_code_with_a_valid_check_symbol(code))
+        dialog._on_recovery_unlock()
+        qtbot.waitUntil(lambda: dialog._worker is None, timeout=10_000)
+        while dialog._countdown.isActive():
+            dialog._tick_countdown()
+    else:
+        qtbot.keyClicks(field, code)
+        field.selectAll()
+        qtbot.keyClicks(field, "x")
+    left = field.text()
+    control = Qt.KeyboardModifier.ControlModifier
+    if left_by == "submit":  # while still hidden, too
+        qtbot.keyClick(field, "z", control)
+        assert field.text() == ""
+    toggle.click()
+    qtbot.keyClick(field, "z", control)
+    assert field.text() == left and not field.hasSelectedText()
+    qtbot.keyClick(field, "c", control)
+    assert clipboard.text() == "before"
+    qtbot.mouseClick(field, Qt.MouseButton.LeftButton)  # releases Ctrl
+
+
+@pytest.mark.parametrize("route", ["_password", "_recovery_code"])
+def test_FIBR0505_a_refused_attempt_gives_the_field_back(
+    qtbot: Any, service: AuthService, route: str
+) -> None:
+    """Focus fell to the show button and stayed there, so a user who typed the
+    password again at once typed nothing, and a space showed the code field."""
+    dialog, toggle, code = _dialog_with_a_code(qtbot, service)
+    dialog.show()
+    field = getattr(dialog, route)
+    field.setFocus()
+    if route == "_password":
+        field.setText("not the password")
+        dialog._on_unlock()
+    else:
+        field.setText(forge_wrong_code_with_a_valid_check_symbol(code))
+        dialog._on_recovery_unlock()
+    qtbot.waitUntil(lambda: dialog._worker is None, timeout=10_000)
+    assert dialog._countdown.isActive(), "precondition: the wait runs"
+    assert not toggle.isEnabled()
+    assert dialog.focusWidget() is None, "nothing a stray key could press"
+
+    while dialog._countdown.isActive():
+        dialog._tick_countdown()
+    assert toggle.isEnabled()
+    assert dialog.focusWidget() is field
+
+
 def test_FIBR0505_submitting_hides_the_code_again(
     qtbot: Any, service: AuthService, monkeypatch: pytest.MonkeyPatch
 ) -> None:

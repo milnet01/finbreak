@@ -59,6 +59,9 @@ signaling per
   checking a wrong password counted towards the wait that follows it. On a slow
   computer there was no wait at all.
 
+- **Password advice is shown in your language** (FIBR-0505)
+  The advice about a new master password was always in English.
+
 - **Settings are saved together or not at all** (FIBR-0505)
   If the disk failed half-way through a save, finbreak kept some of the changes
   and said none were saved.
