@@ -20,7 +20,7 @@ invented.*
 [![Status](https://img.shields.io/badge/status-stable-brightgreen)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Current version: **1.1.0**. The [CHANGELOG](CHANGELOG.md) lists what each
+Current version: **1.2.0**. The [CHANGELOG](CHANGELOG.md) lists what each
 version added, and the [ROADMAP](ROADMAP.md) what is planned. Your encrypted
 vault, your backups and your saved import settings will keep working with every
 1.x update.
@@ -36,6 +36,9 @@ vault, your backups and your saved import settings will keep working with every
 - **Finds the right account.** finbreak reads the account number on a statement
   and picks the matching account, or offers to create it. If it isn't sure, it
   says so and leaves the choice to you.
+- **Keeps each account in its own currency**, such as US dollars for an
+  offshore account. finbreak never adds two currencies together: Home shows the
+  accounts in one currency at a time.
 - **Warns you before you import the same file twice.**
 - **Checks that your balances add up.** An account shows ✓ when your imported
   transactions match the statement balances. Otherwise it shows ⚠ and the amount
@@ -91,10 +94,6 @@ vault, your backups and your saved import settings will keep working with every
 - **Six colour themes**, three light and three dark, or follow your computer's
   setting.
 - **Tables stay how you left them**, with your column widths and order.
-
-**Coming in the next release:** each account can have its own currency, such as
-US dollars for an offshore account. Until then, one currency covers the whole
-vault.
 
 ## Install
 

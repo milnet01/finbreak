@@ -21,6 +21,14 @@ signaling per
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+**Theme:** Safer backups and restores, and a currency for each account.
+
+**Windows users: please update.** In versions 0.1.23 to 1.1.0, about one
+restore in 256 put back a damaged vault. The backup itself was not harmed, and
+restoring it again works (FIBR-0594).
+
 ### Added
 
 - **Each account has its own currency** (FIBR-0087). You choose it when you

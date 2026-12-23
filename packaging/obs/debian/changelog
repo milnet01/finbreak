@@ -1,3 +1,75 @@
+finbreak (1.2.0) unstable; urgency=medium
+
+  * Each account has its own currency.
+  * You can check your recovery code as you type it.
+  * Saving a backup is quicker, most of all on a slow disk.
+  * Home, Recurring and Forecast open faster on a long history.
+  * The libraries finbreak is built with are updated.
+  * Restoring a backup advises you on the new master password.
+  * finbreak asks before a restore deletes an older vault.
+  * finbreak says what it did about a restore that was cut short.
+  * Windows: a restored backup always opens.
+  * Windows: starting finbreak twice at once opens one window.
+  * The main screen opens with a screen reader running.
+  * One absurdly large amount no longer stops a CSV import.
+  * Clearer messages when a vault or backup is damaged.
+  * Counts, chart dates and lists follow your language.
+  * Small fixes to repeating payments and categories.
+  * Chart labels stay readable when you switch theme.
+  * Fewer false spending alerts, and clearer reports.
+  * The Accounts screen shows an account's own currency.
+  * Several screens no longer fail if the vault locks as they refresh.
+  * A damaged backup can no longer replace your vault.
+  * Damage and disk trouble are told apart in more places.
+  * A full or failing disk no longer looks like a damaged vault.
+  * finbreak no longer offers an old copy over a good vault.
+  * Settings comes back when a password check cannot run.
+  * Checking or restoring a backup while short of memory says so.
+  * The dashboard follows the period you pick, even if it cannot save
+    it.
+  * Unlocking while the computer is short of memory now says so.
+  * The wait after a wrong password is no longer cut short.
+  * A file left by a crash no longer damages a restored vault.
+  * Starting finbreak twice at once is safe during a repair.
+  * Password advice is shown in your language.
+  * Settings are saved together or not at all.
+  * The wait after a wrong password behaves on the unlock screen.
+  * Your old vault survives a restore that goes wrong more than once.
+  * A restore that breaks off part-way puts your old vault back at once.
+  * Backup messages show the normal mouse pointer.
+  * Closing finbreak while it checks for updates always closes it.
+  * Closing finbreak during an update no longer crashes it, and an
+    update always restarts.
+  * Running short of memory right after a restore no longer risks your
+    old vault.
+  * Update problems are matched to the right update and the right cause.
+  * A backup whose password check needs more memory than is free says
+    so.
+  * Checking a backup with damaged security settings says so.
+  * Two copies of finbreak saving the key file at once can no longer
+    damage it.
+  * Importing several files behaves when one is declined, stopped or
+    fails.
+  * Damaged backups, odd security settings and interrupted steps give
+    the right answer.
+  * A computer set to Chinese in Singapore opens finbreak in Simplified
+    Chinese.
+  * Quitting, locking and Reset layout behave in rare cases.
+  * A full disk during an update download is named as such.
+  * Secrets are harder to see or leave behind.
+  * Keys and previews are cleared more thoroughly.
+  * Update notes are shown as text only.
+  * A Windows update installs from a folder with a curly quote in its
+    name.
+  * Account names in the Accounts screen's questions and the import
+    wizard's "Already imported" question show exactly as typed.
+  * Every limit on how much of an imported file finbreak reads is now
+    enforced.
+  * Specially built PDFs can no longer get past those limits.
+  * A PDF with a specially built font is refused too.
+
+ -- Anthony Schemel <aant.schemel@gmail.com>  Wed, 23 Dec 2026 16:23:19 +0200
+
 finbreak (1.1.0) unstable; urgency=medium
 
   * A Language choice in Settings. finbreak now also comes in Arabic,
