@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: FIBR=595 -->
+<!-- ants-roadmap-id-high-water: FIBR=597 -->
 # finbreak — Roadmap
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's shipped and the current
@@ -8532,6 +8532,35 @@ touches the § 2 surface. A security fix takes the number its change takes — �
   **Layman:** Clears a packaging error on openSUSE that says finbreak's menu entry is invalid without saying why.
   Kind: fix.
   Source: snatch session, 2026-12-23.
+
+- 📋 [FIBR-0596] **Red and green amounts are too pale to read in the light themes.**
+  The amount colours are two fixed values, NEGATIVE_TEXT and POSITIVE_TEXT in
+  ui/_amount.py, the same in every theme (ThemeTokens' docstring calls them
+  fixed mid-tones, D9). Measured 2026-12-23 with theme._relative_luminance, the
+  worst of base, alt_base and window; WCAG 1.4.3 needs 4.5:1:
+  - ledger: green 1.71, red 2.70
+  - parchment: green 1.46, red 2.31
+  - mint: green 1.74, red 2.76
+  - midnight: green 7.77, red 4.90
+  - graphite: green 6.67, red 4.21
+  - emerald: green 7.41, red 4.68
+  Seen in the 1.2.0 screenshots (assets/screenshots/ledger). Darker values for
+  the light themes would fix it; extend the INV-4a contrast harness to them.
+  Priority: 2 — it affects every amount on screen in half the themes.
+  **Layman:** In the light colour themes, money amounts are written in very pale red and green, so they are hard to read.
+  Kind: accessibility.
+  Source: in-session-2026-12-23.
+
+- 📋 [FIBR-0597] **Home chart legends lose their labels in a small window.**
+  With eight categories in a window about 1000 pixels wide, the spending
+  chart's legend shows only coloured squares. At 1600 pixels each label is cut
+  to two or three letters. Seen 2026-12-23 in both the 1.1.0 and 1.2.0
+  AppImages, so it is not new. The legend is QtCharts' own, aligned to the
+  bottom in ui/charts.py; the list under the chart still names each category.
+  Priority: 3 — the names are still in the list below the chart.
+  **Layman:** In a smaller window, the coloured squares under the spending chart lose their names, so you cannot tell which is which.
+  Kind: fix.
+  Source: in-session-2026-12-23.
 
 ## v1.1.0 — Localisation
 
