@@ -110,6 +110,34 @@ def _mask_account_number(value: str | None) -> str:
     return f"{NUMBER_MASK} {value[-4:]}" if len(value) > 4 else NUMBER_MASK
 
 
+# Marks a combo entry added for one account's stored value.
+_UNOFFERED_ROLE = Qt.ItemDataRole.UserRole + 1
+
+
+def _drop_unoffered(combo: QComboBox) -> None:
+    """Remove the entry ``_show_stored`` added; the first entry is then shown if
+    that one was."""
+    last = combo.count() - 1
+    if combo.itemData(last, _UNOFFERED_ROLE):
+        was_shown = combo.currentIndex() == last
+        combo.removeItem(last)
+        if was_shown:
+            combo.setCurrentIndex(0)
+
+
+def _show_stored(combo: QComboBox, value: str) -> None:
+    """Select ``value``. One the app does not offer, written outside it, is listed
+    while its account is shown: leaving the last account's value up let Update
+    store that one (FIBR-0492). The service refuses to save it."""
+    if combo.currentData() == value:
+        return
+    _drop_unoffered(combo)
+    if combo.findData(value) < 0:
+        combo.addItem(value, value)
+        combo.setItemData(combo.count() - 1, True, _UNOFFERED_ROLE)
+    select_combo_data(combo, value)
+
+
 class AccountsWidget(QWidget):
     done = Signal()
 
@@ -209,7 +237,6 @@ class AccountsWidget(QWidget):
         self._currency.setAccessibleName(self.tr("Currency"))
         for code in account_currency_choices(service.vault.connection):
             self._currency.addItem(code, code)
-        self._offered_currencies = self._currency.count()
         # Session-scoped reveal: constructed unchecked, written to no store.
         # A lock needs no extra code to reset it — MainWindow._lock() destroys
         # the workspace and the next unlock builds a fresh widget (FIBR-0198 D2).
@@ -343,6 +370,10 @@ class AccountsWidget(QWidget):
         account = self._selected_account()
         selected_id = None if account is None else account.id
         currency_locked = not self._currency.isEnabled()
+        type_shown, currency_shown = (
+            self._type.currentData(),
+            self._currency.currentData(),
+        )
         # (2) the form field's echo mode — the ExportDialog._on_show_toggled
         # idiom. This is the ONLY thing that changes it (INV-3).
         self._account_number.setEchoMode(
@@ -365,10 +396,13 @@ class AccountsWidget(QWidget):
                 self._select_account(selected_id)
             finally:
                 self._table.blockSignals(False)
-        # (6) what step 5 suppressed that still has to happen. The refill lifted
-        # the currency lock, and the same account is selected again (FIBR-0492).
+        # (6) what step 5 suppressed that still has to happen. The refill let go of
+        # the account's currency lock and of any value the app does not offer, and
+        # the same account is selected again (FIBR-0492).
         self._apply_selection_gating()
         self._set_currency_locked(currency_locked)
+        _show_stored(self._type, type_shown)
+        _show_stored(self._currency, currency_shown)
 
     @Slot()
     def _on_add(self) -> None:
@@ -432,9 +466,12 @@ class AccountsWidget(QWidget):
         if account is None:
             # Leave the form untouched — a cleared selection must not wipe
             # in-progress input, and _refresh() now clears the selection every
-            # time (INV-22). Only the currency lock lifts: it belonged to the
-            # account that was selected, not to a new one being added.
+            # time (INV-22). Only the currency lock and a value the app does not
+            # offer go: they belonged to the account that was selected, not to a
+            # new one being added.
             self._set_currency_locked(False)
+            _drop_unoffered(self._type)
+            _drop_unoffered(self._currency)
             return
         try:
             base = read_base_currency(self._vault.connection)
@@ -442,25 +479,15 @@ class AccountsWidget(QWidget):
         except VaultLockedError:
             return  # a queued click delivered after an auto-lock
         self._name.setText(account.name)
-        select_combo_data(self._type, account.type)
+        _show_stored(self._type, account.type)
         # The RAW stored value, never the mask — the field is masked by echo
         # mode, and writing the mask here would round-trip "•••• 7890" into the
         # vault on the next Update (§ 4.1).
         self._account_number.setText(account.account_number or "")
         self._note.setText(account.note or "")
         self._bank.setText(account.bank or "")
-        self._show_currency(account_currency(account, base))
+        _show_stored(self._currency, account_currency(account, base))
         self._set_currency_locked(in_use)
-
-    def _show_currency(self, code: str) -> None:
-        """Select ``code``. One the app does not offer, written outside it, is
-        listed while its account is shown: leaving the last account's currency up
-        let Update store that one (FIBR-0492). The service refuses to save it."""
-        while self._currency.count() > self._offered_currencies:
-            self._currency.removeItem(self._currency.count() - 1)
-        if self._currency.findData(code) < 0:
-            self._currency.addItem(code, code)
-        select_combo_data(self._currency, code)
 
     def _set_currency_locked(self, locked: bool) -> None:
         self._currency.setEnabled(not locked)
@@ -515,10 +542,16 @@ class AccountsWidget(QWidget):
         account = self._selected_account()
         if account is None:
             return
+        try:
+            self._accounts.require_deletable(account.id)
+        except VaultLockedError:
+            return
+        except FinbreakError as exc:  # refused, so there is nothing to confirm
+            self._error.setText(user_text(exc))
+            return
         # Confirm before deleting — parity with the Categories/Statements delete
-        # actions, which all confirm (indie-review H-E). An in-use account is
-        # refused by the service anyway (AccountInUseError), so the worst case is
-        # losing an empty account; a plain confirm matches what users now expect.
+        # actions, which all confirm (indie-review H-E). Only an empty account gets
+        # this far, so a plain confirm is enough.
         if (
             QMessageBox.question(
                 self,

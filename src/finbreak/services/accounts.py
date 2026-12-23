@@ -180,7 +180,13 @@ class AccountService:
         return [by_key[key] for key in sorted(by_key)]
 
     def delete_account(self, account_id: int) -> None:
-        repo = self._accounts()
+        self.require_deletable(account_id)
+        self._accounts().delete(account_id)
+        log.info("account deleted")
+
+    def require_deletable(self, account_id: int) -> None:
+        """Raise unless ``delete_account`` would accept this account. The screen
+        asks before it shows a confirmation."""
         if self._has_transactions(account_id):
             raise AccountInUseError(
                 UserMessage(
@@ -210,6 +216,7 @@ class AccountService:
             )
         # "Last account" = the target actually exists AND is the only row; the
         # "exists" clause is what lets a missing id fall through to a no-op.
+        repo = self._accounts()
         if repo.get(account_id) is not None and repo.count() == 1:
             raise LastAccountError(
                 UserMessage(
@@ -218,8 +225,6 @@ class AccountService:
                     )
                 )
             )
-        repo.delete(account_id)
-        log.info("account deleted")
 
     # -- remembered PDF password (FIBR-0009 D6) -------------------------------
     def get_pdf_password(self, account_id: int) -> str | None:

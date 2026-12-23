@@ -2322,6 +2322,62 @@ def test_FIBR0492_an_unoffered_currency_is_shown_not_the_last_accounts(qtbot, se
     assert widget._currency.currentData() == "EUR"
     assert widget._currency.count() == offered, "the odd code is not offered on"
 
+    widget._select_account(odd.id)
+    widget._reveal.setChecked(True)
+    assert widget._currency.currentData() == "XYZ", "a reveal keeps it"
+    widget._refresh()  # clears the selection
+    assert widget._currency.count() == offered
+    assert widget._currency.currentIndex() == 0, "a new account starts at the base"
+
+
+def test_FIBR0492_an_unknown_type_is_shown_not_the_last_accounts(qtbot, service):
+    """The Type box did the same, and Update saved the last account's type."""
+    from finbreak.ui.accounts import AccountsWidget
+
+    svc = AccountService(service.vault)
+    savings = svc.add_account("Savings", "savings")
+    odd = svc.add_account("Odd", "current")
+    conn = service.vault.connection
+    conn.execute("UPDATE accounts SET type = 'barter' WHERE id = ?", (odd.id,))
+    conn.commit()
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+
+    widget._select_account(savings.id)
+    widget._select_account(odd.id)
+    assert widget._type.currentData() == "barter"
+    widget._update_button.click()
+    assert widget._error.text(), "the service refuses to save the type"
+    got = AccountRepository(conn).get(odd.id)
+    assert got is not None and got.type == "barter", "nothing was stored"
+
+
+@pytest.mark.parametrize("reason", ["has transactions", "is the last one"])
+def test_FIBR0506_a_refused_account_delete_is_never_confirmed(
+    qtbot, service, monkeypatch, reason
+):
+    from finbreak.ui import accounts as ui_accounts
+
+    svc = AccountService(service.vault)
+    default_id = _default_id(service.vault)
+    if reason == "has transactions":
+        svc.add_account("Spare", "other")
+        TransactionService(service.vault).add_transaction(
+            default_id, "2026-07-01", "-1.00", "x"
+        )
+    widget = ui_accounts.AccountsWidget(service)
+    qtbot.addWidget(widget)
+    widget._select_account(default_id)
+    asked: list[object] = []
+    monkeypatch.setattr(
+        ui_accounts.QMessageBox, "question", lambda *a, **_k: asked.append(a)
+    )
+    widget._delete_button.click()
+
+    assert asked == []
+    assert widget._error.text()
+    assert any(a.id == default_id for a in svc.list_accounts()), "nothing removed"
+
 
 @pytest.mark.parametrize("in_use", [True, False])
 def test_FIBR0492_a_reveal_keeps_the_currency_lock(qtbot, service, in_use):

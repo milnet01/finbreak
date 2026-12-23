@@ -42,7 +42,8 @@ directory, and FIBR-0113's INV-8 / INV-17, which extend
   `IntegrityError`. Source: FIBR-0005 INV-5.
 - **INV-6** — Delete guard: an in-use account raises `AccountInUseError`
   (nothing removed); the only remaining account raises `LastAccountError`; an
-  empty non-last account deletes; a missing id falls through to a no-op. Source:
+  empty non-last account deletes; a missing id falls through to a no-op. The
+  screen shows a refusal instead of the confirmation (FIBR-0506). Source:
   FIBR-0005 INV-6.
 - **INV-7** — Accounts-manager UI round-trip (`qtbot`): the type picker offers
   the seven types (labels map back to tokens); Add shows the account in the
@@ -242,8 +243,8 @@ Contract: `docs/specs/FIBR-0087-per-account-currency.md`. `Account` gains
   read paths return the currency; `add_account` stores the base or a supported
   code; the currency locks once the account holds transactions or statements;
   the Accounts screen round-trips it, and Currency is logical column 6,
-  appended last. A stored code the app does not offer is shown as itself and
-  refused on Update, and a reveal keeps the currency lock (FIBR-0492).
+  appended last. A stored code or type the app does not offer is shown as itself
+  and refused on Update, and a reveal keeps the currency lock (FIBR-0492).
 - **INV-13**'s "off by" site is in `test_accounts.py` too. The spec's other
   invariants live in the suites its § 7 names.
 
