@@ -106,7 +106,7 @@ def test_breakdown_donut_empty_is_no_wedges_never_raises(qapp):
 
 
 def test_breakdown_donut_does_not_touch_the_spending_donut(qapp):
-    """Regression (D10): the PDF/spending donut builder is byte-for-byte unchanged —
+    """Regression (D10): the PDF/spending donut keeps its own wedge rule —
     its Uncategorised-by-id neutral-grey wedge still resolves from the same module."""
     from finbreak.models import CategorySpend
     from finbreak.ui.charts import _UNCAT_COLOUR, _donut_wedges

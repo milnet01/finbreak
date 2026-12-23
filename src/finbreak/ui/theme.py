@@ -65,7 +65,7 @@ def _c(value: str) -> QColor:
 
 # The six finance-flavoured themes (ADR-0010). Three light (window lightness
 # >= 0.5, is_dark=False), three dark (< 0.5, is_dark=True) — INV-3 pins the
-# agreement so _is_dark_theme (which reads the live palette's window lightness)
+# agreement so is_dark_theme (which reads the live palette's window lightness)
 # always tracks the flag.
 THEMES: dict[str, ThemeDef] = {
     "ledger": ThemeDef(

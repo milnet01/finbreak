@@ -67,7 +67,7 @@ def icon(name: str) -> QIcon:
     return QIcon(str(_ICON_DIR / f"{name}.svg"))
 
 
-def _is_dark_theme() -> bool:
+def is_dark_theme() -> bool:
     """Whether the active Qt palette is dark (window-background lightness < 0.5), so
     the glyph colours can suit the current theme (FIBR-0116). Defaults to dark
     (ADR-0010) when no ``QApplication`` exists yet."""
@@ -107,7 +107,7 @@ def toolbar_icon(name: str) -> QIcon:
     if hue is None:
         return icon(name)
     base = (_ICON_DIR / f"{name}.svg").read_text(encoding="utf-8")
-    muted, vibrant = _muted_vibrant(hue, _is_dark_theme())
+    muted, vibrant = _muted_vibrant(hue, is_dark_theme())
     result = QIcon()
     for size in _ICON_SIZES:
         result.addPixmap(

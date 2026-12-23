@@ -18,7 +18,7 @@ built the `QApplication` and set the app name, desktop file, window icon and
 layout direction, but **no palette / style / stylesheet**, so the app rode
 whatever the platform / Qt default handed it (dark by convention on the
 developer's desktop). Several widgets already **read** the live palette:
-`ui/icons.py` tints toolbar glyphs by `_is_dark_theme()` (window-background
+`ui/icons.py` tints toolbar glyphs by `is_dark_theme()` (window-background
 lightness `< 0.5`); `ui/home.py` derives its `ChartTheme` colours from
 `palette().text()` (the `ChartTheme` dataclass lives in `ui/charts.py`). There was no `theme` setting, no toggle, and no ADR recording
 "the app is dark" — `ui/icons.py`'s comment *"Defaults to dark (ADR-0002)"*
@@ -102,7 +102,7 @@ of them is not a maintenance burden.
 **Neutral:**
 
 - Toolbar glyphs re-tint on a theme change via the existing FIBR-0116 tinting
-  seam (`toolbar_icon` reads `_is_dark_theme()`); FIBR-0127 wires the live
+  seam (`toolbar_icon` reads `is_dark_theme()`); FIBR-0127 wires the live
   re-tint so icons never show stale-theme tones.
 - Charts already adapt (they read the live palette), so they follow theme changes
   for free.

@@ -27,7 +27,7 @@ from PySide6.QtGui import QColor
 from finbreak.errors import QT_TRANSLATE_NOOP, UserMessage
 from finbreak.models import NegativeStyle
 from finbreak.services.currency import CURRENCY_SYMBOLS
-from finbreak.ui.icons import _is_dark_theme
+from finbreak.ui.icons import is_dark_theme
 
 
 class AmountColours(NamedTuple):
@@ -47,7 +47,7 @@ AMOUNT_ON_DARK = AmountColours(QColor("#98c379"), QColor("#e4757e"))
 def amount_colours() -> AmountColours:
     """The pair for the theme on screen now. Read it at each render, never keep
     it: a live theme switch changes the answer."""
-    return AMOUNT_ON_DARK if _is_dark_theme() else AMOUNT_ON_LIGHT
+    return AMOUNT_ON_DARK if is_dark_theme() else AMOUNT_ON_LIGHT
 
 
 # The AMBIGUOUS shape (FIBR-0219 § 4.5 step 3): digits, then any number of
