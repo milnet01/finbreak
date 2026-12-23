@@ -188,7 +188,8 @@ encrypted.
 
 **Dominant path — import to insight:**
 
-1. User unlocks → AuthService derives the key → repositories open the DB.
+1. User unlocks → AuthService derives the key and opens the vault → repositories read and
+   write through that one connection.
 2. User runs the import wizard and picks a statement file for an account.
 3. ImportService selects the importer (by extension/content); a PDF that's
    locked is decrypted in memory first (prompting for / reusing its password).

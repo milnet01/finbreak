@@ -1772,10 +1772,6 @@ Para conservarla, pulsa Cancelar y copia antes esta carpeta en un lugar seguro:
         <translation>La actualización no se descargó por completo, así que no se ha instalado nada. Suele deberse a una conexión cortada o lenta; vuelve a intentarlo más tarde. Sigues en la versión actual.</translation>
     </message>
     <message>
-        <source>The update could not be installed. You are still on the current version.</source>
-        <translation>No se pudo instalar la actualización. Sigues en la versión actual.</translation>
-    </message>
-    <message>
         <source>Update failed</source>
         <translation>Error al actualizar</translation>
     </message>

@@ -1816,10 +1816,6 @@ Restore anyway, and delete the older safety copy?</source>
         <translation>لم يكتمل تنزيل التحديث، لذا لم يُثبَّت أي شيء. يحدث هذا عادةً بسبب انقطاع الاتصال أو بطئه؛ حاول مجددًا لاحقًا. ما زلت على الإصدار الحالي.</translation>
     </message>
     <message>
-        <source>The update could not be installed. You are still on the current version.</source>
-        <translation>تعذّر تثبيت التحديث. ما زلت على الإصدار الحالي.</translation>
-    </message>
-    <message>
         <source>Update failed</source>
         <translation>فشل التحديث</translation>
     </message>

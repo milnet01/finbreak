@@ -1772,10 +1772,6 @@ Restore anyway, and delete the older safety copy?</source>
         <translation>अपडेट पूरा डाउनलोड नहीं हुआ, इसलिए कुछ भी इंस्टॉल नहीं हुआ। ऐसा आम तौर पर कनेक्शन टूटने या धीमा होने से होता है; बाद में दोबारा कोशिश करें। आप अभी भी मौजूदा वर्ज़न पर हैं।</translation>
     </message>
     <message>
-        <source>The update could not be installed. You are still on the current version.</source>
-        <translation>अपडेट इंस्टॉल नहीं हो सका। आप अभी भी मौजूदा वर्ज़न पर हैं।</translation>
-    </message>
-    <message>
         <source>Update failed</source>
         <translation>अपडेट विफल</translation>
     </message>

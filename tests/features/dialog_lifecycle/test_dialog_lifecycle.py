@@ -158,7 +158,7 @@ _NOT_CONTENT_WIDGETS: dict[str, str] = {
     ),
     "main_window.py": (
         "The application shell. It contains the app's ONE surviving blocking "
-        "dialog.exec() (line 1147, on StartOverDialog) — a deliberate, "
+        "dialog.exec() (on StartOverDialog) — a deliberate, "
         "out-of-scope exemption, not an oversight: _on_start_over is reachable "
         "only via UnlockDialog.start_over_requested (wired in "
         "_open_unlock_dialog, itself reachable only from _show_unlock's three "
@@ -263,16 +263,21 @@ def test_INV7_every_ui_module_is_classified() -> None:
 
 def test_INV1_no_blocking_dialog_exec_in_content_widgets() -> None:
     offenders: list[str] = []
-    for name in _FILES:
+    # The excluded modules too: a reason says why one is safe, this checks it.
+    for name in (*_FILES, *_NOT_CONTENT_WIDGETS):
         for lineno, line in enumerate(
             (_UI_DIR / name).read_text(encoding="utf-8").splitlines(), 1
         ):
             if not _EXEC.search(line):
                 continue
-            # Sole exemption: the Transactions right-click context menu (a QMenu,
+            # Exempt: the Transactions right-click context menu (a QMenu,
             # not a modal dialog; reads no dialog object after, out of scope).
             # Line-level, so any other blocking call in that file still fails.
             if name == "transactions.py" and "menu.exec(" in line:
+                continue
+            # And Start over, which runs only while the vault is locked (see
+            # main_window.py's reason above).
+            if name == "main_window.py" and "accepted = dialog.exec()" in line:
                 continue
             offenders.append(f"{name}:{lineno}: {line.strip()}")
     assert not offenders, (

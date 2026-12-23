@@ -1772,10 +1772,6 @@ Restaurer quand même et supprimer l’ancienne copie de sécurité ?</translati
         <translation>La mise à jour n&apos;a pas été entièrement téléchargée&#xa0;: rien n&apos;a donc été installé. Cela vient généralement d&apos;une connexion coupée ou lente&#xa0;; réessayez plus tard. Vous êtes toujours sur la version actuelle.</translation>
     </message>
     <message>
-        <source>The update could not be installed. You are still on the current version.</source>
-        <translation>La mise à jour n&apos;a pas pu être installée. Vous êtes toujours sur la version actuelle.</translation>
-    </message>
-    <message>
         <source>Update failed</source>
         <translation>Échec de la mise à jour</translation>
     </message>

@@ -1761,10 +1761,6 @@ Restore anyway, and delete the older safety copy?</source>
         <translation>更新未完整下载，因此没有安装任何内容。这通常是由于网络连接中断或速度过慢；请稍后重试。您仍在使用当前版本。</translation>
     </message>
     <message>
-        <source>The update could not be installed. You are still on the current version.</source>
-        <translation>无法安装更新。您仍在使用当前版本。</translation>
-    </message>
-    <message>
         <source>Update failed</source>
         <translation>更新失败</translation>
     </message>
