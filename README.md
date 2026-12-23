@@ -101,13 +101,17 @@ vault.
 
 1. Download the file ending in `.exe` from the
    **[latest release](https://github.com/milnet01/finbreak/releases/latest)**.
-2. Open it. There is nothing to install first.
+   Keep it in a folder you can write to, such as one in your user folder, so
+   that updates can replace it.
+2. Open it. There is nothing to install first. For a Start menu shortcut,
+   right-click the file and choose **Pin to Start**.
 3. Windows may warn about an "unknown publisher". Choose **More info → Run
    anyway**. The warning appears because finbreak doesn't yet have the paid-for
    or sponsored certificate Windows looks for
    ([more on this](#why-windows-shows-a-warning)).
 
-**If you have version 0.1.10 to 1.0.0 on Windows**, those versions can't finish
+**Help → About finbreak** shows which version you have. **If you have version
+0.1.10 to 1.0.0 on Windows**, those versions can't finish
 an update by themselves. Download the new `.exe` once and put it in place of the
 old one, in the same folder.
 
@@ -117,7 +121,8 @@ old one, in the same folder.
    **[latest release](https://github.com/milnet01/finbreak/releases/latest)**.
    An AppImage is a whole app in one file. It needs a 64-bit Intel or AMD
    computer.
-2. Allow it to run. You only do this once:
+2. Open a terminal in the folder holding the download (for example,
+   `cd ~/Downloads`) and allow it to run. You only do this once:
    ```bash
    chmod +x finbreak-*-x86_64.AppImage
    ```
@@ -127,7 +132,12 @@ old one, in the same folder.
 
 For openSUSE Tumbleweed, Fedora 44, Debian 13 and Ubuntu 24.04. finbreak then
 updates along with the rest of your system. Add the repository once, then
-install:
+install. The Debian and Ubuntu steps use `wget` and `gpg`; if either is
+missing, run `sudo apt install wget gpg` first.
+
+If you already use the AppImage, your vault carries over. Delete the AppImage
+and any menu shortcut you made for it, because that shortcut would take the
+place of the package's own.
 
 ```bash
 # openSUSE Tumbleweed
@@ -206,6 +216,23 @@ at once — the shortcut and the running window, side by side. (`StartupWMClass`
 looks like the setting that controls this, and it is the right one on X11, but
 Wayland ignores it.)
 
+The file needs these lines, with `Exec=` giving the full path to your AppImage
+(put it in double quotes if the path has spaces):
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=finbreak
+Exec=/home/you/Downloads/finbreak-X.Y.Z-x86_64.AppImage
+Icon=io.github.milnet01.finbreak
+StartupWMClass=finbreak
+Categories=Office;Finance;
+Terminal=false
+```
+
+For the icon, save [this picture](assets/icon/finbreak-256.png) as
+`~/.local/share/icons/hicolor/256x256/apps/io.github.milnet01.finbreak.png`.
+
 ## For developers
 
 ### Run it from source
@@ -223,11 +250,15 @@ python -m finbreak
 
 This runs the newest code, which may include changes not released yet.
 
+The next paragraph is the author's own working note.
+
 To work on finbreak with Claude Code, run `claude` in this folder and type
 `continue`. It says where the work stands and waits for you to confirm. Its
 instructions, with the build and test commands, are in [CLAUDE.md](CLAUDE.md).
 
 ### Project documents
+
+These are mostly the author's own working notes.
 
 - [SECURITY](SECURITY.md) — how to report a vulnerability
   privately, which versions get fixes, and how to verify a
