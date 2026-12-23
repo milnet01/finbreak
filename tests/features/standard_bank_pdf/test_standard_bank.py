@@ -259,6 +259,19 @@ def test_INV2a_each_family_detected_by_its_own_signature(header, expected):
     assert detect_standard_bank(header + marker) is expected
 
 
+@pytest.mark.parametrize(
+    "dropped", ["Date", "Description", "Payments", "Deposits", "Balance"]
+)
+def test_FIBR0190_INV1_family_e_needs_all_five_header_words(dropped):
+    # A signature that stops requiring one of them still matches every fixture,
+    # so only a header lacking that word can tell.
+    words = ["Date", "Description", "Payments", "Deposits", "Balance"]
+    marker = "\nThe Standard Bank of South Africa Limited"
+    assert detect_standard_bank(" ".join(words) + marker) is Family.E
+    words.remove(dropped)
+    assert detect_standard_bank(" ".join(words) + marker) is None
+
+
 def test_INV2a_credit_card_wins_over_family_a_detection_order():
     # A statement carrying BOTH the Family-A header tokens AND the credit-card
     # markers must resolve to C — most-specific-first C->D->B->A (D4).
