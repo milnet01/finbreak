@@ -835,6 +835,8 @@ def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
     (repo / ".gitignore").write_text("release/\n*.db\n", encoding="utf-8")
     (data / "tracked.txt").write_text("ships\n", encoding="utf-8")
     (repo / "gone.txt").write_text("deleted after commit\n", encoding="utf-8")
+    # A tracked link to nothing is still a tracked file.
+    (repo / "dangling").symlink_to("nowhere")
     _sandbox_git(repo, "init", "-q")
     _sandbox_git(repo, "add", ".")
     _sandbox_git(
@@ -859,9 +861,34 @@ def test_FIBR0495_the_export_holds_tracked_files_only(tmp_path):
 
     got = sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file())
     assert got == [".gitignore", "src/finbreak/data/tracked.txt"], got
+    link = dest / "dangling"
+    assert link.is_symlink() and os.readlink(link) == "nowhere", "link not exported"
     # The working-tree copy, so a smoke run tests uncommitted edits.
     tracked = dest / "src" / "finbreak" / "data" / "tracked.txt"
     assert tracked.read_text(encoding="utf-8") == "edited, not committed\n"
+
+
+@pytest.mark.features
+@pytest.mark.parametrize(
+    "args",
+    [[], ["repo"], ["repo", "out", "extra"], ["repo", "missing"], ["repo", "a-file"]],
+    ids=["none", "one", "three", "no-such-dest", "dest-is-a-file"],
+)
+def test_FIBR0495_the_export_refuses_a_bad_call_with_exit_2(tmp_path, args):
+    """A caller's mistake is told apart from a failed copy, and nothing runs."""
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "out").mkdir()
+    (tmp_path / "a-file").write_text("x\n", encoding="utf-8")
+    result = subprocess.run(
+        ["bash", str(_EXPORT), *args],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env={**os.environ, **_HERMETIC_GIT},
+        timeout=60,
+    )
+    assert result.returncode == 2, (result.returncode, result.stderr)
+    assert list((tmp_path / "out").iterdir()) == []
 
 
 @pytest.mark.features

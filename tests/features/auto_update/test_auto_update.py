@@ -2628,7 +2628,14 @@ class _FullOnCloseFile(_FullDiskFile):
         raise OSError(errno.ENOSPC, "No space left on device")
 
 
-@pytest.mark.parametrize("disk_file", [_FullDiskFile, _FullOnCloseFile])
+def _full_disk_open() -> None:
+    """The same disk refusing to create the file at all."""
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+@pytest.mark.parametrize(
+    "disk_file", [_FullDiskFile, _FullOnCloseFile, _full_disk_open]
+)
 def test_FIBR0500_a_full_disk_during_the_download_says_disk_not_connection(
     qtbot, service, tmp_path, monkeypatch, disk_file
 ):
