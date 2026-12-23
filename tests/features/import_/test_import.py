@@ -276,6 +276,35 @@ def test_FIBR0501_non_finite_amount_cell_names_itself(header, mapping, cells, sh
     ]
 
 
+# FIBR-0589: negating a Decimal rounds it to the context, so a huge exponent raised
+# decimal.Overflow past the per-row handler and lost the whole import, and extra
+# digits were rounded away before the precision check could refuse them.
+@pytest.mark.parametrize(
+    ("cell", "reason"),
+    [
+        ("1e9999999", "amount is too large to store"),
+        ("1." + "0" * 30 + "1", "more fractional digits"),
+    ],
+    ids=["overflow", "rounded"],
+)
+@pytest.mark.parametrize(
+    ("header", "mapping", "blank"),
+    [(HEADER, _INVERTED, []), (DC_HEADER, DEBIT_CREDIT, [""])],
+    ids=["inverted", "debit"],
+)
+def test_FIBR0589_a_negated_amount_is_refused_as_its_own_row(
+    header, mapping, blank, cell, reason
+):
+    rows = [
+        ["2026-01-01", "Bad", cell, *blank],
+        ["2026-01-02", "Good", "10.00", *blank],
+    ]
+    result = CsvImporter().parse(_csv(header, rows), mapping, 2)
+    assert [d.amount_minor for d in result.drafts] == [-1000]
+    assert [e.row_number for e in result.errors] == [1]
+    assert reason in str(result.errors[0].reason)
+
+
 def test_INV3_period_is_min_max_of_draft_dates():
     rows = [
         ["2026-01-05", "a", "-1.00"],

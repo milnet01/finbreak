@@ -236,12 +236,14 @@ class CsvImporter:
             ) from None
         return value
 
+    # The two below negate with copy_negate(), not `-`: the operator rounds to the
+    # decimal context and raises Overflow on a huge exponent (FIBR-0589).
     @staticmethod
     def _single_amount(row: dict[str, Any], mapping: ColumnMapping) -> Decimal:
         # Called only for the single-column style, where amount_column is set.
         column = cast(str, mapping.amount_column)
         amount = CsvImporter._to_decimal(row[column].strip())
-        return -amount if mapping.invert_amount else amount
+        return amount.copy_negate() if mapping.invert_amount else amount
 
     @staticmethod
     def _debit_credit_amount(row: dict[str, Any], mapping: ColumnMapping) -> Decimal:
@@ -269,4 +271,4 @@ class CsvImporter:
                     )
                 )
             )
-        return -magnitude if debit else magnitude
+        return magnitude.copy_negate() if debit else magnitude

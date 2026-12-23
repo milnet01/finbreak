@@ -56,6 +56,8 @@ signaling per
 
 ### Fixed
 
+- **One absurdly large amount no longer stops a CSV import** (FIBR-0589)
+  finbreak lists that row as an error and imports the rest.
 - **Clearer messages when a vault or backup is damaged** (FIBR-0587, FIBR-0588)
   A vault or backup cut short is called damaged, not a wrong password. A failed
   vault upgrade no longer tells you to restore a backup when your vault is fine.
