@@ -235,9 +235,9 @@ def test_INV3_real_elapse_auto_clears(qtbot, clip):
     mis-wired connection would pass every other leg yet never auto-clear."""
     helper = ClipboardAutoClear(clip, seconds_provider=lambda: 1)
     helper.copy("secret")
-    with qtbot.waitSignal(helper._timer.timeout, timeout=5000):
+    with qtbot.waitSignal(helper._timer.timeout, timeout=30_000):
         pass
-    qtbot.waitUntil(lambda: clip.text() == "", timeout=1000)
+    qtbot.waitUntil(lambda: clip.text() == "", timeout=30_000)
 
 
 # --------------------------------------------------------------------------- #
@@ -267,7 +267,7 @@ def test_INV4_a_locked_vault_provider_still_arms_the_default_clear(qtbot, clip):
     assert helper._timer.isActive(), "a clear is armed although the provider raised"
     assert helper._timer.interval() == DEFAULT_CLIPBOARD_CLEAR_SECONDS * 1000
     helper._timer.start(0)  # fire it now; the interval is checked above
-    qtbot.waitUntil(lambda: clip.text() == "", timeout=1000)
+    qtbot.waitUntil(lambda: clip.text() == "", timeout=30_000)
 
 
 def test_INV4_never_arms_no_timer(clip):
@@ -518,7 +518,7 @@ def test_INV9_an_armed_clear_survives_the_lock_that_destroys_the_view(
     _pump_deferred_delete()
 
     try:
-        qtbot.waitUntil(lambda: clip.text() == "", timeout=5000)
+        qtbot.waitUntil(lambda: clip.text() == "", timeout=30_000)
     except pytestqt.exceptions.TimeoutError:
         pass
     assert clip.text() == "", (

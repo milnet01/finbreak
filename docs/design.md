@@ -72,9 +72,7 @@ flowchart TB
 
     Repo --> DB[(SQLCipher DB<br/>AES-256, per-OS-user)]
 
-    Crypto[CryptoService<br/>Argon2id KDF, pikepdf] -.-> Auth
-    Crypto -.-> PdfIn
-    Crypto -.-> PdfOut
+    Crypto[crypto.py<br/>Argon2id KDF] -.-> Auth
 ```
 
 
@@ -116,7 +114,7 @@ logic. Notable screens:
 main concerns; `src/finbreak/services/` holds every service:
 
 - **AuthService** — turns the master password into the DB key (via
-  CryptoService), unlocks/locks the database, runs the inactivity auto-lock.
+  `crypto.py`), unlocks/locks the database, runs the inactivity auto-lock.
   Main responsibility: control access to decrypted data.
 - **ImportService** — orchestrates an import: select importer by file type →
   normalise rows to transaction drafts → **de-duplicate** against existing →
@@ -147,9 +145,9 @@ main concerns; `src/finbreak/services/` holds every service:
 - **PdfExportService** — renders the chosen sections to PDF (Qt engine), then
   encrypts with a password (pikepdf). Main responsibility: produce the locked
   shareable report.
-- **CryptoService** — Argon2id key derivation, secret handling, and pikepdf
-  encrypt/decrypt. Main responsibility: own all cryptographic operations in one
-  auditable place.
+- **`crypto.py` and `keywrap.py`** — functions, not a service: Argon2id key
+  derivation and the key file, and wrapping the vault key for each credential.
+  pikepdf calls stay in the importer and PdfExportService.
 - **UpdateService** — the opt-in, off-by-default AppImage updater (FIBR-0054):
   reads its opt-in flag from the plaintext `window.ini`, checks the GitHub Releases
   API, verifies a downloaded release against its Ed25519 signature, and hands off
@@ -207,7 +205,7 @@ encrypted.
    trends).
 
 **Export path:** user opens the export dialog → picks period + sections + a
-password → PdfExportService renders via the Qt PDF engine → CryptoService/pikepdf
+password → PdfExportService renders via the Qt PDF engine → pikepdf
 encrypts → a password-locked PDF is written to a user-chosen location.
 
 **Feedback loop:** any edit (manual category, confirmed/rejected transfer, new

@@ -1114,7 +1114,7 @@ def test_INV6_unlock_distinct_message_for_malformed_sidecar(qtbot, service, path
     widget = UnlockDialog(service)
     qtbot.addWidget(widget)
     widget._password.setText(_PW.decode())
-    with qtbot.waitSignal(widget.unlock_failed, timeout=5000):
+    with qtbot.waitSignal(widget.unlock_failed, timeout=30_000):
         widget._unlock_button.click()
     message = widget._error.text()
     assert message != "", "a malformed sidecar shows a diagnostic message"

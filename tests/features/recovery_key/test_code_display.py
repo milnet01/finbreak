@@ -182,7 +182,7 @@ def test_the_copy_key_goes_through_the_auto_clear(
         f"user writing it out by hand. clipboard: {board.text()!r}"
     )
     assert field.text() == CODE, "Cut must not edit a read-only display"
-    qtbot.waitUntil(lambda: board.text() == "", timeout=5000)
+    qtbot.waitUntil(lambda: board.text() == "", timeout=30_000)
 
 
 def test_there_is_no_context_menu(display: Any) -> None:

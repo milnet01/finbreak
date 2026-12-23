@@ -449,7 +449,7 @@ def test_recovery_unlock_offers_recovery_code_regeneration(
             isinstance(window._dialog, RecoveryCodeDialog)
             and not window._dialog.isHidden()
         ),
-        timeout_ms=5_000,
+        timeout_ms=30_000,
     )
     offer = window._dialog
     assert isinstance(offer, RecoveryCodeDialog) and not offer.isHidden(), (

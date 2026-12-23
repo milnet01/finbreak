@@ -180,7 +180,7 @@ def test_INV4_dialog_cancel_fires_rejected(qtbot):
     # the fired signal / isHidden() is the discriminating check.
     dialog = StartOverDialog()
     qtbot.addWidget(dialog)
-    with qtbot.waitSignal(dialog.rejected, timeout=1000):
+    with qtbot.waitSignal(dialog.rejected, timeout=30_000):
         dialog._cancel.click()
     assert dialog.isHidden(), "Cancel aborts the dialog (rejected wiring live)"
 

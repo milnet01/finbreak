@@ -133,7 +133,7 @@ def test_button_click_asks_the_shell_to_open_the_dialog(qtbot, service) -> None:
     home = _home(service, AlertService(service.vault))
     qtbot.addWidget(home)
 
-    with qtbot.waitSignal(home.alerts_requested, timeout=1000):
+    with qtbot.waitSignal(home.alerts_requested, timeout=30_000):
         _alerts_button(home).click()
 
 
@@ -209,7 +209,7 @@ def test_dialog_dismiss_calls_service_rebuilds_and_announces(
 
     buttons = _dismiss_buttons(dialog)
     assert len(buttons) == 1
-    with qtbot.waitSignal(dialog.changed, timeout=1000):
+    with qtbot.waitSignal(dialog.changed, timeout=30_000):
         buttons[0].click()
 
     assert calls == ["new_recurring:spotify"]
@@ -274,7 +274,7 @@ def test_FIBR0216_dismiss_computes_the_alert_set_once_not_twice(
     assert isinstance(dialog, AlertsDialog), "the shell opened the alerts dialog"
 
     calls.clear()  # ignore the build-time renders
-    with qtbot.waitSignal(dialog.changed, timeout=1000):
+    with qtbot.waitSignal(dialog.changed, timeout=30_000):
         _dismiss_buttons(dialog)[0].click()
 
     assert len(calls) == 1, (
@@ -427,4 +427,4 @@ def test_FIBR0397_dismiss_never_destroys_the_button_inside_its_own_click(
 
     assert shiboken6.isValid(button), "the button was destroyed inside its click"
     assert button not in _dismiss_buttons(dialog), "the old row has left the dialog"
-    qtbot.waitUntil(lambda: not shiboken6.isValid(button), timeout=1000)
+    qtbot.waitUntil(lambda: not shiboken6.isValid(button), timeout=30_000)

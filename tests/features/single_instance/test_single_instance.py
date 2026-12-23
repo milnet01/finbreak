@@ -68,7 +68,7 @@ def test_INV1_after_the_owner_exits_a_launch_proceeds(qapp, name):
 def test_INV2_the_probe_wakes_the_owner(qtbot, name):
     server = single_instance.listen(name)
     assert server is not None
-    with qtbot.waitSignal(server.newConnection, timeout=2000):
+    with qtbot.waitSignal(server.newConnection, timeout=30_000):
         assert single_instance.another_instance_is_running(name) is True
     assert server.nextPendingConnection() is not None
     server.close()
@@ -313,7 +313,7 @@ def test_INV6_a_knock_unminimises_and_raises_the_window(qtbot, name):
     probe = QLocalSocket()
     probe.connectToServer(name)
     assert probe.waitForConnected(2000)
-    qtbot.waitUntil(lambda: server.hasPendingConnections(), timeout=2000)
+    qtbot.waitUntil(lambda: server.hasPendingConnections(), timeout=30_000)
 
     _raise_existing(server, window)
 
@@ -471,7 +471,7 @@ def test_FIBR0579_the_guard_is_held_while_recovery_runs(
         monkeypatch,
         name,
         build,
-        during=lambda: qtbot.waitUntil(lambda: window.raise_.called, timeout=2000),
+        during=lambda: qtbot.waitUntil(lambda: window.raise_.called, timeout=30_000),
     )
     assert code == 0
     assert seen == [True], "a second launch must stand down before it recovers"

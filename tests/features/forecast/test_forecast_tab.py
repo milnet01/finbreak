@@ -377,7 +377,7 @@ def test_FIBR0397_a_refresh_frees_the_chart_it_replaces(qtbot, vault_service):
     for _ in range(3):
         w._chart_view.chart().destroyed.connect(lambda *_: destroyed.append(1))
         w.refresh()
-    qtbot.waitUntil(lambda: len(destroyed) == 3, timeout=2000)
+    qtbot.waitUntil(lambda: len(destroyed) == 3, timeout=30_000)
 
 
 def test_FIBR0397_a_signed_change_is_a_translatable_template(

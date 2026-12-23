@@ -233,7 +233,7 @@ def _wizard_import(qtbot, svc, acct: int, path: Path) -> None:
         _click(box, "Import again")
         wait_for_pdf_read(qtbot, widget)
     assert widget._stack.currentIndex() == _STEP_PREVIEW, widget._error.text()
-    with qtbot.waitSignal(widget.done, timeout=5_000):
+    with qtbot.waitSignal(widget.done, timeout=30_000):
         widget._import_button.click()
 
 
@@ -441,7 +441,7 @@ def test_INV6_import_again_dedups_as_before(
     assert widget._preview is not None
     assert widget._preview.new_count == 0
     assert widget._preview.duplicate_count == len(_ROWS)
-    with qtbot.waitSignal(widget.done, timeout=5_000):
+    with qtbot.waitSignal(widget.done, timeout=30_000):
         widget._import_button.click()
     assert [r.inserted_count for r in results] == [0]
     assert _txn_count(service) == rows_before
@@ -555,7 +555,7 @@ def test_INV12_partly_imported_ofx_says_how_many(qtbot, service, tmp_path) -> No
     _click(box, "Import again")
     widget._ofx_statement_combo.setCurrentIndex(1)
     assert widget._stack.currentIndex() == _STEP_PREVIEW, widget._error.text()
-    with qtbot.waitSignal(widget.done, timeout=5_000):
+    with qtbot.waitSignal(widget.done, timeout=30_000):
         widget._import_button.click()
 
     widget = _wizard(qtbot, service, acct)

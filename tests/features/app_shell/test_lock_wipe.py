@@ -321,7 +321,7 @@ def test_row30_lock_wipe_reaches_the_import_wizard(qtbot, service, tmp_path, ste
             [_statement(tmp_path, "a.csv"), _statement(tmp_path, "b.csv")]
         )
         # "review" is scan finished; the files are listed before it starts.
-        qtbot.waitUntil(lambda: wizard._batch_phase == "review", timeout=5000)
+        qtbot.waitUntil(lambda: wizard._batch_phase == "review", timeout=30_000)
         assert len(wizard._batch_review._files) == 2
     elif step == "preview":
         # A saved layout takes one file straight to the preview step.

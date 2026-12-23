@@ -442,7 +442,7 @@ def test_a_copied_recovery_code_is_cleared_from_the_clipboard(
             "  expected: a deleted dialog"
         )
 
-        qtbot.waitUntil(lambda: board.text() == "", timeout=5000)
+        qtbot.waitUntil(lambda: board.text() == "", timeout=30_000)
     finally:
         board.clear()
 

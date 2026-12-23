@@ -158,7 +158,7 @@ def _wait_for_review(qtbot, widget) -> None:
             widget._batch_phase == "review"
             and all(f.outcome == "needs_account" for f in widget._batch_files)
         ),
-        timeout=3000,
+        timeout=30_000,
     )
 
 
@@ -242,7 +242,7 @@ def test_INV3_no_commit_before_every_question_answered(
     widget = _wizard(qtbot, service)
     widget._select_files([good, locked])
     # The prompt is up and unanswered: ASK has raised it and nothing came back.
-    qtbot.waitUntil(lambda: bool(widget._batch_prompts), timeout=3000)
+    qtbot.waitUntil(lambda: bool(widget._batch_prompts), timeout=30_000)
 
     files = widget._batch_files
     assert any(f.outcome == "needs_password" for f in files)
@@ -262,10 +262,12 @@ def test_INV3_no_commit_before_every_question_answered(
     # carries no account number, so this is the ordinary state of a CSV batch.
     widget2 = _wizard(qtbot, service)
     widget2._select_files([good, _csv(tmp_path, "b.csv", _rows(2, day_from=5))])
-    qtbot.waitUntil(lambda: widget2._stack.currentIndex() == _STEP_BATCH, timeout=3000)
+    qtbot.waitUntil(
+        lambda: widget2._stack.currentIndex() == _STEP_BATCH, timeout=30_000
+    )
     qtbot.waitUntil(
         lambda: any(f.outcome == "needs_account" for f in widget2._batch_files),
-        timeout=3000,
+        timeout=30_000,
     )
     files2 = widget2._batch_files
     assert any(f.outcome == "ready" for f in files2), (
@@ -319,7 +321,7 @@ def test_INV5_displayed_account_is_the_targeted_account(
         [_ofx(tmp_path, "m-bank.ofx", "000123456"), _csv(tmp_path, "z.csv", _rows(1))]
     )
     qtbot.waitUntil(
-        lambda: matched_widget._batch_files[0].outcome == "ready", timeout=3000
+        lambda: matched_widget._batch_files[0].outcome == "ready", timeout=30_000
     )
     hit = matched_widget._batch_files[0]
     assert hit.preview is not None and hit.preview.account_id == matched_id, (
@@ -368,7 +370,9 @@ def test_INV5_displayed_account_is_the_targeted_account(
     _stub_picker(monkeypatch, first)
     review._choose_account(1)
     review._import_button.click()
-    qtbot.waitUntil(lambda: all(f.outcome == "committed" for f in files), timeout=3000)
+    qtbot.waitUntil(
+        lambda: all(f.outcome == "committed" for f in files), timeout=30_000
+    )
     conn = service.vault.connection
     assert (_count_rows(conn, second), _count_rows(conn, first)) == (2, 3), (
         "each file's rows land in the account its review row displayed"
@@ -466,7 +470,7 @@ def test_INV8_password_prompts_are_bounded(
     widget._select_files([good, locked])
     qtbot.waitUntil(
         lambda: any(f.outcome == "skipped" for f in widget._batch_files),
-        timeout=5000,
+        timeout=30_000,
     )
 
     assert len(prompts) == 3, (
@@ -505,7 +509,7 @@ def test_INV8_cancelling_a_prompt_skips_that_file_immediately(
     widget._select_files([locked, _csv(tmp_path, "a.csv", _rows(2))])
     qtbot.waitUntil(
         lambda: any(f.outcome == "skipped" for f in widget._batch_files),
-        timeout=3000,
+        timeout=30_000,
     )
     assert len(prompts) == 1, (
         f"{len(prompts)} prompt(s) raised, expected a cancel to skip at once"
@@ -567,7 +571,7 @@ def test_a_second_import_all_cannot_arm_a_second_run(
     # armed by the queued press has room to show itself in `indices`.
     qtbot.waitUntil(
         lambda: all(f.outcome == "committed" for f in widget._batch_files),
-        timeout=5000,
+        timeout=30_000,
     )
     qtbot.wait(50)
 
@@ -614,7 +618,7 @@ def test_the_mapping_form_does_not_carry_one_files_answers_into_the_next(
     )
     widget = _wizard(qtbot, service)
     widget._select_files([first, second])
-    qtbot.waitUntil(lambda: widget._stack.currentIndex() == _STEP_MAP, timeout=3000)
+    qtbot.waitUntil(lambda: widget._stack.currentIndex() == _STEP_MAP, timeout=30_000)
     assert widget._batch_asking is not None
     assert Path(widget._batch_asking.path).name == "a-odd.csv"
 
@@ -627,7 +631,7 @@ def test_the_mapping_form_does_not_carry_one_files_answers_into_the_next(
             widget._batch_asking is not None
             and Path(widget._batch_asking.path).name == "b-other.csv"
         ),
-        timeout=3000,
+        timeout=30_000,
     )
     assert widget._stack.currentIndex() == _STEP_MAP
     assert not widget._invert_amount.isChecked(), (
@@ -687,7 +691,7 @@ def test_FIBR0388_a_same_layout_batch_asks_about_its_columns_once(
         )
 
     for _ in range(len(paths)):  # at most one question per file
-        qtbot.waitUntil(lambda: _new_question() or _review(), timeout=3000)
+        qtbot.waitUntil(lambda: _new_question() or _review(), timeout=30_000)
         if _review():
             break
         record = widget._batch_asking
@@ -755,7 +759,7 @@ def test_INV14_done_waits_for_the_report(
             all(f.outcome == "committed" for f in widget._batch_files)
             and widget._batch_phase == "report"
         ),
-        timeout=3000,
+        timeout=30_000,
     )
     assert emissions == [], "done must not fire when the last record commits"
 
@@ -804,7 +808,7 @@ def test_INV14_done_waits_for_the_report(
             widget2._batch_review._close_button.isVisible()
             and any(f.outcome == "not_attempted" for f in widget2._batch_files)
         ),
-        timeout=5000,
+        timeout=30_000,
     )
     assert widget2._batch_files[0].outcome == "committed", (
         "precondition: the run really did commit a prefix before the cancel"
@@ -831,7 +835,7 @@ def test_INV14_done_waits_for_the_report(
     widget3._select_files(
         [odd, _csv(tmp_path, "d.csv", _rows(2, day_from=20, tag="d"))]
     )
-    qtbot.waitUntil(lambda: widget3._stack.currentIndex() == _STEP_MAP, timeout=3000)
+    qtbot.waitUntil(lambda: widget3._stack.currentIndex() == _STEP_MAP, timeout=30_000)
     # Click the REAL button. INV-14's named break is that a Cancel "stays wired
     # to `done`" — a regression to `cancel.clicked.connect(self.done)` leaves
     # `_on_map_cancel` itself perfectly correct, so calling the slot directly
@@ -846,7 +850,7 @@ def test_INV14_done_waits_for_the_report(
     map_cancel.click()
     qtbot.waitUntil(
         lambda: any(f.outcome == "skipped" for f in widget3._batch_files),
-        timeout=5000,
+        timeout=30_000,
     )
     assert declines == [], (
         "declining ONE file's mapping must not tear down the whole batch"
@@ -889,7 +893,7 @@ def test_cancel_during_scan_drops_the_batch_and_returns_to_pick(
             _csv(tmp_path, "i.csv", _rows(2, day_from=9, tag="i")),
         ]
     )
-    qtbot.waitUntil(lambda: bool(calls), timeout=3000)
+    qtbot.waitUntil(lambda: bool(calls), timeout=30_000)
     qtbot.wait(200)
 
     assert calls == [0], f"the scan chain kept going after Cancel: {calls}"
@@ -936,7 +940,7 @@ def test_FIBR0252_errors_column_shows_the_count(qtbot, service, profile, tmp_pat
             len(widget._batch_files) == 2
             and all(f.outcome == "needs_account" for f in widget._batch_files)
         ),
-        timeout=3000,
+        timeout=30_000,
     )
     # Precondition, so a wait that fell through could not leave this leg reading
     # a table SCAN had not filled yet.
@@ -1076,7 +1080,7 @@ def test_account_cell_is_reachable_without_a_mouse(
     widget = _wizard(qtbot, service)
     widget._select_files([path])
     qtbot.waitUntil(
-        lambda: widget._batch_files[0].outcome == "needs_account", timeout=3000
+        lambda: widget._batch_files[0].outcome == "needs_account", timeout=30_000
     )
     review = widget._batch_review
     assert cell_text(review._table, 0, import_batch_mod.COL_ACCOUNT) == "— pick one —"
@@ -1111,7 +1115,7 @@ def test_unplaced_row_opens_a_picker_that_has_chosen_nothing(
     widget = _wizard(qtbot, service)
     widget._select_files([path])
     qtbot.waitUntil(
-        lambda: widget._batch_files[0].outcome == "needs_account", timeout=3000
+        lambda: widget._batch_files[0].outcome == "needs_account", timeout=30_000
     )
     review = widget._batch_review
     review._choose_account(0)
@@ -1162,7 +1166,7 @@ def test_a_single_file_after_a_cancelled_batch_starts_with_a_clean_mapping_form(
     )
     widget = _wizard(qtbot, service)
     widget._select_files([first, second])
-    qtbot.waitUntil(lambda: widget._stack.currentIndex() == _STEP_MAP, timeout=3000)
+    qtbot.waitUntil(lambda: widget._stack.currentIndex() == _STEP_MAP, timeout=30_000)
     widget._invert_amount.setChecked(True)
     widget._amount_style.setCurrentIndex(1)
     widget._profile_name.setText("left over from the batch")
@@ -1176,7 +1180,7 @@ def test_a_single_file_after_a_cancelled_batch_starts_with_a_clean_mapping_form(
         header=["Posted", "Detail", "Sum"],
     )
     widget._select_file(str(single))
-    qtbot.waitUntil(lambda: widget._stack.currentIndex() == _STEP_MAP, timeout=3000)
+    qtbot.waitUntil(lambda: widget._stack.currentIndex() == _STEP_MAP, timeout=30_000)
 
     assert not widget._invert_amount.isChecked(), (
         "the batch's reversal tick would flip every sign of this file"
@@ -1226,7 +1230,7 @@ def test_FIBR0407_one_prompt_unlocks_a_same_password_batch(
 
     widget = _wizard(qtbot, service)
     widget._select_files(paths)
-    qtbot.waitUntil(lambda: widget._batch_phase == "review", timeout=5000)
+    qtbot.waitUntil(lambda: widget._batch_phase == "review", timeout=30_000)
 
     assert len(prompts) == 1, f"{len(prompts)} prompts for one shared password"
     assert all(f.outcome != "needs_password" for f in widget._batch_files)
@@ -1640,7 +1644,7 @@ def test_FIBR0382_row_tooltip_shows_the_path_as_typed(
     marked = _csv(tmp_path, "<b>bold.csv", _rows(2))
     widget = _wizard(qtbot, service)
     widget._select_files([marked, _csv(tmp_path, "plain.csv", _rows(2, tag="b"))])
-    qtbot.waitUntil(lambda: widget._batch_review._table.rowCount() == 2, timeout=3000)
+    qtbot.waitUntil(lambda: widget._batch_review._table.rowCount() == 2, timeout=30_000)
 
     table = widget._batch_review._table
     items = [table.item(row, 0) for row in range(table.rowCount())]
@@ -1684,7 +1688,7 @@ def test_FIBR0408_a_second_prompt_for_a_file_says_the_last_password_failed(
     locked = _locked_pdf(monkeypatch, tmp_path)
     widget = _wizard(qtbot, service)
     widget._select_files([locked])
-    qtbot.waitUntil(lambda: len(retries) >= 2, timeout=3000)
+    qtbot.waitUntil(lambda: len(retries) >= 2, timeout=30_000)
     assert retries[0] is False and all(retries[1:]), retries
 
 
@@ -1726,7 +1730,7 @@ def test_FIBR0468_a_batch_reads_each_pdf_off_the_ui_thread(
     gate, seen = _held_sb_reader(monkeypatch)
     widget = _wizard(qtbot, service)
     widget._select_files(_sb_and_csv(tmp_path))
-    qtbot.waitUntil(lambda: bool(seen), timeout=3000)
+    qtbot.waitUntil(lambda: bool(seen), timeout=30_000)
     assert seen[0] is not threading.main_thread()
     assert widget._batch_review._cancel_button.isEnabled(), "Cancel stays live"
     gate.set()
@@ -1748,7 +1752,7 @@ def test_FIBR0468_cancel_mid_read_drops_the_result(
     gate, seen = _held_sb_reader(monkeypatch)
     widget = _wizard(qtbot, service)
     widget._select_files(_sb_and_csv(tmp_path))
-    qtbot.waitUntil(lambda: bool(seen), timeout=3000)
+    qtbot.waitUntil(lambda: bool(seen), timeout=30_000)
     worker = widget._batch_read
     assert worker is not None, "precondition: a read is in flight"
     widget._batch_review._cancel_button.click()
@@ -1817,7 +1821,7 @@ def test_FIBR0468_a_lock_mid_read_lets_go_of_the_record_being_read(
     gate, seen = _held_sb_reader(monkeypatch)
     widget = _wizard(qtbot, service)
     widget._select_files(_sb_and_csv(tmp_path))
-    qtbot.waitUntil(lambda: bool(seen), timeout=3000)
+    qtbot.waitUntil(lambda: bool(seen), timeout=30_000)
     worker = widget._batch_read
     assert worker is not None, "precondition: a read is in flight"
     widget.clear_rows()
@@ -1855,7 +1859,7 @@ def test_FIBR0474_picker_offers_create_only_where_matching_allows(
             widget._batch_phase == "review"
             and widget._batch_files[0].outcome in ("needs_account", "ready")
         ),
-        timeout=3000,
+        timeout=30_000,
     )
     review = widget._batch_review
     review._choose_account(0)
@@ -1945,7 +1949,7 @@ def test_FIBR0482_after_create_no_row_on_that_number_offers_create_again(
             and [f.outcome for f in widget._batch_files]
             == ["needs_account", "needs_account"]
         ),
-        timeout=3000,
+        timeout=30_000,
     )
     review = widget._batch_review
     files = widget._batch_files

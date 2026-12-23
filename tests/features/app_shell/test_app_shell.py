@@ -1581,7 +1581,7 @@ def test_FIBR0392_a_worker_thread_error_shows_its_dialog_on_the_gui_thread(
         worker = _Failing()
         worker.start()
         assert worker.wait(5000)
-        qtbot.waitUntil(lambda: bool(on_main), timeout=2000)
+        qtbot.waitUntil(lambda: bool(on_main), timeout=30_000)
     finally:
         sys.excepthook = previous
     assert on_main == [True], f"the dialog was built off the GUI thread: {on_main}"

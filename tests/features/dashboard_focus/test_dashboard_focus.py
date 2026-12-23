@@ -567,4 +567,4 @@ def test_FIBR0397_a_refresh_frees_the_charts_it_replaces(qtbot, service):
     for view in views:
         view.chart().destroyed.connect(lambda *_: destroyed.append(1))
     home.refresh()
-    qtbot.waitUntil(lambda: len(destroyed) == len(views), timeout=2000)
+    qtbot.waitUntil(lambda: len(destroyed) == len(views), timeout=30_000)

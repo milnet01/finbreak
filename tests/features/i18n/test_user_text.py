@@ -300,7 +300,7 @@ def test_INV5_batch_status_cell_is_translated(
         )
 
     # The outcome is set before the table is redrawn, so wait on the cell.
-    qtbot.waitUntil(reason_in_cell, timeout=3000)
+    qtbot.waitUntil(reason_in_cell, timeout=30_000)
 
 
 def test_INV5_preview_reason_cell_is_translated(

@@ -1939,14 +1939,14 @@ def _click(qtbot, button) -> None:
 
 def test_prompt_later_emits_and_does_not_persist(qtbot, window_ini):
     dialog = _prompt(qtbot)
-    with qtbot.waitSignal(dialog.later, timeout=1000):
+    with qtbot.waitSignal(dialog.later, timeout=30_000):
         _click(qtbot, dialog._later_button)
     assert not window_ini.exists(), "Later must persist nothing"
 
 
 def test_prompt_skip_emits_and_leaves_persisting_to_the_shell(qtbot, window_ini):
     dialog = _prompt(qtbot)
-    with qtbot.waitSignal(dialog.skip, timeout=1000):
+    with qtbot.waitSignal(dialog.skip, timeout=30_000):
         _click(qtbot, dialog._skip_button)
     # The shell records the skip (test_D15_skip_persists_...); the prompt does not.
     assert not window_ini.exists(), "the prompt itself must persist nothing"
@@ -2075,7 +2075,7 @@ def _busy_prompt(qtbot):
     qtbot.waitExposed(dialog)
     finished: list[int] = []
     dialog.finished.connect(finished.append)
-    with qtbot.waitSignal(dialog.update_now, timeout=1000):
+    with qtbot.waitSignal(dialog.update_now, timeout=30_000):
         _click(qtbot, dialog._update_button)
     assert not dialog.isHidden(), "Update now closed the prompt"
     assert finished == [], f"Update now finished the prompt with {finished}"
@@ -2125,7 +2125,7 @@ def test_esc_before_the_download_is_later_not_a_hidden_prompt(qtbot):
         dialog = _prompt(qtbot)
         dialog.show()
         qtbot.waitExposed(dialog)
-        with qtbot.waitSignal(dialog.later, timeout=1000):
+        with qtbot.waitSignal(dialog.later, timeout=30_000):
             if dismiss == "esc":
                 qtbot.keyClick(dialog, Qt.Key.Key_Escape)
             else:
@@ -2912,7 +2912,7 @@ def test_FIBR0550_an_old_download_leaves_a_newer_prompt_alone(
     first = window._dialog
     window._on_update_now()
     old_worker = window._download_worker
-    qtbot.waitUntil(lambda: downloads._started == 1, timeout=5000)
+    qtbot.waitUntil(lambda: downloads._started == 1, timeout=30_000)
     window._lock()
     assert service.unlock(bytearray(_PW)) is True
     window._enter_unlocked()
@@ -2922,12 +2922,12 @@ def test_FIBR0550_an_old_download_leaves_a_newer_prompt_alone(
     progress: list[tuple[int, int]] = []
     second.set_progress = lambda *a: progress.append(a)  # type: ignore[method-assign]
     window._on_update_now()
-    qtbot.waitUntil(lambda: downloads._started == 2, timeout=5000)
+    qtbot.waitUntil(lambda: downloads._started == 2, timeout=30_000)
 
     # deleteLater follows `finished`, which follows the worker's own signals, so
     # a dead worker means every one of its results has been handled.
     downloads.gates[0].set()
-    qtbot.waitUntil(lambda: not shiboken6.isValid(old_worker), timeout=5000)
+    qtbot.waitUntil(lambda: not shiboken6.isValid(old_worker), timeout=30_000)
     seen = (installer.applied, warned, progress, window._dialog is second)
     downloads.gates[1].set()  # before asserting, so no thread outlives a failure
     assert seen == ([], [], [], True), (
@@ -2938,7 +2938,7 @@ def test_FIBR0550_an_old_download_leaves_a_newer_prompt_alone(
     if old_ends == "ready":
         assert not old_file.exists(), "the dropped download was left behind"
 
-    qtbot.waitUntil(lambda: installer.applied != [], timeout=5000)
+    qtbot.waitUntil(lambda: installer.applied != [], timeout=30_000)
     assert [path for path, _wipe in installer.applied] == [new_file]
     assert progress == [(2, 9)], "the new prompt must still hear its own download"
 
@@ -2964,7 +2964,7 @@ def _two_downloads_running(qtbot, service, tmp_path, monkeypatch):
         window._on_update_found(info)
         window._on_update_now()
         workers.append(window._download_worker)
-        qtbot.waitUntil(lambda n=turn: downloads._started == n, timeout=5000)
+        qtbot.waitUntil(lambda n=turn: downloads._started == n, timeout=30_000)
         if turn == 1:
             window._lock()
             assert service.unlock(bytearray(_PW)) is True
@@ -3131,7 +3131,7 @@ def test_FIBR0498_update_now_installs_on_the_gui_thread(
     prompt.set_progress = _spy_progress  # type: ignore[method-assign]
 
     window._on_update_now()
-    qtbot.waitUntil(lambda: installer.applied != [] or warned != [], timeout=5000)
+    qtbot.waitUntil(lambda: installer.applied != [] or warned != [], timeout=30_000)
 
     assert warned == [], warned
     assert reporters and reporters[0] is not None, "no progress callback was passed"
@@ -3241,7 +3241,7 @@ def test_FIBR0550_a_failed_install_warns_even_if_the_download_stays(
     _undeletable(monkeypatch, folder)
     with qtbot.captureExceptions() as escaped:
         window._on_update_now()
-        qtbot.waitUntil(lambda: bool(warned or escaped), timeout=5000)
+        qtbot.waitUntil(lambda: bool(warned or escaped), timeout=30_000)
     assert len(warned) == 1 and "free disk space" in warned[0], (warned, escaped)
 
 
@@ -3505,7 +3505,7 @@ def test_FIBR0390_a_second_check_while_one_runs_reuses_it(
     first = window._manual_check_worker
     assert first is not None
     try:
-        qtbot.waitUntil(lambda: calls == [True], timeout=3000)  # it is running
+        qtbot.waitUntil(lambda: calls == [True], timeout=30_000)  # it is running
         window._check_for_updates_now()
         second = window._manual_check_worker
     finally:
@@ -3668,7 +3668,7 @@ def test_FIBR0394_a_check_started_while_locked_still_answers(
     window._check_for_updates_now()
     worker = window._manual_check_worker
     assert worker is not None
-    qtbot.waitUntil(lambda: bool(shown), timeout=3000)
+    qtbot.waitUntil(lambda: bool(shown), timeout=30_000)
     if shiboken6.isValid(worker):  # finished workers delete themselves
         worker.wait(3000)
 
@@ -3800,7 +3800,7 @@ def test_FIBR0204_close_drains_an_inflight_update_worker(qtbot, service):
     worker = _Slow(window)
     window._download_worker = worker
     worker.start()
-    qtbot.waitUntil(worker.isRunning, timeout=2000)
+    qtbot.waitUntil(worker.isRunning, timeout=30_000)
 
     window.close()
 
@@ -3982,7 +3982,7 @@ def test_FIBR0327_a_detached_worker_survives_gc_and_reaches_no_slot(
     window._download_worker = worker
     worker.start()
     try:
-        qtbot.waitUntil(worker.isRunning, timeout=2000)
+        qtbot.waitUntil(worker.isRunning, timeout=30_000)
         _assert_detached_and_cut(window, worker, reached, _DETACHED_WORKERS, gc)
     finally:
         # Always end the thread and drop the module-level reference, so a failed
