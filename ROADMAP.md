@@ -3605,7 +3605,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-12-03 (review-code lane-05, lane-06; review-readability lane 5 lead).
 
-- 📋 [FIBR-0551] **Unlock backoff: stamp a failure after the password check, and take the clock out of its two tests.**
+- 🚧 [FIBR-0551] **Unlock backoff: stamp a failure after the password check, and take the clock out of its two tests.**
   Review type: Test
   - src/finbreak/ui/recovery_key.py:638 and main_window.py:1511 — read
     datetime.now(UTC) before UnlockThrottle.check runs the Argon2id

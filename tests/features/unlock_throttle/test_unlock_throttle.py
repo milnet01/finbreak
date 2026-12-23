@@ -27,7 +27,7 @@ from finbreak.services.unlock_throttle import (
     backoff_delay_seconds,
     remaining_lockout_seconds,
 )
-from finbreak.ui._unlock_throttle import UnlockThrottle
+from finbreak.ui._unlock_throttle import CheckResult, UnlockThrottle
 
 pytestmark = pytest.mark.features
 
@@ -302,3 +302,28 @@ def test_INV6_failure_records_and_starts_countdown(qtbot, service: AuthService) 
     assert failed == [1], "unlock_failed emitted"
     assert UnlockThrottle().load().fail_count == 1, "the failure was recorded"
     assert "try again" in dialog._error.text().lower(), "countdown message shown"
+
+
+# --------------------------------------------------------------------------- #
+# FIBR-0551 — a wrong in-session check owes its whole delay
+# --------------------------------------------------------------------------- #
+def test_FIBR0551_a_failed_check_is_stamped_when_the_check_ends() -> None:
+    """The Argon2id verify takes real time. Stamped with the time read before
+    it, a failure owed less than its delay, and nothing at all once the verify
+    took as long as the delay."""
+    now = _LAST
+
+    def slow_wrong_password() -> bool:
+        nonlocal now
+        now += timedelta(seconds=BASE_DELAY_SECONDS)
+        return False
+
+    throttle = UnlockThrottle()
+    result = throttle.check(slow_wrong_password, lambda: now)
+
+    assert result == CheckResult(passed=False)
+    assert throttle.load() == ThrottleState(fail_count=1, last_fail=now)
+    refused = throttle.check(lambda: True, lambda: now)
+    assert refused == CheckResult(passed=False, refused_for=1), (
+        "the right password was accepted straight after a slow wrong one"
+    )

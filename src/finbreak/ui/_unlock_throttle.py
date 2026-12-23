@@ -102,20 +102,26 @@ class UnlockThrottle:
         settings.remove(_LAST_FAIL_KEY)
         settings.sync()
 
-    def check(self, verify: Callable[[], bool], now: datetime) -> CheckResult:
+    def check(
+        self, verify: Callable[[], bool], clock: Callable[[], datetime]
+    ) -> CheckResult:
         """Run one in-session master-password check under the unlock backoff.
 
         A check made after unlock (changing the recovery code, setting a hint)
         tests the same password the unlock dialog does, so it shares the same
         counter; unthrottled, it was a way around it (FIBR-0497). An exception
-        from ``verify`` propagates and records nothing."""
-        remaining = self.remaining(now)
+        from ``verify`` propagates and records nothing.
+
+        ``clock`` is read again after ``verify``, whose Argon2id run takes
+        real time: stamped with the time before it, a failure owed less than
+        its delay (FIBR-0551)."""
+        remaining = self.remaining(clock())
         if remaining > 0:
             return CheckResult(passed=False, refused_for=math.ceil(remaining))
         if verify():
             self.reset()
             return CheckResult(passed=True)
-        self.record_failure(now)
+        self.record_failure(clock())
         return CheckResult(passed=False)
 
 

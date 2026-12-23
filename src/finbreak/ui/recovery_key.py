@@ -619,7 +619,7 @@ def _confirm_master_password(service: AuthService, parent: QWidget | None) -> bo
         # Under the unlock backoff: this is the same password, checked inside
         # an unlocked session (FIBR-0497).
         result = UnlockThrottle().check(
-            lambda: service.verify_password(buffer), datetime.now(UTC)
+            lambda: service.verify_password(buffer), lambda: datetime.now(UTC)
         )
         if result.passed:
             return True

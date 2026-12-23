@@ -46,6 +46,11 @@ signaling per
   vault from an older version, treat the right password as wrong and make you
   wait. It now names the memory and lets you try again at once.
 
+- **The wait after a wrong password is no longer cut short** (FIBR-0551)
+  When changing your recovery code or password hint, the time finbreak spent
+  checking a wrong password counted towards the wait that follows it. On a slow
+  computer there was no wait at all.
+
 - **Your old vault survives a restore that goes wrong more than once** (FIBR-0575)
   If a restore broke off and finbreak then also failed to put your old vault
   back when it next started, a later start could replace it with an older copy

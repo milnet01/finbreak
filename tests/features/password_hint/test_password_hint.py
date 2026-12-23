@@ -17,7 +17,7 @@ import pytest
 from PySide6.QtWidgets import QLabel, QPushButton
 
 import finbreak.services.auth as auth_mod
-from conftest import _PW
+from conftest import _PW, freeze_now
 from finbreak.errors import VaultLockedError
 from finbreak.services.auth import AuthService
 from finbreak.services.password_hint import (
@@ -25,7 +25,9 @@ from finbreak.services.password_hint import (
     HintPolicyError,
     validate_hint,
 )
+from finbreak.ui import main_window as shell_module
 from finbreak.ui._password_hint import clear_hint, read_hint, write_hint
+from finbreak.ui._unlock_throttle import UnlockThrottle
 from finbreak.ui.main_window import MainWindow
 from finbreak.ui.set_hint import SetHintDialog
 from finbreak.ui.settings import SettingsDialog
@@ -145,18 +147,21 @@ def test_INV4_wrong_password_writes_nothing(qtbot, service):
     assert isinstance(window._dialog, SetHintDialog), "dialog stays open on reject"
 
 
-def test_INV4_wrong_password_shares_the_unlock_backoff(qtbot, service):
+def test_INV4_wrong_password_shares_the_unlock_backoff(qtbot, service, monkeypatch):
     """The hint gate checks the master password inside an unlocked session. A
     wrong answer advances the unlock dialog's counter, so the next try -- even
     the right password -- is refused until the delay passes (FIBR-0497)."""
+    freeze_now(monkeypatch, shell_module)
     window, dialog = _open_set_hint(qtbot, service)
     dialog._hint.setText("Spar loyalty year")
     dialog._password.setText("the wrong password")
     dialog.save_requested.emit()
+    assert UnlockThrottle().load().fail_count == 1
     dialog._password.setText(_PW.decode())
     dialog.save_requested.emit()
     assert read_hint() == "", "the right password straight after a wrong one saved"
     assert "Try again in" in dialog._error.text()
+    assert UnlockThrottle().load().fail_count == 1, "a refused try is not a failure"
 
 
 def test_INV4_correct_password_saves(qtbot, service):

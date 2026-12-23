@@ -23,6 +23,7 @@ import sys
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -119,6 +120,19 @@ def _pump_deferred_delete() -> None:
     from PySide6.QtWidgets import QApplication
 
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def freeze_now(monkeypatch, module) -> None:
+    """Stop the clock ``module`` reads, so a one-second backoff cannot run out
+    while a loaded machine works through an Argon2id run (FIBR-0551)."""
+    frozen = datetime.now(UTC)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen
+
+    monkeypatch.setattr(module, "datetime", FrozenDatetime)
 
 
 def cell_text(table: QTableView, row: int, column: int) -> str:

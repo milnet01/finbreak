@@ -34,12 +34,13 @@ from _recovery_helpers import (
 )
 from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
 
-from conftest import _pump_deferred_delete
+from conftest import _pump_deferred_delete, freeze_now
 from finbreak.errors import VaultLockedError
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import generate_code
 from finbreak.ui import main_window as shell_module
 from finbreak.ui import recovery_key as recovery_module
+from finbreak.ui._unlock_throttle import UnlockThrottle
 from finbreak.ui.main_window import MainWindow
 from finbreak.ui.settings import SettingsDialog
 
@@ -122,6 +123,7 @@ def test_the_password_gate_shares_the_unlock_backoff(
     guess the password the unlock dialog throttles (FIBR-0497). A wrong answer
     now advances the shared counter, so the very next try -- even the right
     password -- is refused until the delay has passed."""
+    freeze_now(monkeypatch, recovery_module)
     answers = iter(["the wrong password", MASTER_PASSWORD.decode()])
     monkeypatch.setattr(
         recovery_module.QInputDialog,
@@ -137,11 +139,13 @@ def test_the_password_gate_shares_the_unlock_backoff(
 
     assert recovery_module._confirm_master_password(service, None) is False
     assert warnings == ["That password is not correct."]
+    assert UnlockThrottle().load().fail_count == 1
     assert recovery_module._confirm_master_password(service, None) is False, (
         "the right password was accepted straight after a wrong one: the gate "
         "does not share the unlock backoff"
     )
     assert "Try again in" in warnings[-1], warnings
+    assert UnlockThrottle().load().fail_count == 1, "a refused try is not a failure"
 
 
 # --------------------------------------------------------------------------- #

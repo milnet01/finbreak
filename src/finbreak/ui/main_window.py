@@ -1541,7 +1541,8 @@ class MainWindow(QMainWindow):
             # Under the unlock backoff: the same password, checked inside an
             # unlocked session (FIBR-0497).
             result = UnlockThrottle().check(
-                lambda: self._service.verify_password(pw_bytes), datetime.now(UTC)
+                lambda: self._service.verify_password(pw_bytes),
+                lambda: datetime.now(UTC),
             )
             if result.refused_for:
                 dialog.show_error(refused_message(result.refused_for))
