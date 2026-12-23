@@ -83,7 +83,8 @@ echo "== build-smoke: freezing in $BUILD_IMAGE (this takes a few minutes) =="
 # include the signing key and .corpus-numbers. The copy is also what the freeze
 # bundles, so no ignored file can reach the AppImage (FIBR-0495).
 mkdir -p "$ROOT/build"
-# A killed run cannot remove its copy. A day old, so never a running build's.
+# A killed run cannot remove its copy. A build takes minutes, so one a day old
+# is taken for abandoned.
 find "$ROOT/build" -maxdepth 1 -type d -name 'smoke-src.*' -mmin +1440 -exec rm -rf {} +
 SRC_EXPORT="$(mktemp -d "$ROOT/build/smoke-src.XXXXXX")"
 trap 'rm -rf "$SRC_EXPORT"' EXIT

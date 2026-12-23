@@ -1160,12 +1160,27 @@ def _publish_sandbox(tmp_path: Path) -> tuple[Path, Path]:
     return work, key
 
 
+def _add_manifest_line(manifest: Path, name: str, key: Path) -> None:
+    manifest.write_text(manifest.read_text() + f"{'0' * 64}  {name}\n")
+    _load_script("sign-release.py").sign_artifact(key, manifest)
+
+
 def test_FIBR0508_a_whole_release_publishes(tmp_path):
-    """The control for the two refusals below."""
+    """The control for the refusals below, then a re-run after the Windows half:
+    the check read its asset list from a pipe once per manifest line, so a good
+    two-line release was refused."""
     work, key = _publish_sandbox(tmp_path)
     result = _run_release(work, str(key))
     assert result.returncode == 0, result.stderr
-    assert (tmp_path / "release" / "SHA256SUMS").is_file()
+    release = tmp_path / "release"
+    assert len(_parse_manifest(release / "SHA256SUMS")) == 1
+
+    exe = "finbreak-1.2.3-x86_64.exe"
+    _add_manifest_line(release / "SHA256SUMS", exe, key)
+    (release / exe).write_bytes(b"exe")
+    result = _run_release(work, str(key))
+    assert result.returncode == 0, result.stderr
+    assert exe in _parse_manifest(release / "SHA256SUMS")
 
 
 def test_FIBR0508_a_manifest_line_with_no_asset_is_refused(tmp_path):
@@ -1173,16 +1188,14 @@ def test_FIBR0508_a_manifest_line_with_no_asset_is_refused(tmp_path):
     manifest could vouch for a file nobody can download (INV-13)."""
     work, key = _publish_sandbox(tmp_path)
     assert _run_release(work, str(key)).returncode == 0, "precondition"
-    release = tmp_path / "release"
-    manifest = release / "SHA256SUMS"
     ghost = "finbreak-1.2.3-x86_64.exe"
-    manifest.write_text(manifest.read_text() + f"{'0' * 64}  {ghost}\n")
-    _load_script("sign-release.py").sign_artifact(key, manifest)
+    _add_manifest_line(tmp_path / "release" / "SHA256SUMS", ghost, key)
 
     result = _run_release(work, str(key))
 
     assert result.returncode != 0, result.stdout
-    assert ghost in result.stderr, result.stderr
+    assert f"lists {ghost}," in result.stderr, result.stderr
+    assert "lists finbreak-1.2.3-x86_64.AppImage," not in result.stderr
 
 
 def test_FIBR0508_a_failed_probe_is_not_read_as_no_release(tmp_path):

@@ -8,13 +8,14 @@
 set -euo pipefail
 
 sums="$1"
-assets="$2"
+# Read once, up front: the callers pass a pipe, which a second read finds empty.
+assets="$(cat "$2")"
 
 [ -s "$sums" ] || { echo "release: $sums is missing or empty" >&2; exit 1; }
 missing=0
 while IFS= read -r line; do
     name="${line#*  }" # gen-checksums.sh writes "<hash>  <name>"
-    if ! grep -qxF -- "$name" "$assets"; then
+    if ! grep -qxF -- "$name" <<<"$assets"; then
         echo "release: SHA256SUMS lists $name, which the release does not carry" >&2
         missing=1
     fi
