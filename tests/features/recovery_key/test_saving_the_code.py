@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,6 @@ from _recovery_helpers import (
 from PySide6.QtWidgets import QMessageBox
 
 from finbreak import crypto
-from finbreak.datetime_format import today as app_today
 from finbreak.services.auth import AuthService
 from finbreak.services.recovery_code import generate_code
 from finbreak.ui import recovery_key as recovery_module
@@ -202,11 +202,12 @@ def test_the_suggested_file_name_carries_the_day(
     monkeypatch.setattr(
         recovery_module.QFileDialog, "getSaveFileName", staticmethod(capture)
     )
+    monkeypatch.setattr(recovery_module, "app_today", lambda: date(2031, 1, 2))
     dialog = RecoveryCodeDialog("ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345")
     qtbot.addWidget(dialog)
     dialog._save()
 
-    assert suggested == [f"finbreak-recovery-code-{app_today().isoformat()}.txt"]
+    assert suggested == ["finbreak-recovery-code-2031-01-02.txt"]
 
 
 def test_a_failed_write_leaves_the_existing_file_whole(

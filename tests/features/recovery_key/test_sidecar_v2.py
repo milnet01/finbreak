@@ -941,12 +941,12 @@ def test_FIBR0499_a_failed_sidecar_write_closes_and_removes_its_temp_file(
 
     sidecar_path = tmp_path / "vault.kdf.json"
     sidecar_path.write_text('{"old": true}', encoding="utf-8")
-    opened: list[int] = []
+    opened: list[tuple[int, int, int]] = []  # (fd, device, inode)
     real_open = os.open
 
     def recording_open(*args: Any, **kwargs: Any) -> int:
         fd = real_open(*args, **kwargs)
-        opened.append(fd)
+        opened.append((fd, os.fstat(fd).st_dev, os.fstat(fd).st_ino))
         return fd
 
     def fail(*_args: Any) -> None:
@@ -959,9 +959,16 @@ def test_FIBR0499_a_failed_sidecar_write_closes_and_removes_its_temp_file(
             write_sidecar_json(sidecar_path, {"new": True})
 
     assert opened, "precondition: the temp file was opened"
-    with pytest.raises(OSError) as closed:
-        os.fstat(opened[0])
-    assert closed.value.errno == errno.EBADF, "the temp file's descriptor leaked"
+    # The number may already be reused, so ask which file it names now.
+    fd, device, inode = opened[0]
+    try:
+        now = os.fstat(fd)
+    except OSError as exc:
+        assert exc.errno == errno.EBADF, exc
+    else:
+        assert (now.st_dev, now.st_ino) != (device, inode), (
+            "the temp file's descriptor leaked"
+        )
     leftovers = sorted(p.name for p in tmp_path.glob("*.tmp"))
     assert leftovers == [], f"a failed write left its temp file behind: {leftovers}"
     assert sidecar_path.read_text(encoding="utf-8") == '{"old": true}'

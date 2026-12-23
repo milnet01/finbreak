@@ -133,9 +133,9 @@ def _fresh_v1_vault(root: Path, name: str) -> tuple[Path, Path, bytearray, dict]
 # INV-7 — migration is atomic: at every instant, one of the two pairs opens
 # --------------------------------------------------------------------------- #
 def test_every_crash_point_still_opens(tmp_path: Path) -> None:
-    # Abort after each of S1..S6 in turn. `on_step` fires immediately BEFORE the
+    # Abort after each of S0..S6 in turn. `on_step` fires immediately BEFORE the
     # named step, so raising at STEPS[i + 1] leaves STEPS[i] complete.
-    for index, completed in enumerate(STEPS[1:], start=1):
+    for index, completed in enumerate(STEPS):
         next_step = STEPS[index + 1] if index + 1 < len(STEPS) else None
         vault_path, sidecar_path, key, digests = _fresh_v1_vault(
             tmp_path, f"crash-after-{completed}"
@@ -1239,28 +1239,27 @@ def test_a_symlink_at_the_copy_path_does_not_redirect_the_vault(
 # --------------------------------------------------------------------------- #
 # FIBR-0310 P1 — the migration survives its own durability call
 # --------------------------------------------------------------------------- #
-def test_the_migration_completes_with_a_real_fsync(tmp_path: Path) -> None:
-    """``_fsync`` opened O_RDONLY, which POSIX allows and Windows refuses.
-
-    Measured on windows-latest / CPython 3.12.10, 2026-08-25: fsync on an
-    O_RDONLY descriptor raises ``OSError(9, 'Bad file descriptor')`` there, and
-    O_RDWR succeeds. S0 calls ``_fsync`` on the rollback copy, and
-    ``AuthService._unlock_v1`` wraps ``migrate_to_v2`` in ``except Exception``
-    and falls back to opening the v1 vault — so the migration was abandoned
-    silently on every unlock and no Windows user was ever offered a recovery
-    key (FIBR-0310 P1).
-
-    This leg cannot reproduce that platform, and does not pretend to: the
-    Windows side is gated in ``windows-build.yml``. What it locks is the shape
-    the defect took -- an OSError out of ``_fsync`` is swallowed and leaves a
-    vault that is still v1 -- so the failure is visible as "no migration"
-    rather than as an exception nobody sees.
+def test_the_migration_completes_with_a_real_fsync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``_fsync`` must open O_RDWR: Windows refuses fsync on a read-only
+    descriptor, which leaves every vault at v1 (FIBR-0310 P1). Linux allows
+    either, so the flag itself is what this checks; ``windows-build.yml`` runs
+    the platform half.
     """
     vault_path, sidecar_path, key, digests = _fresh_v1_vault(tmp_path, "real-fsync")
 
-    # _fsync as the code calls it, against a file that exists: this is the call
-    # that raised on Windows.
-    vault_migration._fsync(vault_path)
+    opened: list[int] = []
+    real_open = os.open
+
+    def recording_open(path: Any, flags: int, *args: Any, **kwargs: Any) -> int:
+        opened.append(flags)
+        return real_open(path, flags, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "open", recording_open)
+        vault_migration._fsync(vault_path)
+    assert [flags & os.O_ACCMODE for flags in opened] == [os.O_RDWR]
 
     migrate_to_v2(vault_path, sidecar_path, bytearray(key))
 
@@ -1280,17 +1279,11 @@ def test_the_migration_completes_with_a_real_fsync(tmp_path: Path) -> None:
     )
 
 
-def test_a_failing_fsync_abandons_the_migration_silently(
+def test_a_failing_fsync_abandons_the_migration_and_opens_the_v1_vault(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The half of P1 that IS reproducible here, and the reason it went unseen.
-
-    An OSError out of ``_fsync`` at S0 does not stop the unlock. ``_unlock_v1``
-    catches Exception, sees the sidecar is still v1 -- nothing was swapped --
-    and opens the vault. It works, every time, and never migrates; since
-    FIBR-0402 the user is told so after unlocking. This leg
-    exists so the consequence is written down as a behaviour rather than only
-    in a comment.
+    """An OSError out of ``_fsync`` at S0 does not stop the unlock: nothing was
+    swapped, so the v1 vault opens and the failure is left to be reported.
     """
     vault_path, sidecar_path, key, _digests = _fresh_v1_vault(tmp_path, "fsync-eio")
 
@@ -1304,6 +1297,7 @@ def test_a_failing_fsync_abandons_the_migration_silently(
         "precondition: the vault must still OPEN. If it did not, the defect "
         "would have been a visible lockout and someone would have reported it."
     )
+    assert service.consume_migration_failure() == "machine"
     service.lock()
 
     assert "sidecar_version" not in read_sidecar(sidecar_path), (

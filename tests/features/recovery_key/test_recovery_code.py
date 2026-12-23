@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from _recovery_helpers import (
     unwrap_slot,
 )
 from argon2.exceptions import HashingError
+from PySide6.QtWidgets import QPushButton
 
 from finbreak import crypto
 from finbreak.errors import KeyUnwrapError
@@ -48,6 +50,7 @@ from finbreak.services.recovery_code import (
     normalise,
     verify_check_symbol,
 )
+from finbreak.ui import recovery_key as recovery_module
 
 pytestmark = pytest.mark.features
 
@@ -63,21 +66,44 @@ def service(paths: tuple[Path, Path]) -> Iterator[AuthService]:
 # INV-5 — the code is never persisted by the app of its own accord
 # --------------------------------------------------------------------------- #
 def test_code_never_reaches_a_plaintext_surface(
-    tmp_path: Path, paths: tuple[Path, Path], service: AuthService
+    tmp_path: Path,
+    service: AuthService,
+    qtbot: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _vault_path, _sidecar_path = paths
     code = create_vault(service)
-    keep_recovery_key(service, code)
 
     # The § 4.5 step 8 carve-out, and the ONLY write this invariant permits: the
-    # user chose a path and asked for the code to be saved there. That is the
-    # user storing their own credential, not the app retaining it -- and the
-    # difference between the two is what INV-5 is about. The test supplies the
-    # path, so nothing about it is the app's doing.
+    # user chose a path and asked for the code to be saved there.
     user_chosen_file = tmp_path / "my-recovery-code.txt"
-    user_chosen_file.write_text(code)
+    monkeypatch.setattr(
+        recovery_module.QFileDialog,
+        "getSaveFileName",
+        staticmethod(lambda *a, **k: (str(user_chosen_file), "")),
+    )
 
-    service.lock()
+    # The one-time display as the user drives it: Copy, Save, Keep, with the
+    # app's log going to a file the scan below reads.
+    log_path = tmp_path / "app.log"
+    handler = logging.FileHandler(log_path, encoding="utf-8")
+    logger = logging.getLogger("finbreak")
+    level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.DEBUG)
+    try:
+        dialog = recovery_module.build_recovery_offer(service, code)
+        qtbot.addWidget(dialog)
+        for name in ("copy", "save", "keep"):
+            button = dialog.findChild(QPushButton, f"recovery_code_{name}")
+            assert button is not None, name
+            button.click()
+        service.lock()
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+        handler.close()
+    assert service.has_recovery_key(), "precondition: Keep wrote the recovery slot"
+    assert log_path.read_text(encoding="utf-8"), "precondition: the log was written"
 
     needles = {
         "the display form": code.encode(),
