@@ -47,12 +47,12 @@ class LibraryEntry:
 
 
 def parse_library(text: str) -> list[LibraryEntry]:
-    """Parse the library JSON ``text`` into entries. **Pure and total** — never raises
-    for ANY ``str`` (INV-8):
+    """Parse the library JSON ``text`` into entries. **Total** — never raises for ANY
+    ``str`` (INV-8):
 
-    - unparseable / non-JSON text → ``[]`` (``json.JSONDecodeError`` is a
-      ``ValueError``);
-    - a parsed top-level value that is not a list → ``[]``;
+    - unparseable / non-JSON text → ``[]``, logged ``WARNING``
+      (``json.JSONDecodeError`` is a ``ValueError``);
+    - a parsed top-level value that is not a list → ``[]``, logged ``WARNING``;
     - an element that is not a ``dict``, or one whose ``pattern`` / ``category`` is not
       a non-blank ``str``, is **skipped** (the rest survive) — so ``[1, "x", {}]`` drops
       cleanly rather than raising ``AttributeError`` / ``TypeError``.
@@ -62,9 +62,11 @@ def parse_library(text: str) -> list[LibraryEntry]:
     """
     try:
         data = json.loads(text)
-    except ValueError:
+    except ValueError as exc:
+        log.warning("category library is not JSON (%s); running without it", exc)
         return []
     if not isinstance(data, list):
+        log.warning("category library is not a JSON list; running without it")
         return []
     entries: list[LibraryEntry] = []
     for element in data:
@@ -90,9 +92,11 @@ def load_library() -> list[LibraryEntry]:
     ``parse_library`` — this ``try/except`` covers only the read."""
     try:
         text = _LIBRARY_PATH.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError) as exc:
         log.warning(
-            "category library unreadable at %s; running without it", _LIBRARY_PATH
+            "category library unreadable at %s (%s); running without it",
+            _LIBRARY_PATH,
+            exc,
         )
         return []
     return parse_library(text)

@@ -261,7 +261,10 @@ class CategorizationService:
             seen: set[int] = set()
             while root.parent_id is not None:
                 seen.add(root.id)
-                root = by_id[root.parent_id]
+                parent = by_id.get(root.parent_id)
+                if parent is None:
+                    break  # a missing parent: no Type to file it under
+                root = parent
                 if root.id in seen:
                     # A well-formed tree ascends to a root in a few hops; a cycle
                     # (only reachable by a direct reparent, not via the UI) would
@@ -269,10 +272,12 @@ class CategorizationService:
                     raise ValueError(
                         "category parent chain contains a cycle; cannot resolve Type"
                     )
-            # The ascent always terminates at a Type root, and the only two roots
-            # (FIBR-0006 INV-5) both carry a kind — so root.kind is a real token
-            # here (D3). cast narrows str|None -> str without a runtime guard,
-            # matching the codebase's known-non-None idiom (no assert in src).
+            if root.parent_id is not None:
+                continue  # left out, as sub_category_parent_names does
+            # The only two roots (FIBR-0006 INV-5) both carry a kind — so
+            # root.kind is a real token here (D3). cast narrows str|None -> str
+            # without a runtime guard, matching the codebase's known-non-None
+            # idiom (no assert in src).
             buckets[cast(str, root.kind)].append(category)
         return [
             (token, sorted(cats, key=lambda c: c.name.casefold()))

@@ -1278,3 +1278,19 @@ def test_INV6a_end_to_end_a_grocery_purchase_still_files_under_expenditure(servi
         "a grocery purchase must file under Expenditure > Groceries, not under "
         f"the user's Income > Groceries ({income_groceries})"
     )
+
+
+def test_FIBR0503_a_category_with_no_parent_row_is_left_out(service):
+    """Corrupt data the foreign key forbids: the picker raised KeyError, so no
+    category could be chosen at all."""
+    cs = CategorizationService(service.vault)
+    orphan = _leaf_id(service, "Salary")
+    kept = _leaf_id(service, "Groceries")
+    conn = service.vault.connection
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("UPDATE categories SET parent_id = 999999 WHERE id = ?", (orphan,))
+    conn.commit()
+
+    offered = {c.id for _token, cats in cs.leaf_categories_grouped() for c in cats}
+    assert orphan not in offered
+    assert kept in offered

@@ -1876,7 +1876,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0503] **Ledger services: transfers, recurring and categorisation edge cases.**
+- 🚧 [FIBR-0503] **Ledger services: transfers, recurring and categorisation edge cases.**
   Review type: Codebase
   - src/finbreak/services/transfer_detection.py:149 —
     confirm_many/reject_many skip the INV-4 and decided-pair guards

@@ -209,9 +209,14 @@ def detect_recurring(
         med = median_low(magnitudes)
         if _TOL_DEN * max(abs(mag - med) for mag in magnitudes) > _TOL_NUM * med:
             continue
-        # occurred_on is canonical ISO (parse_transaction), so it sorts as a date.
-        ordered = sorted(members, key=lambda m: (m.occurred_on, m.id))
-        dates = [date.fromisoformat(m.occurred_on) for m in ordered]
+        # By the parsed date, not the text: a basic-format "20260105" is the same
+        # day as "2026-01-05" and sorts elsewhere (FIBR-0142 D3).
+        dated = sorted(
+            ((date.fromisoformat(m.occurred_on), m) for m in members),
+            key=lambda pair: (pair[0], pair[1].id),
+        )
+        dates = [when for when, _ in dated]
+        ordered = [member for _, member in dated]
         gaps = [
             gap
             for earlier, later in zip(dates, dates[1:], strict=False)

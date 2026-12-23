@@ -77,12 +77,12 @@ setting round-trips.
 
 ## INV-8 — fail-safe load
 
-`parse_library` is pure + **total** (never raises): unparseable / non-array JSON → `[]`;
+`parse_library` is **total** (never raises): unparseable / non-array JSON → `[]`;
 a mixed array drops non-dict / malformed elements and keeps the valid ones; a
 blank/whitespace `pattern` or blank `category` is skipped. `load_library`'s file layer
 (`@pytest.mark.real_library`) returns `[]` for a missing, garbage, or **non-UTF-8** file
 (the `UnicodeDecodeError` branch) with no raise, clearing the `lru_cache` before each and
-trailing. **Shipped-file data guard** (`@pytest.mark.real_library`): the real
+trailing. Each of these logs a warning that says why (FIBR-0503). **Shipped-file data guard** (`@pytest.mark.real_library`): the real
 `category_library.json` parses to a non-empty list, maps a few known merchants as
 expected, and **every** entry's `category` is a `DEFAULT_CATEGORIES` leaf (a typo like
 `"Entertainmnet"` fails CI, not silently in a user's import).

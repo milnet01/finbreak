@@ -490,3 +490,32 @@ def test_settings_checkbox_reflects_and_round_trips(qtbot, service):
     assert (
         reopened._library_checkbox.isChecked() is False
     )  # reflects the persisted state
+
+
+@pytest.mark.real_library
+@pytest.mark.parametrize(
+    ("content", "said"),
+    [
+        (None, "No such file"),
+        (b"this is not json", "Expecting value"),
+        (b"{}", "not a JSON list"),
+    ],
+)
+def test_FIBR0503_an_unusable_library_logs_why(
+    monkeypatch, tmp_path, caplog, content, said
+):
+    """FIBR-0139 D1. Text that did not parse gave no warning at all, and a file
+    that could not be read gave no cause."""
+    import finbreak.category_library as cl
+
+    path = tmp_path / "library.json"
+    if content is not None:
+        path.write_bytes(content)
+    monkeypatch.setattr(cl, "_LIBRARY_PATH", path)
+    cl.load_library.cache_clear()
+    try:
+        with caplog.at_level("WARNING", logger=cl.log.name):
+            assert cl.load_library() == []
+    finally:
+        cl.load_library.cache_clear()
+    assert said in caplog.text

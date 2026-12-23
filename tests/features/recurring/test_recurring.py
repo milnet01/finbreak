@@ -930,3 +930,16 @@ def test_FIBR0087_INV13_tab_lists_each_currency_in_its_own_symbol(
     zar_cell = next(a for a in amounts if "199.00" in a)
     assert "$" in usd_cell and "R" not in usd_cell
     assert "R" in zar_cell and "$" not in zar_cell
+
+
+def test_FIBR0503_mixed_date_formats_order_by_the_day() -> None:
+    """FIBR-0142 D3. As text, "20260105" sorts after every dashed 2026 date, so
+    the gaps came out wrong and the series was not found."""
+    rows = [
+        _row(1, "20260105", -19900, "netflix"),
+        _row(2, "2026-02-05", -19900, "NETFLIX"),
+        _row(3, "2026-03-05", -19900, "NETFLIX"),
+    ]
+    items = detect_recurring(rows, date(2026, 3, 20), _EXP, frozenset(), currency="ZAR")
+    assert [item.txn_ids for item in items] == [(1, 2, 3)]
+    assert items[0].first_seen == date(2026, 1, 5)

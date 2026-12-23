@@ -32,3 +32,4 @@ the Recurring tab uses the pytest-qt `qtbot` fixture.
 | INV-11 | **Cadence math.** `nominal_interval_days` == 7/14/30/365; `_add_cadence_n(…, 1)` clamps Jan 31 +monthly → Feb 28/29 and Feb 29 +yearly → Feb 28; monthly-equivalent uses `ROUND_HALF_EVEN` (a yearly `.XX5` half-way locks the mode). |
 | INV-12 | **Recurring tab.** The workspace shows the Recurring tab (`objectName "tab_recurring"`) after Transfers, with Suggested + Confirmed tables; Confirm / Dismiss / Un-confirm drive the service and refresh; a `VaultLockedError` mid-slot is caught; enum values are stable ASCII tokens; strings via `tr()`. |
 | INV-13 | **All-accounts / full history.** Members of one merchant across ≥2 accounts group into one item (no account or window filter on the detection read). |
+| INV-14 | **FIBR-0503.** A group's members are ordered by parsed date, not text, so a mix of dashed and basic-format dates still detects. |

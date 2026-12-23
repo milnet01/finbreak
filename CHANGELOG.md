@@ -53,6 +53,10 @@ signaling per
 
 ### Fixed
 
+- **Small fixes to repeating payments and categories** (FIBR-0503)
+  A repeating payment is found even if its stored dates mix two formats, and a
+  damaged category no longer stops you choosing any category.
+
 - **Chart labels stay readable when you switch theme** (FIBR-0573)
   Home and Forecast kept the old theme's label colour until you left the tab.
 
