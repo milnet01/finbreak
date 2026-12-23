@@ -242,7 +242,8 @@ Contract: `docs/specs/FIBR-0087-per-account-currency.md`. `Account` gains
   read paths return the currency; `add_account` stores the base or a supported
   code; the currency locks once the account holds transactions or statements;
   the Accounts screen round-trips it, and Currency is logical column 6,
-  appended last.
+  appended last. A stored code the app does not offer is shown as itself and
+  refused on Update, and a reveal keeps the currency lock (FIBR-0492).
 - **INV-13**'s "off by" site is in `test_accounts.py` too. The spec's other
   invariants live in the suites its § 7 names.
 

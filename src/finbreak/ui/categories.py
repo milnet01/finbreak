@@ -205,8 +205,12 @@ class CategoriesWidget(QWidget):
         # slot (FIBR-0211 — it used to sit one line ABOVE the try that documents
         # exactly that case).
         try:
+            self._categories.require_deletable(category_id)
             txn_count, rule_count = self._categories.delete_blast_radius(category_id)
         except VaultLockedError:
+            return
+        except FinbreakError as exc:  # refused, so there is nothing to confirm
+            self._error.setText(user_text(exc))
             return
 
         confirmed = QMessageBox.question(
@@ -385,11 +389,15 @@ class CategoriesWidget(QWidget):
                 return
 
     def _refresh(self) -> None:
-        self._tree.clear()
         # One read, grouped in memory, instead of a children_of query per node.
         # list_all orders siblings exactly as children_of does (name, then id).
+        try:
+            categories = self._categories.list_all()
+        except VaultLockedError:
+            return  # an auto-lock got in first; unlock rebuilds the screen
+        self._tree.clear()
         by_parent: dict[int | None, list[Category]] = {}
-        for category in self._categories.list_all():
+        for category in categories:
             by_parent.setdefault(category.parent_id, []).append(category)
         for root in by_parent.get(None, []):
             label = self._type_labels.get(root.kind or "", root.name)

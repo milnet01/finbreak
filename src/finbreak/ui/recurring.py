@@ -153,12 +153,15 @@ class RecurringWidget(QWidget):
         today = app_today()
         suggested: list[RecurringItem] = []
         confirmed: list[RecurringItem] = []
-        for currency in vault_currencies(self._service.vault.connection):
-            more_suggested, more_confirmed, _summary = self._recurring.snapshot(
-                today, currency
-            )
-            suggested += more_suggested
-            confirmed += more_confirmed
+        try:
+            for currency in vault_currencies(self._service.vault.connection):
+                more_suggested, more_confirmed, _summary = self._recurring.snapshot(
+                    today, currency
+                )
+                suggested += more_suggested
+                confirmed += more_confirmed
+        except VaultLockedError:
+            return  # an auto-lock got in first; unlock rebuilds the screen
         self._suggested_items = suggested
         self._confirmed_items = confirmed
         self._fill(self._suggested, suggested)

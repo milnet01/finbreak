@@ -156,8 +156,13 @@ class TransfersWidget(QWidget):
         self._confirmed = []
 
     def _refresh(self) -> None:
-        self._candidates = self._detection.candidates()
-        self._confirmed = self._detection.confirmed_transfers()
+        try:
+            candidates = self._detection.candidates()
+            confirmed = self._detection.confirmed_transfers()
+        except VaultLockedError:
+            return  # an auto-lock got in first; unlock rebuilds the screen
+        self._candidates = candidates
+        self._confirmed = confirmed
         self._fill(self._suggested, self._candidates)
         self._fill(self._confirmed_table, self._confirmed)
         self._on_selection_changed()

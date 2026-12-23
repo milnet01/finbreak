@@ -422,8 +422,10 @@ line carrying a field value.
 - **A NULL or blank currency**, written outside the app, reads as the base
   currency (`account_currency`).
 - **An unknown code**, written outside the app, is treated as its own currency.
-  It gets its own scope and shows as the code. The account cannot be edited to
-  keep it, because the service refuses an unsupported code.
+  It gets its own scope and shows as the code. The Accounts screen lists it
+  while that account is selected, never the last account's currency
+  (FIBR-0492). The account cannot be edited to keep it, because the service
+  refuses an unsupported code.
 - **A screen that passes a mixed scope** gets `MixedCurrencyError`. No screen
   is meant to: the dashboard's selector offers only single-currency scopes
   (INV-12), and the export dialog refuses a mixed selection (INV-16). The

@@ -2293,3 +2293,64 @@ def test_FIBR0087_INV13_off_by_shows_the_accounts_own_currency(qtbot, service):
     status = _cell(widget, "Offshore", _COL_STATUS)
     assert "500.00" in status
     assert "$" in status and "R" not in status.replace("Reconcil", "")
+
+
+def test_FIBR0492_an_unoffered_currency_is_shown_not_the_last_accounts(qtbot, service):
+    """A code written outside the app matched no entry, so the last account's
+    currency stayed up and Update stored it."""
+    from finbreak.ui.accounts import AccountsWidget
+
+    svc = AccountService(service.vault)
+    euro = svc.add_account("Euro", "current", currency="EUR")
+    odd = svc.add_account("Odd", "current")
+    conn = service.vault.connection
+    conn.execute("UPDATE accounts SET currency = 'XYZ' WHERE id = ?", (odd.id,))
+    conn.commit()
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    offered = widget._currency.count()
+
+    widget._select_account(euro.id)
+    widget._select_account(odd.id)
+    assert widget._currency.currentData() == "XYZ"
+    widget._update_button.click()
+    assert widget._error.text(), "the service refuses to save the code"
+    got = AccountRepository(conn).get(odd.id)
+    assert got is not None and got.currency == "XYZ", "nothing was stored"
+
+    widget._select_account(euro.id)
+    assert widget._currency.currentData() == "EUR"
+    assert widget._currency.count() == offered, "the odd code is not offered on"
+
+
+@pytest.mark.parametrize("in_use", [True, False])
+def test_FIBR0492_a_reveal_keeps_the_currency_lock(qtbot, service, in_use):
+    from finbreak.ui.accounts import AccountsWidget
+
+    account = AccountService(service.vault).add_account("Savings", "savings")
+    if in_use:
+        TransactionService(service.vault).add_transaction(
+            account.id, "2026-07-01", "-1.00", "x"
+        )
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    widget._select_account(account.id)
+    assert widget._currency.isEnabled() is not in_use
+
+    for revealed in (True, False):
+        widget._reveal.setChecked(revealed)
+        assert widget._currency.isEnabled() is not in_use
+        assert bool(widget._currency.toolTip()) is in_use
+
+
+def test_FIBR0506_selecting_an_account_after_a_lock_does_not_raise(qtbot, service):
+    from finbreak.ui.accounts import AccountsWidget
+
+    account = AccountService(service.vault).add_account("Savings", "savings")
+    widget = AccountsWidget(service)
+    qtbot.addWidget(widget)
+    widget._name.setText("half typed")
+
+    service.lock()
+    widget._select_account(account.id)  # must not raise
+    assert widget._name.text() == "half typed", "the form is left as it was"

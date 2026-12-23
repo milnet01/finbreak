@@ -574,6 +574,8 @@ class TransactionsView(QWidget):
         if self._selected_txn() is None:
             return
         menu = QMenu(self)
+        # Freed on close, or each right-click leaves one behind for the session.
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         copy_amount = menu.addAction(self.tr("Copy amount"))
         copy_amount.triggered.connect(self._on_copy_amount)
         copy_description = menu.addAction(self.tr("Copy description"))

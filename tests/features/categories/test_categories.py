@@ -11,6 +11,7 @@ round-trips (INV-7) use the pytest-qt `qtbot` fixture. Every on-disk vault uses
 import logging
 from collections.abc import Iterator
 from datetime import datetime
+from importlib import import_module
 
 import pytest
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
@@ -1080,3 +1081,53 @@ def test_FIBR0408_the_delete_question_is_composed_by_one_template(
     assert len(asked) == 1 and " || " in asked[0], asked
     rules, transactions = asked[0].split(" || ")
     assert "rule" in rules and "transaction" in transactions
+
+
+@pytest.mark.parametrize(
+    ("module", "name", "refresh"),
+    [
+        ("categories", "CategoriesWidget", "_refresh"),
+        ("recurring", "RecurringWidget", "refresh"),
+        ("statements", "StatementsWidget", "refresh"),
+        ("transfers", "TransfersWidget", "_refresh"),
+        ("accounts", "AccountsWidget", "_refresh"),
+        ("rules", "RulesWidget", "_refresh"),
+        ("forecast", "ForecastWidget", "refresh"),
+    ],
+)
+def test_FIBR0506_a_refresh_after_a_lock_does_not_raise(
+    qtbot, service, module, name, refresh
+):
+    """Each handler refreshes after its own guarded write, so an auto-lock
+    between the two reached an unguarded read in four of these screens."""
+    widget = getattr(import_module(f"finbreak.ui.{module}"), name)(service)
+    qtbot.addWidget(widget)
+
+    service.lock()
+    getattr(widget, refresh)()  # must not raise
+
+
+def test_FIBR0506_a_refused_delete_is_refused_before_the_confirmation(
+    qtbot, service, monkeypatch
+):
+    """The box said how many transactions a delete would change, then the delete
+    was refused."""
+    from finbreak.ui import categories as ui_categories
+
+    svc = CategoryService(service.vault)
+    income = _roots(service.vault.connection)["income"]
+    parent = svc.add_category(income.id, "Royalties")
+    svc.add_category(parent.id, "Books")
+    widget = ui_categories.CategoriesWidget(service)
+    qtbot.addWidget(widget)
+    widget._select_category(parent.id)
+    asked: list[object] = []
+    monkeypatch.setattr(
+        ui_categories.QMessageBox, "question", lambda *a, **_k: asked.append(a)
+    )
+
+    widget._on_delete()
+
+    assert asked == [], "nothing to confirm: the category has a sub-category"
+    assert "sub-categories" in widget._error.text()
+    assert svc.children_of(parent.id), "nothing was removed"

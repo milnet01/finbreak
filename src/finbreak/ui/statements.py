@@ -138,7 +138,10 @@ class StatementsWidget(QWidget):
 
     def refresh(self) -> None:
         """Re-list every recorded statement (all accounts) with its live count."""
-        self._rows = self._statements.list_statements()
+        try:
+            self._rows = self._statements.list_statements()
+        except VaultLockedError:
+            return  # an auto-lock got in first; unlock rebuilds the screen
         with fill_guard(self._table):
             self._table.setRowCount(len(self._rows))
             for row, statement in enumerate(self._rows):

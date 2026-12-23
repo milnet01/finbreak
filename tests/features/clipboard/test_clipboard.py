@@ -10,11 +10,11 @@ vault lives under ``tmp_path``; no network, no real data.
 
 import pytest
 import pytestqt.exceptions
-from PySide6.QtCore import QObject, QPoint
+from PySide6.QtCore import QObject, QPoint, Qt, QTimer
 from PySide6.QtGui import QClipboard, QGuiApplication
-from PySide6.QtWidgets import QComboBox, QMenu
+from PySide6.QtWidgets import QApplication, QComboBox, QMenu
 
-from conftest import _PW, cell_text
+from conftest import _PW, _pump_deferred_delete, cell_text
 from finbreak.errors import VaultLockedError
 from finbreak.repositories.accounts import AccountRepository
 from finbreak.repositories.settings import SettingsRepository
@@ -520,3 +520,27 @@ def test_INV9_an_armed_clear_survives_the_lock_that_destroys_the_view(
         "  expected: '' (cleared)\n"
         f"  actual:   {clip.text()!r}"
     )
+
+
+def test_FIBR0506_the_menu_works_and_is_freed_on_close(qtbot, service):
+    """The menu was a child of the view and never freed, so each right-click
+    left one behind. Runs the real menu: its action must still fire."""
+    clipboard = RecordingClipboard()
+    txn = _add_txn(service, "COFFEE SHOP")
+    view = _view(service, clipboard)
+    qtbot.addWidget(view)
+    view.show()
+    view._select_txn(txn)
+
+    def choose_copy_description() -> None:
+        menu = QApplication.activePopupWidget()
+        assert isinstance(menu, QMenu)
+        menu.setActiveAction(menu.actions()[1])
+        qtbot.keyClick(menu, Qt.Key.Key_Return)
+
+    QTimer.singleShot(0, choose_copy_description)
+    view._show_context_menu(QPoint(0, 0))
+
+    assert clipboard.copied == ["COFFEE SHOP"]
+    _pump_deferred_delete()
+    assert view.findChildren(QMenu) == []

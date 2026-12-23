@@ -53,6 +53,15 @@ signaling per
 
 ### Fixed
 
+- **The Accounts screen shows an account's own currency** (FIBR-0492)
+  An account holding a currency code finbreak does not offer showed the last
+  account's currency, and Update could save that. Showing account numbers no
+  longer unlocks the currency of an account in use.
+
+- **Several screens no longer fail if the vault locks as they refresh**
+  (FIBR-0506) Categories, Recurring, Statements and Transfers were affected. A
+  category that cannot be deleted now says so before asking you to confirm.
+
 - **A damaged backup can no longer replace your vault** (FIBR-0587)
   finbreak said "Backup restored", but the vault it had put in place would not
   open. It now checks the backup first, refuses a damaged one and changes

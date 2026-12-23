@@ -1964,7 +1964,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: fix.
   Source: full-review-2026-11-28 (review-code).
 
-- 📋 [FIBR-0506] **Data screens: locked-vault guards and small UI bugs.**
+- 🚧 [FIBR-0506] **Data screens: locked-vault guards and small UI bugs.**
   Review type: Codebase
   - src/finbreak/ui/categories.py:387-393 — the FIBR-0211 refresh
     guard is in rules/forecast but not categories (also
@@ -3169,7 +3169,7 @@ Session order (highest risk first: security, bugs, test validity, docs, readabil
   Kind: review-fix.
   Source: review-code-2026-11-23 (FIBR-0087 sweep).
 
-- 📋 [FIBR-0492] **The Accounts screen keeps the previous account's currency for an unknown stored code.**
+- 🚧 [FIBR-0492] **The Accounts screen keeps the previous account's currency for an unknown stored code.**
   Found by review-code 2026-11-23 (lane 02), in FIBR-0087's code.
   ui/accounts.py `_on_selection_changed` calls `select_combo_data` with
   the account's currency; a code outside `account_currency_choices`

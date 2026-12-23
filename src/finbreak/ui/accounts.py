@@ -209,6 +209,7 @@ class AccountsWidget(QWidget):
         self._currency.setAccessibleName(self.tr("Currency"))
         for code in account_currency_choices(service.vault.connection):
             self._currency.addItem(code, code)
+        self._offered_currencies = self._currency.count()
         # Session-scoped reveal: constructed unchecked, written to no store.
         # A lock needs no extra code to reset it — MainWindow._lock() destroys
         # the workspace and the next unlock builds a fresh widget (FIBR-0198 D2).
@@ -341,6 +342,7 @@ class AccountsWidget(QWidget):
         # (1) capture the selection before _refresh() replaces self._rows
         account = self._selected_account()
         selected_id = None if account is None else account.id
+        currency_locked = not self._currency.isEnabled()
         # (2) the form field's echo mode — the ExportDialog._on_show_toggled
         # idiom. This is the ONLY thing that changes it (INV-3).
         self._account_number.setEchoMode(
@@ -363,8 +365,10 @@ class AccountsWidget(QWidget):
                 self._select_account(selected_id)
             finally:
                 self._table.blockSignals(False)
-        # (6) the one thing step 5 suppressed that still has to happen
+        # (6) what step 5 suppressed that still has to happen. The refill lifted
+        # the currency lock, and the same account is selected again (FIBR-0492).
         self._apply_selection_gating()
+        self._set_currency_locked(currency_locked)
 
     @Slot()
     def _on_add(self) -> None:
@@ -432,6 +436,11 @@ class AccountsWidget(QWidget):
             # account that was selected, not to a new one being added.
             self._set_currency_locked(False)
             return
+        try:
+            base = read_base_currency(self._vault.connection)
+            in_use = self._accounts.is_in_use(account.id)
+        except VaultLockedError:
+            return  # a queued click delivered after an auto-lock
         self._name.setText(account.name)
         select_combo_data(self._type, account.type)
         # The RAW stored value, never the mask — the field is masked by echo
@@ -440,9 +449,18 @@ class AccountsWidget(QWidget):
         self._account_number.setText(account.account_number or "")
         self._note.setText(account.note or "")
         self._bank.setText(account.bank or "")
-        base = read_base_currency(self._vault.connection)
-        select_combo_data(self._currency, account_currency(account, base))
-        self._set_currency_locked(self._accounts.is_in_use(account.id))
+        self._show_currency(account_currency(account, base))
+        self._set_currency_locked(in_use)
+
+    def _show_currency(self, code: str) -> None:
+        """Select ``code``. One the app does not offer, written outside it, is
+        listed while its account is shown: leaving the last account's currency up
+        let Update store that one (FIBR-0492). The service refuses to save it."""
+        while self._currency.count() > self._offered_currencies:
+            self._currency.removeItem(self._currency.count() - 1)
+        if self._currency.findData(code) < 0:
+            self._currency.addItem(code, code)
+        select_combo_data(self._currency, code)
 
     def _set_currency_locked(self, locked: bool) -> None:
         self._currency.setEnabled(not locked)
